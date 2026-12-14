@@ -39,7 +39,7 @@ public final class Season implements Application.ActivityLifecycleCallbacks {
   DisplayMetrics m=app.getResources().getDisplayMetrics();
   int a=Math.max(m.widthPixels,m.heightPixels), b=Math.min(m.widthPixels,m.heightPixels);
   ActivityManager am=(ActivityManager)app.getSystemService(Context.ACTIVITY_SERVICE);
-  boolean low=am==null||am.isLowRamDevice()||am.getMemoryClass()<96;
+  boolean low=am==null||am.getMemoryClass()<96;
   int cap=low?1280:1920;
   if(a>0&&b>0){
    float s=Math.min(1f,(float)cap/a);
