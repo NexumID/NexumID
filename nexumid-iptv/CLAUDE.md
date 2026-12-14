@@ -42,3 +42,9 @@ python3 test_panel.py /ruta/privada/indice-de-prueba.json
 ```
 
 Antes de lanzar, prueba en un celular y un TV Box el alta, el vencimiento, la desactivación, una falla de red sin pérdida de listas, retorno del fondo original y una actualización firmada. Mantén una copia independiente de los archivos y la firma fuera del repositorio.
+
+## Publicar una actualización
+
+Las actualizaciones se publican solas con .github/workflows/nexumid-iptv-apk.yml (secreto NX_VAULT_KEY). En una rama claude/** se crea una versión de prueba en Releases y no se avisa a nadie. Al unir a main, el flujo compila, firma, verifica la firma fba0…8582, copia los APK a nexumid-iptv/apk/ (con nombre versionado y uno fijo, NexumID-IPTV-SBC.apk y NexumID-Panel-SBC.apk), actualiza SHA256SUMS.txt y activa updates/nexumid-iptv.json con la versión, la URL raw de main y el SHA-256. Esto ocurre solo si el versionCode es mayor al publicado.
+
+Para lanzar una versión nueva de la app: en patch.py sube versionCode y versionName (hoy 26 y 2.4.9) y las constantes de Q1/G0 y Q1/e a ese mismo versionCode en hexadecimal (hoy 0x1a). Escribe el texto del aviso en novedades.txt, de 300 caracteres como máximo. Prueba la versión de la rama en un equipo antes de unirla a main. El cliente confirma la instalación en Android, y se instala encima porque la firma es la misma.

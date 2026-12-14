@@ -2,9 +2,9 @@
 
 Cliente Android para móvil y TV, panel independiente para el administrador y GitHub como único servicio de activaciones y configuración. La reproducción sigue dependiendo del proveedor Xtream. La versión anterior 2.4.7 puede permanecer instalada. El cliente nuevo tiene otro identificador y no importa los perfiles locales de la app anterior.
 
-## Versión 2.5.0 del panel y 2.4.9 de la app · pendientes de compilar y firmar
+## App 2.4.9 y Panel 2.5.0
 
-El código fuente está listo, pero los APK todavía no se generan. Hay que compilarlos y firmarlos con la firma de NexumID siguiendo [CLAUDE.md](CLAUDE.md) antes de distribuirlos. Mientras tanto, los APK publicados siguen siendo el panel 2.4.9 y la app 2.4.8.
+Descarga siempre la última versión: [NexumID IPTV SBC](apk/NexumID-IPTV-SBC.apk) · [NexumID Panel SBC](apk/NexumID-Panel-SBC.apk). Cada versión que se une a main se compila y se firma sola, y la app la ofrece a todos los equipos para que se instale encima. Detalles en [CLAUDE.md](CLAUDE.md).
 
 - **Panel 2.5.0**, más liviano. Tiene tres pestañas: Clientes, Fondos y Ajustes. La lista de clientes ocupa toda la pantalla y al tocar uno se abre su ficha. Arriba de la ficha están el vencimiento y el botón Renovar. Las listas Xtream y las acciones de baja van plegadas. El token y el respaldo pasan a Ajustes. Usa la misma agenda local que el panel 2.4.9.
 - **Fondos en alta calidad.** Con una sola imagen se generan 1920 × 1080 y 1080 × 1920 en JPEG de alta calidad, de hasta 3 MB. Puedes subir una imagen vertical distinta y mover el encuadre. La vista previa simula las tarjetas TV en vivo, Películas y Series con el mismo oscurecido que aplica la app, para que compruebes que no tapan nada.
