@@ -7,6 +7,15 @@ import android.view.WindowManager;
 import android.webkit.*;
 import android.widget.Toast;
 import java.io.*;
+import android.content.SharedPreferences;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+import java.security.KeyStore;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 
 public final class Panel extends Activity {
  WebView web;
@@ -44,6 +53,24 @@ public final class Panel extends Activity {
   }catch(Exception e){finish();}
  }
  public final class Export{
+  @JavascriptInterface public boolean putToken(String t){
+   try{
+    if(t==null||t.isEmpty()||t.length()>400)return false;
+    Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key());
+    byte[] ct=c.doFinal(t.getBytes("UTF-8"));
+    return prefs().edit().putString("iv",Base64.encodeToString(c.getIV(),Base64.NO_WRAP)).putString("t",Base64.encodeToString(ct,Base64.NO_WRAP)).commit();
+   }catch(Exception e){return false;}
+  }
+  @JavascriptInterface public String getToken(){
+   try{
+    SharedPreferences p=prefs();String iv=p.getString("iv",null),t=p.getString("t",null);
+    if(iv==null||t==null)return "";
+    Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
+    c.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Base64.decode(iv,Base64.NO_WRAP)));
+    return new String(c.doFinal(Base64.decode(t,Base64.NO_WRAP)),"UTF-8");
+   }catch(Exception e){return "";}
+  }
+  @JavascriptInterface public void clearToken(){prefs().edit().clear().commit();}
   @JavascriptInterface public void save(final String text){
    runOnUiThread(()->{if(pending!=null||text.length()>2000000)return;
     pending=text;
@@ -51,6 +78,17 @@ public final class Panel extends Activity {
     catch(Exception e){pending=null;toast("No se pudo abrir el selector.");}
    });
   }
+ }
+ static final String ALIAS="nx_panel_token";
+ SharedPreferences prefs(){return getSharedPreferences("nx_secure",MODE_PRIVATE);}
+ /** Clave AES del almacén seguro de Android: el token queda cifrado y no sale del teléfono. */
+ static SecretKey key()throws Exception{
+  KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
+  if(ks.containsAlias(ALIAS))return ((KeyStore.SecretKeyEntry)ks.getEntry(ALIAS,null)).getSecretKey();
+  KeyGenerator g=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
+  g.init(new KeyGenParameterSpec.Builder(ALIAS,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
+   .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build());
+  return g.generateKey();
  }
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
  protected void onActivityResult(int request,int result,Intent data){
@@ -66,7 +104,7 @@ public final class Panel extends Activity {
   }
  }
  @Override public void onBackPressed(){
-  new android.app.AlertDialog.Builder(this).setTitle("¿Cerrar panel?").setMessage("Se conserva la agenda guardada. Se borran el token y los cambios sin guardar.").setPositiveButton("Salir",(d,i)->finish()).setNegativeButton("Volver",null).show();
+  new android.app.AlertDialog.Builder(this).setTitle("¿Cerrar panel?").setMessage("Se conservan la agenda y el token. Se pierden los cambios sin guardar.").setPositiveButton("Salir",(d,i)->finish()).setNegativeButton("Volver",null).show();
  }
  protected void onDestroy(){if(web!=null){web.removeJavascriptInterface("NxPrivate");web.destroy();}super.onDestroy();}
 }
