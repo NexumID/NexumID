@@ -13,6 +13,7 @@
         android:padding="24dp">
 
         <LinearLayout
+            android:id="@+id/tarjeta"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@drawable/tarjeta"
@@ -43,64 +44,119 @@
                 android:textColor="@color/gris"
                 android:textSize="14sp" />
 
-            <TextView
+            <!-- Paso 1: ¿celular o TV? -->
+            <LinearLayout
+                android:id="@+id/bloqueModo"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="22dp"
-                android:text="Ingresa tu código de acceso"
-                android:textColor="@color/texto"
-                android:textSize="16sp" />
+                android:orientation="vertical"
+                android:visibility="gone">
 
-            <EditText
-                android:id="@+id/codigo"
-                android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/campo"
-                android:gravity="center"
-                android:hint="XXXX-XXXX"
-                android:imeOptions="actionGo"
-                android:inputType="textCapCharacters|textNoSuggestions"
-                android:maxLength="12"
-                android:singleLine="true"
-                android:textColor="@color/texto"
-                android:textColorHint="@color/borde"
-                android:textSize="22sp"
-                android:textStyle="bold" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="22dp"
+                    android:gravity="center"
+                    android:text="¿Dónde vas a usar la tienda?"
+                    android:textColor="@color/texto"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
 
-            <Button
-                android:id="@+id/entrar"
-                style="@style/BotonPrincipal"
-                android:layout_width="match_parent"
-                android:layout_height="52dp"
-                android:layout_marginTop="14dp"
-                android:text="Entrar" />
+                <Button
+                    android:id="@+id/btnTv"
+                    style="@style/BotonPrincipal"
+                    android:layout_width="match_parent"
+                    android:layout_height="60dp"
+                    android:layout_marginTop="14dp"
+                    android:text="En mi TV Box / Android TV"
+                    android:textSize="16sp" />
 
-            <ProgressBar
-                android:id="@+id/cargando"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:layout_marginTop="14dp"
-                android:indeterminateTint="@color/cian"
-                android:visibility="invisible" />
+                <Button
+                    android:id="@+id/btnMovil"
+                    style="@style/BotonPrincipal"
+                    android:layout_width="match_parent"
+                    android:layout_height="60dp"
+                    android:layout_marginTop="10dp"
+                    android:text="En mi celular"
+                    android:textSize="16sp" />
 
-            <TextView
-                android:id="@+id/mensaje"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:gravity="center"
-                android:textColor="@color/gris"
-                android:textSize="14sp" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center"
+                    android:text="Puedes cambiarlo después en «Mi código»."
+                    android:textColor="@color/gris"
+                    android:textSize="13sp" />
+            </LinearLayout>
 
-            <TextView
+            <!-- Paso 2: código de acceso -->
+            <LinearLayout
+                android:id="@+id/bloqueCodigo"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:gravity="center"
-                android:text="¿No tienes código? Pídelo a Smart Box Connect."
-                android:textColor="@color/gris"
-                android:textSize="13sp" />
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="22dp"
+                    android:text="Ingresa tu código de acceso"
+                    android:textColor="@color/texto"
+                    android:textSize="16sp" />
+
+                <EditText
+                    android:id="@+id/codigo"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/campo"
+                    android:gravity="center"
+                    android:hint="XXXX-XXXX"
+                    android:imeOptions="actionGo"
+                    android:inputType="textCapCharacters|textNoSuggestions"
+                    android:maxLength="12"
+                    android:singleLine="true"
+                    android:textColor="@color/texto"
+                    android:textColorHint="@color/borde"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/entrar"
+                    style="@style/BotonPrincipal"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="14dp"
+                    android:text="Entrar" />
+
+                <ProgressBar
+                    android:id="@+id/cargando"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:layout_marginTop="14dp"
+                    android:indeterminateTint="@color/cian"
+                    android:visibility="invisible" />
+
+                <TextView
+                    android:id="@+id/mensaje"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center"
+                    android:textColor="@color/gris"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:gravity="center"
+                    android:text="¿No tienes código? Pídelo a Smart Box Connect."
+                    android:textColor="@color/gris"
+                    android:textSize="13sp" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

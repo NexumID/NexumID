@@ -9,6 +9,7 @@ import android.widget.TextView
 
 class AppsAdapter(private val ctx: Context) : BaseAdapter() {
     private var items: List<AppItem> = emptyList()
+    var grande = false
 
     fun set(lista: List<AppItem>) {
         items = lista
@@ -23,7 +24,11 @@ class AppsAdapter(private val ctx: Context) : BaseAdapter() {
     override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
         val v = convertView ?: LayoutInflater.from(ctx).inflate(R.layout.item_app, parent, false)
         val app = items[position]
-        Imagenes.cargar(v.findViewById(R.id.icono), app.icono)
+        val icono = v.findViewById<android.widget.ImageView>(R.id.icono)
+        val lado = Modo.dp(ctx, if (grande) 88 else 64)
+        if (icono.layoutParams.width != lado) { icono.layoutParams.width = lado; icono.layoutParams.height = lado }
+        v.findViewById<TextView>(R.id.nombre).textSize = if (grande) 16f else 14f
+        Imagenes.cargar(icono, app.icono)
         v.findViewById<TextView>(R.id.nombre).text = app.nombre
         v.findViewById<TextView>(R.id.version).text = if (app.version.isBlank()) app.categoria else "v${app.version}"
 

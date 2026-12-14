@@ -15,7 +15,11 @@ import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.TextView
 
-/** Primera pantalla: pide el código de acceso y lo valida en cada inicio. */
+/**
+ * Primera pantalla.
+ * 1) La primera vez pregunta si la tienda se usará en TV Box o en celular.
+ * 2) Pide el código de acceso y lo valida en cada inicio.
+ */
 class AccesoActivity : Activity() {
     private lateinit var campo: EditText
     private lateinit var boton: Button
@@ -31,6 +35,10 @@ class AccesoActivity : Activity() {
         mensaje = findViewById(R.id.mensaje)
         cargando = findViewById(R.id.cargando)
 
+        // Tarjeta centrada y de ancho cómodo en pantallas grandes
+        val ancho = resources.displayMetrics.widthPixels
+        if (ancho > Modo.dp(this, 600)) findViewById<View>(R.id.tarjeta).layoutParams.width = Modo.dp(this, 520)
+
         boton.setOnClickListener { entrar(campo.text.toString()) }
         campo.setOnEditorActionListener { _, actionId, event ->
             val enter = event != null && event.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
@@ -38,11 +46,36 @@ class AccesoActivity : Activity() {
                 entrar(campo.text.toString()); true
             } else false
         }
+        findViewById<Button>(R.id.btnTv).setOnClickListener { elegirModo(Modo.TV) }
+        findViewById<Button>(R.id.btnMovil).setOnClickListener { elegirModo(Modo.MOVIL) }
 
-        val aviso = intent.getStringExtra(EXTRA_AVISO)
+        if (Modo.elegido(this).isBlank() || intent.getBooleanExtra(EXTRA_ELEGIR_MODO, false)) mostrarModo()
+        else mostrarCodigo()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && Modo.elegido(this) == Modo.TV) Modo.pantallaCompleta(this)
+    }
+
+    private fun mostrarModo() {
+        findViewById<View>(R.id.bloqueModo).visibility = View.VISIBLE
+        findViewById<View>(R.id.bloqueCodigo).visibility = View.GONE
+        // Deja marcada la opción que parece correcta para este equipo
+        findViewById<Button>(if (Modo.pareceTv(this)) R.id.btnTv else R.id.btnMovil).requestFocus()
+    }
+
+    private fun elegirModo(modo: String) {
+        Modo.guardar(this, modo)
+        if (modo == Modo.TV) Modo.pantallaCompleta(this)
+        mostrarCodigo()
+    }
+
+    private fun mostrarCodigo() {
+        findViewById<View>(R.id.bloqueModo).visibility = View.GONE
+        findViewById<View>(R.id.bloqueCodigo).visibility = View.VISIBLE
         val guardado = Acceso.guardado(this)
-        if (aviso != null) mostrar(aviso, true)
-        else if (guardado.isNotBlank()) entrar(guardado, automatico = true)
+        if (guardado.isNotBlank()) entrar(guardado, automatico = true) else campo.requestFocus()
     }
 
     private fun entrar(texto: String, automatico: Boolean = false) {
@@ -89,6 +122,6 @@ class AccesoActivity : Activity() {
     }
 
     companion object {
-        const val EXTRA_AVISO = "aviso"
+        const val EXTRA_ELEGIR_MODO = "elegir_modo"
     }
 }

@@ -48,7 +48,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        esTv = detectarTv()
+        esTv = Modo.esTv(this)
 
         grid = findViewById(R.id.grid)
         buscador = findViewById(R.id.buscador)
@@ -56,6 +56,7 @@ class MainActivity : Activity() {
         estado = findViewById(R.id.estado)
         cargando = findViewById(R.id.cargando)
 
+        aplicarForma()
         grid.adapter = adapter
         grid.setOnItemClickListener { _, _, pos, _ -> mostrarDetalle(adapter.getItem(pos)) }
 
@@ -83,7 +84,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (esTv) pantallaCompleta()
+        if (esTv) Modo.pantallaCompleta(this)
         adapter.notifyDataSetChanged() // refresca "Instalada" / "Actualizar"
         val pendiente = apkPendiente
         if (pendiente != null && Instalador.puedeInstalar(this)) {
@@ -94,7 +95,7 @@ class MainActivity : Activity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && esTv) pantallaCompleta()
+        if (hasFocus && esTv) Modo.pantallaCompleta(this)
     }
 
     // ---------- Catálogo ----------
@@ -285,8 +286,12 @@ class MainActivity : Activity() {
         val vence = intent.getStringExtra(EXTRA_VENCE) ?: ""
         AlertDialog.Builder(this, R.style.Dialogo)
             .setTitle("Mi código de acceso")
-            .setMessage("Código: ${Acceso.guardado(this)}\nVálido hasta: ${Acceso.fecha(vence)}")
+            .setMessage("Código: ${Acceso.guardado(this)}\nVálido hasta: ${Acceso.fecha(vence)}\nModo: ${if (esTv) "TV Box" else "celular"}")
             .setPositiveButton("Cerrar", null)
+            .setNegativeButton(if (esTv) "Usar modo celular" else "Usar modo TV") { _, _ ->
+                Modo.guardar(this, if (esTv) Modo.MOVIL else Modo.TV)
+                recreate()
+            }
             .setNeutralButton("Cambiar código") { _, _ ->
                 Acceso.salir(this)
                 startActivity(Intent(this, AccesoActivity::class.java))
@@ -297,21 +302,17 @@ class MainActivity : Activity() {
 
     // ---------- Utilidades ----------
 
-    private fun detectarTv(): Boolean {
-        val ui = getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
-        return ui.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
-            packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
-            !packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
-    }
-
-    @Suppress("DEPRECATION")
-    private fun pantallaCompleta() {
-        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-            or View.SYSTEM_UI_FLAG_FULLSCREEN
-            or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-            or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-            or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-            or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
+    /** Dos formas: TV (pantalla completa, tarjetas grandes, márgenes para el televisor) y celular. */
+    private fun aplicarForma() {
+        val raiz = findViewById<View>(R.id.raiz)
+        val m = Modo.dp(this, if (esTv) 40 else 12)
+        raiz.setPadding(m, Modo.dp(this, if (esTv) 24 else 12), m, Modo.dp(this, 8))
+        grid.columnWidth = Modo.dp(this, if (esTv) 180 else 140)
+        val esp = Modo.dp(this, if (esTv) 16 else 10)
+        grid.horizontalSpacing = esp
+        grid.verticalSpacing = esp
+        adapter.grande = esTv
+        buscador.hint = if (esTv) "Buscar app o escribir código (OK para abrir teclado)" else "Buscar app o escribir código"
     }
 
     private fun ocultarTeclado() {
