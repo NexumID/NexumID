@@ -53,7 +53,10 @@ jobs:
           curl -fsSL -o "$T/android.jar" https://repo1.maven.org/maven2/com/google/android/android/4.1.1.4/android-4.1.1.4.jar
           curl -fsSL -o "$T/json.jar" https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          set +o pipefail
+          yes 2>/dev/null | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          set -o pipefail
+          test -x "$SDK/build-tools/35.0.0/apksigner" && test -f "$SDK/platforms/android-35/android.jar"
           cp "$SDK/platforms/android-35/android.jar" "$T/sdk/android.jar"
           echo "TOOLS=$T" >> "$GITHUB_ENV"
           echo "BT=$SDK/build-tools/35.0.0" >> "$GITHUB_ENV"
