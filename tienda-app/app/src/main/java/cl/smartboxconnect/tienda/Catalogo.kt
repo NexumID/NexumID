@@ -21,7 +21,13 @@ data class AppItem(
     val destacada: Boolean
 )
 
-class Resultado(val apps: List<AppItem>, val aviso: String?)
+class Resultado(
+    val apps: List<AppItem>,
+    val aviso: String?,
+    val portada: String = "",
+    val whatsapp: String = "",
+    val soporte: String = ""
+)
 
 object Catalogo {
 
@@ -34,15 +40,27 @@ object Catalogo {
             val texto = Red.texto(Config.CATALOGO_URL + sep + "t=" + System.currentTimeMillis() / 60000)
             val apps = parsear(texto)
             cache.writeText(texto)
-            Resultado(apps, if (apps.isEmpty()) "El catálogo está vacío" else null)
+            conAjustes(texto, apps, if (apps.isEmpty()) "Todavía no hay apps publicadas" else null)
         } catch (e: Exception) {
             try {
-                if (cache.exists()) Resultado(parsear(cache.readText()), "Sin conexión: mostrando la última lista guardada")
+                if (cache.exists()) cache.readText().let { conAjustes(it, parsear(it), "Sin conexión: mostrando la última lista guardada") }
                 else Resultado(emptyList(), "No se pudo cargar el catálogo. Revisa tu internet.")
             } catch (e2: Exception) {
                 Resultado(emptyList(), "El catálogo tiene un error de formato")
             }
         }
+    }
+
+    /** Ajustes generales que escribe el panel: video de portada y soporte. */
+    private fun conAjustes(texto: String, apps: List<AppItem>, aviso: String?): Resultado {
+        val raiz = try { JSONObject(texto.trim()) } catch (e: Exception) { return Resultado(apps, aviso) }
+        val sop = raiz.optJSONObject("soporte")
+        return Resultado(
+            apps, aviso,
+            portada = raiz.optString("portada"),
+            whatsapp = sop?.optString("whatsapp").orEmpty().filter { it.isDigit() },
+            soporte = sop?.optString("mensaje").orEmpty()
+        )
     }
 
     /**

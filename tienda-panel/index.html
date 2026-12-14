@@ -103,6 +103,17 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
     <div id="log" class="hint" style="white-space:pre-wrap"></div>
   </div>
   <div class="box">
+    <h2>Portada y soporte</h2>
+    <p class="hint" style="margin-top:6px">El video se ve arriba en la tienda (TV y celular), en bucle y sin sonido. Si no subes ninguno, se usa el que trae la app.</p>
+    <label for="vid">Video de portada (MP4, horizontal, máximo 15 MB)</label>
+    <input id="vid" type="file" accept="video/mp4">
+    <div class="grid">
+      <div><label for="wsp">WhatsApp de soporte</label><input id="wsp" inputmode="tel" placeholder="56912345678"></div>
+      <div><label for="smsg">Mensaje de soporte (opcional)</label><input id="smsg" placeholder="Atención de lunes a sábado, 10 a 20 h"></div>
+    </div>
+    <div class="row"><button class="p" id="guardAj">Guardar portada y soporte</button><button id="quitVid">Usar video original</button><span id="ajMsg" class="hint" style="margin:0"></span></div>
+  </div>
+  <div class="box">
     <div class="row" style="margin:0;justify-content:space-between"><h2>Apps en la tienda</h2><button class="s" id="recApps">↻ Actualizar</button></div>
     <div id="lApps" style="margin-top:8px"><p class="hint">Conecta GitHub en Configuración.</p></div>
   </div>
@@ -255,7 +266,31 @@ async function cargarApps(){
   const r = await leer(RUTA_REG); reg = r ? JSON.parse(r.texto) : [];
   pintarApps();
 }
+function pintarAjustes(){
+  $('wsp').value = (cat.soporte && cat.soporte.whatsapp) || '';
+  $('smsg').value = (cat.soporte && cat.soporte.mensaje) || '';
+  $('quitVid').hidden = !cat.portada;
+}
+async function guardarAjustes(original){
+  if (!conectado()){ tab('tCfg'); return toast('Primero conecta GitHub'); }
+  const v = $('vid').files[0];
+  if (v && v.size > CH) return $('ajMsg').innerHTML = '<span class="err">El video pasa los 15 MB. Comprímelo (720p, sin audio) e intenta de nuevo.</span>';
+  $('guardAj').disabled = $('quitVid').disabled = true; $('ajMsg').textContent = 'Guardando…';
+  try{
+    if (v && !original){ $('ajMsg').textContent = 'Subiendo video…'; await escribir('tienda/portada.mp4', await leerB64(v), 'Video de portada de la tienda'); }
+    await cargarApps();
+    if (original) delete cat.portada;
+    else if (v) cat.portada = raw('tienda/portada.mp4') + '?v=' + Date.now();
+    cat.soporte = {whatsapp: $('wsp').value.replace(/\D/g,''), mensaje: $('smsg').value.trim()};
+    cat.actualizado = hoy();
+    await escribirJson(RUTA_APPS, cat, 'Ajustes de portada y soporte de la tienda');
+    $('vid').value = ''; pintarAjustes();
+    $('ajMsg').innerHTML = '<span class="ok">Guardado ✓ La tienda lo toma en 1 a 5 minutos.</span>';
+  }catch(e){ $('ajMsg').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  finally{ $('guardAj').disabled = $('quitVid').disabled = false; }
+}
 function pintarApps(){
+  pintarAjustes();
   $('cats').innerHTML = [...new Set(cat.apps.map(a => a.categoria).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('');
   $('lApps').innerHTML = cat.apps.length ? cat.apps.map((a, i) => `<div class="item">
     ${a.icono ? `<img class="ic" src="${esc(a.icono)}" alt="">` : '<div class="ic"></div>'}
@@ -439,7 +474,9 @@ async function accionCodigo(id, a, b){
 // ---------- eventos ----------
 $('tApps').onclick = () => tab('tApps'); $('tCods').onclick = () => tab('tCods'); $('tCfg').onclick = () => tab('tCfg');
 $('saveCfg').onclick = conectar;
-$('pub').onclick = publicar; $('limpiar').onclick = limpiarForm;
+$('pub').onclick = publicar;
+$('guardAj').onclick = () => guardarAjustes(false);
+$('quitVid').onclick = () => guardarAjustes(true); $('limpiar').onclick = limpiarForm;
 $('recApps').onclick = () => conectado() && cargarApps().then(() => toast('Lista actualizada')).catch(e => toast(e.message));
 $('recCods').onclick = () => cargarCodigos().then(() => toast('Lista actualizada')).catch(e => toast(e.message));
 $('gen').onclick = generar;

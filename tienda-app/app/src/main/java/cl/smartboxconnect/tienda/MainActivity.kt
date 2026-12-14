@@ -37,24 +37,34 @@ class MainActivity : Activity() {
     private lateinit var categorias: LinearLayout
     private lateinit var estado: TextView
     private lateinit var cargando: ProgressBar
+    private lateinit var titulo: TextView
+    private lateinit var vacio: TextView
+    private lateinit var portada: Portada
     private val adapter by lazy { AppsAdapter(this) }
     private val main = Handler(Looper.getMainLooper())
 
     private var todas: List<AppItem> = emptyList()
     private var categoriaActual = TODAS
     private var esTv = false
+    private var plataforma = Modo.MOVIL
+    private var whatsapp = ""
+    private var soporteMsg = ""
     private var apkPendiente: File? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
         esTv = Modo.esTv(this)
+        plataforma = if (esTv) Modo.TV else Modo.MOVIL
+        setContentView(if (esTv) R.layout.activity_main_tv else R.layout.activity_main_movil)
 
         grid = findViewById(R.id.grid)
         buscador = findViewById(R.id.buscador)
         categorias = findViewById(R.id.categorias)
         estado = findViewById(R.id.estado)
         cargando = findViewById(R.id.cargando)
+        titulo = findViewById(R.id.titulo)
+        vacio = findViewById(R.id.vacio)
+        portada = findViewById(R.id.portada)
 
         aplicarForma()
         grid.adapter = adapter
@@ -72,18 +82,24 @@ class MainActivity : Activity() {
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         })
 
-        findViewById<Button>(R.id.btnIr).setOnClickListener { buscar() }
-        findViewById<Button>(R.id.btnRecargar).setOnClickListener { cargar() }
+        findViewById<View>(R.id.btnRecargar).setOnClickListener { cargar() }
         findViewById<Button>(R.id.btnAcceso).setOnClickListener { verAcceso() }
-        val wa = findViewById<Button>(R.id.btnWhatsapp)
-        if (Config.WHATSAPP.isBlank()) wa.visibility = View.GONE
-        else wa.setOnClickListener { abrirUrl("https://wa.me/${Config.WHATSAPP}") }
+        findViewById<View>(R.id.secTv).setOnClickListener { elegirSeccion(Modo.TV) }
+        findViewById<View>(R.id.secMovil).setOnClickListener { elegirSeccion(Modo.MOVIL) }
+        findViewById<View>(R.id.secSoporte).setOnClickListener { verSoporte() }
+        marcarSeccion()
 
         cargar()
     }
 
+    override fun onPause() {
+        super.onPause()
+        portada.pausar()
+    }
+
     override fun onResume() {
         super.onResume()
+        portada.reanudar()
         if (esTv) Modo.pantallaCompleta(this)
         adapter.notifyDataSetChanged() // refresca "Instalada" / "Actualizar"
         val pendiente = apkPendiente
@@ -108,10 +124,13 @@ class MainActivity : Activity() {
             main.post {
                 if (isFinishing) return@post
                 cargando.visibility = View.GONE
-                todas = r.apps.filter { visible(it) }
+                todas = r.apps
+                whatsapp = r.whatsapp.ifBlank { Config.WHATSAPP }
+                soporteMsg = r.soporte
+                if (r.portada.isNotBlank()) Portada.descargar(applicationContext, r.portada) { portada.usarArchivo(it) }
                 armarCategorias()
                 filtrar()
-                r.aviso?.let { toast(it) }
+                if (r.aviso != null && todas.isNotEmpty()) toast(r.aviso)
                 if (esTv && adapter.count > 0) grid.requestFocus()
             }
         }.start()
@@ -119,14 +138,50 @@ class MainActivity : Activity() {
 
     /** "plataforma": "tv" solo en TV Box, "movil" solo en celular, "todas" en ambos. */
     private fun visible(app: AppItem) = when (app.plataforma.lowercase(Locale.ROOT)) {
-        "tv", "tvbox", "tv box" -> esTv
-        "movil", "móvil", "celular", "phone" -> !esTv
+        "tv", "tvbox", "tv box" -> plataforma == Modo.TV
+        "movil", "móvil", "celular", "phone" -> plataforma == Modo.MOVIL
         else -> true
+    }
+
+    private fun visibles() = todas.filter { visible(it) }
+
+    // ---------- Secciones (Apps de TV / Apps de celular / Soporte) ----------
+
+    private fun elegirSeccion(p: String) {
+        if (p == plataforma) {
+            if (adapter.count > 0) grid.requestFocus(); return
+        }
+        plataforma = p
+        categoriaActual = TODAS
+        marcarSeccion()
+        armarCategorias()
+        filtrar()
+    }
+
+    private fun marcarSeccion() {
+        titulo.text = if (plataforma == Modo.TV) "Apps de TV" else "Apps de celular"
+        findViewById<View>(R.id.secTv).isSelected = plataforma == Modo.TV
+        findViewById<View>(R.id.secMovil).isSelected = plataforma == Modo.MOVIL
+    }
+
+    private fun verSoporte() {
+        val texto = soporteMsg.ifBlank { "¿Problemas con una app o con tu código? Escríbenos y te ayudamos." }
+        val b = AlertDialog.Builder(this, R.style.Dialogo).setTitle("Soporte técnico").setNegativeButton("Cerrar", null)
+        if (whatsapp.isNotBlank()) {
+            b.setMessage("$texto\n\nWhatsApp: +$whatsapp\nTu código: ${Acceso.guardado(this)}")
+            b.setPositiveButton("Abrir WhatsApp") { _, _ ->
+                val msg = Uri.encode("Hola, necesito ayuda con la Tienda SBC. Mi código es ${Acceso.guardado(this)}")
+                abrirUrl("https://wa.me/$whatsapp?text=$msg")
+            }
+        } else {
+            b.setMessage("$texto\n\nContáctanos por el mismo WhatsApp donde recibiste tu código de acceso.\nTu código: ${Acceso.guardado(this)}")
+        }
+        b.show().getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus()
     }
 
     private fun armarCategorias() {
         categorias.removeAllViews()
-        val nombres = listOf(TODAS) + todas.map { it.categoria }.filter { it.isNotBlank() }.distinct().sorted()
+        val nombres = listOf(TODAS) + visibles().map { it.categoria }.filter { it.isNotBlank() }.distinct().sorted()
         if (categoriaActual !in nombres) categoriaActual = TODAS
         for (n in nombres) {
             val chip = layoutInflater.inflate(R.layout.chip, categorias, false) as TextView
@@ -146,18 +201,25 @@ class MainActivity : Activity() {
 
     private fun filtrar() {
         val q = buscador.text.toString().trim().lowercase(Locale.ROOT)
-        val lista = todas.filter { a ->
+        val lista = visibles().filter { a ->
             (categoriaActual == TODAS || a.categoria == categoriaActual) &&
                 (q.isEmpty() || a.nombre.lowercase(Locale.ROOT).contains(q) ||
                     a.codigo.equals(q, true) || a.categoria.lowercase(Locale.ROOT).contains(q))
         }.sortedWith(compareByDescending<AppItem> { it.destacada }.thenBy { it.nombre.lowercase(Locale.ROOT) })
         adapter.set(lista)
-        estado.text = when {
-            todas.isEmpty() -> "Catálogo vacío"
-            lista.isEmpty() -> "Sin resultados. Si es un código, presiona Ir."
-            lista.size == 1 -> "1 app"
+        estado.text = when (lista.size) {
+            0 -> ""
+            1 -> "1 app"
             else -> "${lista.size} apps"
         }
+        vacio.text = when {
+            todas.isEmpty() && cargando.visibility == View.VISIBLE -> ""
+            todas.isEmpty() -> "Todavía no hay apps publicadas."
+            visibles().isEmpty() -> if (plataforma == Modo.TV) "Aún no hay apps de TV." else "Aún no hay apps de celular."
+            lista.isEmpty() -> "Sin resultados. Si es un código, presiona Buscar en el teclado."
+            else -> ""
+        }
+        vacio.visibility = if (vacio.text.isEmpty()) View.GONE else View.VISIBLE
     }
 
     /** Buscar por nombre o por código (el código abre la app directo). */
@@ -302,17 +364,20 @@ class MainActivity : Activity() {
 
     // ---------- Utilidades ----------
 
-    /** Dos formas: TV (pantalla completa, tarjetas grandes, márgenes para el televisor) y celular. */
+    /** Ajustes de cada forma (TV o celular) que no caben en el XML. */
     private fun aplicarForma() {
-        val raiz = findViewById<View>(R.id.raiz)
-        val m = Modo.dp(this, if (esTv) 40 else 12)
-        raiz.setPadding(m, Modo.dp(this, if (esTv) 24 else 12), m, Modo.dp(this, 8))
-        grid.columnWidth = Modo.dp(this, if (esTv) 180 else 140)
-        val esp = Modo.dp(this, if (esTv) 16 else 10)
-        grid.horizontalSpacing = esp
-        grid.verticalSpacing = esp
         adapter.grande = esTv
-        buscador.hint = if (esTv) "Buscar app o escribir código (OK para abrir teclado)" else "Buscar app o escribir código"
+        val alto = resources.displayMetrics.heightPixels
+        portada.altoMax = (alto * if (esTv) 0.46f else 0.28f).toInt()
+        if (esTv) {
+            // Tarjetas grandes de la izquierda con esquinas redondeadas
+            for (id in intArrayOf(R.id.secTv, R.id.secMovil, R.id.secSoporte)) {
+                val v = findViewById<View>(id)
+                v.setBackgroundResource(R.drawable.redondeado)
+                v.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+                v.clipToOutline = true
+            }
+        }
     }
 
     private fun ocultarTeclado() {
