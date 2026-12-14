@@ -57,10 +57,10 @@ jobs:
         run: |
           set -euo pipefail
           T="$RUNNER_TEMP/tools"; mkdir -p "$T/sdk"
-          curl -fsSL -o "$T/apk.jar" https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar
-          curl -fsSL -o "$T/ecj.jar" https://repo1.maven.org/maven2/org/eclipse/jdt/ecj/3.38.0/ecj-3.38.0.jar
-          curl -fsSL -o "$T/android.jar" https://repo1.maven.org/maven2/com/google/android/android/4.1.1.4/android-4.1.1.4.jar
-          curl -fsSL -o "$T/json.jar" https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o "$T/apk.jar" https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o "$T/ecj.jar" https://repo1.maven.org/maven2/org/eclipse/jdt/ecj/3.38.0/ecj-3.38.0.jar
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o "$T/android.jar" https://repo1.maven.org/maven2/com/google/android/android/4.1.1.4/android-4.1.1.4.jar
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o "$T/json.jar" https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           set +o pipefail
           yes 2>/dev/null | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0" > /dev/null
