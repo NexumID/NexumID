@@ -1,0 +1,43 @@
+# Continuidad técnica de NexumID IPTV SBC
+
+Trabaja en NexumID/NexumID, rama main. Limita los cambios a nexumid-iptv/, activaciones/, fondos/ y los tres JSON de updates/ aquí documentados. Mantén intacto el sitio existente. No envíes claves, códigos, nombres de clientes ni cuentas al repositorio en claro, al chat o a los logs. No hace falta entregar la clave de la bóveda a Claude. El dueño puede extraer la base APK y firmar localmente.
+
+## Estado entregado
+
+- La base es el APK original de producción 2.4.7 (24), com.nexumid.iptv. No se recuperó el proyecto Kotlin ni su clave de firma original. patch.py transforma la salida de Apktool de esa base exacta. No edites los archivos ofuscados por nombre en otra base sin verificar las instrucciones.
+- app 2.4.8 (25), paquete com.nexumid.iptv.sbc, minSdk 21, target 34. Conserva las clases originales. Cambian paquete, autoridades, permisos propios, etiqueta y versión. La aplicación registra Season al inicializarse. Season.java se compila en classes2.dex. Los siete layouts con brand_bg llevan la etiqueta nxSeason.
+- panel 2.4.8 (1), cl.nexumid.panel.sbc, minSdk 24. Implementación nueva HTML/JS + WebView Android. No se recuperó el panel anterior. El índice se importa y exporta de forma local. No se automatizaron los cambios masivos de servidor.
+- Ambos firmados con certificado SHA-256 fba0f97b719e96b0f81e272ae6254f384976b605e4529e2df49cf691699d8582, alias nexumid. Mantén esta firma y los paquetes para las próximas actualizaciones. Aumenta versionCode y ajusta las constantes de Q1/G0 y Q1/e del cliente. No habilites el aviso hasta probar la instalación y verificar SHA-256 sobre el binario publicado.
+- updates/nexumid-iptv.json controla las actualizaciones del cliente. updates/nexumid-config.json mantiene por defecto los textos incorporados. Opcionales whatsapp, trialMessage, trialTitle y trialText. updates/fondo.json controla una temporada con enabled, start, end, tv y mobile. Los valores de tiempo se expresan en milisegundos Unix.
+- Activación por GitHub Contents API y alternativa raw. El nombre bajo activaciones/ es el prefijo de 32 caracteres hexadecimales de SHA-256 sobre nexumid-activacion: seguido del código canónico de diez caracteres y la extensión .json. La carga usa PBKDF2-HMAC-SHA256 de 60000 iteraciones con sal de 16 bytes, AES-256-GCM, IV de 12 bytes y etiqueta de 128 bits. El panel y la app implementan el mismo formato. Respetar la expiración local en fallos de red y la revocación explícita mediante expires=1. GitHub impone límites de acceso y conserva el historial. Un token nunca se incorpora al cliente.
+- Pruebas efectuadas con archivos locales y GitHub simulado. Falta validar en Android físico el WebView, el acceso al selector de archivos, la conexión real con GitHub y la reproducción de cuentas autorizadas. No se han migrado cuentas ni se ha probado la reproducción en vivo.
+
+## Compilar en Linux
+
+Usa Java 21, Android Build Tools 35.0.0, Python 3, zip y unzip. Define TOOLS y BT con rutas absolutas. Dentro de TOOLS coloca estos archivos con los nombres indicados.
+
+| Archivo | Origen |
+|---|---|
+| apk.jar | iBotPeaches/Apktool v2.11.1, apktool_2.11.1.jar |
+| ecj.jar | Maven Central org.eclipse.jdt:ecj:3.38.0 |
+| android.jar | Maven Central com.google.android:android:4.1.1.4 |
+| json.jar | Maven Central org.json:json:20240303 |
+| sdk/android.jar | Android SDK Platform 35 r02 |
+
+El responsable de la firma ejecuta localmente los comandos desde nexumid-iptv/ con la carpeta recuperada fuera de Git. No uses el APK parcheado como base.
+
+```bash
+export TOOLS=/ruta/herramientas BT=/ruta/android-sdk/build-tools/35.0.0
+export KEYSTORE=/privado/recuperado/nexumid.p12 PASSFILE=/privado/recuperado/clave.txt
+bash build.sh /privado/recuperado/nexumid-iptv-2.4.7.apk /tmp/cliente.apk
+bash panel/build.sh /tmp/panel.apk
+sha256sum /tmp/cliente.apk /tmp/panel.apk
+```
+
+Para probar el panel instala playwright, pillow y cryptography en Python y un Chromium compatible. Apunta CHROME al ejecutable si es necesario. Usa un JSON de prueba con una clave ficticia de diez caracteres, datos client, lists, updated y expires. La prueba sustituye las peticiones a GitHub.
+
+```bash
+python3 test_panel.py /ruta/privada/indice-de-prueba.json
+```
+
+Antes de lanzar, prueba en un celular y un TV Box el alta, el vencimiento, la desactivación, una falla de red sin pérdida de listas, retorno del fondo original y una actualización firmada. Mantén una copia independiente de los archivos y la firma fuera del repositorio.

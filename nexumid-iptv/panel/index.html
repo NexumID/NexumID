@@ -1,0 +1,153 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src blob: data:;connect-src https://api.github.com;form-action 'none';base-uri 'none'">
+<title>NexumID · Panel SBC</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#06111e;color:#ecf5ff;font:16px/1.45 system-ui,sans-serif}main{margin:auto;max-width:760px;padding:22px 16px 80px}h1{font-size:29px;letter-spacing:-1px;margin:6px 0 2px}h1 i,b{color:#56dafa}small,p,label,summary{color:#b4c9df}h2{font-size:20px;margin:0 0 10px}section,details{padding:17px;margin:14px 0;background:#0e2034;border:1px solid #233b54;border-radius:18px}input,button,select{font:inherit;width:100%;min-width:0;display:block;border:1px solid #375470;border-radius:10px;padding:11px;background:#071526;color:white;margin:5px 0 12px}button{background:#15324c;font-weight:bold;cursor:pointer}button.sel,button.primary{background:#62ddfa;color:#031624;border-color:transparent}button:disabled{opacity:.52}.row{display:flex;gap:9px}.row>*{flex:1;min-width:0}nav{margin-top:16px}p,small{font-size:14px}#status{background:#122b40;padding:12px;border-left:3px solid #64ddfb;overflow-wrap:anywhere;position:sticky;top:0;z-index:2}input[type=file]{font-size:13px}img{display:block;max-width:100%;max-height:240px;border-radius:8px;margin:auto}summary{cursor:pointer}label{font-size:14px}button.warn{color:#ffb9ae}input:focus,button:focus{outline:2px solid #66dbff}hr{border:0;border-top:1px solid #34516a}
+</style>
+<main><small>SMART BOX CONNECT　 /　 PANEL 2.4.8</small><h1><i>Nexum<b>ID</b></i> IPTV</h1>
+<small>NexumID/NexumID · main</small>
+<nav class="row"><button id="customers" class="sel">Clientes</button><button id="themes">Fondos</button></nav>
+<div id="status" role="status">Importa tu respaldo o ingresa un equipo nuevo.</div>
+<details id="access"><summary>Conectar a GitHub</summary>
+<p>Usa un token de acceso específico para NexumID/NexumID con permiso de lectura y escritura en Contents. Se usa solo en esta sesión. Nunca lo compartas.</p>
+<label>Token de GitHub<input id="token" type="password" autocomplete="off" spellcheck="false"></label>
+<div class="row"><button id="verify">Comprobar</button><button id="forget">Desconectar</button></div></details>
+<div id="clientTab">
+<section><h2>Mis clientes</h2>
+<label>Importar índice privado JSON<input id="importer" type="file" accept=".json,application/json,text/plain"></label>
+<select id="clients" aria-label="Cliente"><option value="">Equipo nuevo</option></select>
+<button id="backup">Exportar índice privado</button>
+<small>El índice conserva códigos y vencimientos. No incluye contraseñas. Expórtalo antes de cerrar el panel.</small></section>
+<section><h2>Activación por equipo</h2>
+<label>Código de la app nueva<input id="code" placeholder="NX-XXXXX-XXXXX" maxlength="14" autocapitalize="characters"></label>
+<label>Referencia privada del cliente<input id="client" maxlength="90" placeholder="Nombre o referencia"></label>
+<label>Vencimiento local al final del día<input id="expiry" type="date"></label>
+<label><input id="forever" type="checkbox" style="display:inline;width:auto"> Sin vencimiento</label>
+<div id="lists"></div><button id="add">Añadir otra lista</button>
+<label>Mensaje opcional para el equipo<input id="message" maxlength="160"></label>
+<button class="primary" id="publish">Cifrar y activar</button>
+<button id="revoke" class="warn">Desactivar este código</button>
+<small>Al activar, se reemplazan las listas del código indicado. Si cambió el código, confirma la identidad antes de vincularlo. La cuenta del proveedor debe estar vigente.</small></section>
+</div>
+<div id="themeTab" hidden>
+<section><h2>Fondo de temporada</h2>
+<p>Selecciona una o ambas imágenes. Se ajustan al centro y se publican sin los metadatos originales. Cada formato sin imagen usará el fondo de la app.</p>
+<label>TV y horizontal · 16∶9<input type="file" id="tv" accept="image/jpeg,image/png,image/webp"></label><img id="tvPrev" alt="">
+<label>Celular vertical · 9∶16<input type="file" id="mobile" accept="image/jpeg,image/png,image/webp"></label><img id="mobilePrev" alt="">
+<label>Desde · hora local, vacío para activar ahora<input type="datetime-local" id="start"></label>
+<label>Hasta · hora local, vacío para dejarlo activo<input type="datetime-local" id="end"></label>
+<button class="primary" id="apply">Publicar fondo</button><button id="reset">Volver al original</button>
+<small>Inicio, activación, acceso y selección de modo. El cambio se consulta al volver a estas pantallas, con una caché de cinco minutos. Las imágenes del repositorio son públicas.</small></section></div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), enc=new TextEncoder(), base='https://api.github.com/repos/NexumID/NexumID/contents/';
+const say=t=>$('status').textContent=t;
+let index=Object.create(null), selected='', working=false;
+const valid=c=>/^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{10}$/.test(c);
+const norm=s=>s.toUpperCase().replace(/\s|-/g,'').replace(/^NX(?=.{10}$)/,'');
+const fmt=c=>'NX-'+c.slice(0,5)+'-'+c.slice(5);
+const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
+function b64(b){let s='',a=new Uint8Array(b);for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)}
+async function seal(code,payload){
+ if(!valid(code))throw Error('Código inválido');
+ const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),iter=60000;
+ const material=await crypto.subtle.importKey('raw',enc.encode(code),'PBKDF2',false,['deriveKey']);
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:iter},material,{name:'AES-GCM',length:256},false,['encrypt']);
+ const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(payload)));
+ const hash=hex(await crypto.subtle.digest('SHA-256',enc.encode('nexumid-activacion:'+code))).slice(0,32);
+ return {path:'activaciones/'+hash+'.json',value:{salt:b64(salt),iv:b64(iv),data:b64(data),iter}};
+}
+function auth(){const t=$('token').value.trim();if(!t){$('access').open=true;throw Error('Conecta GitHub antes de publicar.')}return {Authorization:'Bearer '+t,Accept:'application/vnd.github+json','Content-Type':'application/json'}}
+async function api(path,body){
+ const res=await fetch(base+path+(body?'':'?ref=main'),{method:body?'PUT':'GET',headers:auth(),body:body&&JSON.stringify(body),cache:'no-store',redirect:'error',credentials:'omit'});
+ if(res.status===404&&!body)return null;
+ if(!res.ok)throw Error('GitHub HTTP '+res.status+'. Revisa el permiso Contents y la conexión antes de volver a intentar.');
+ return res.json()
+}
+async function put(path,value,raw=false){
+ const prev=await api(path);
+ const body={branch:'main',message:path.startsWith('activaciones/')?'Actualizar activación cifrada':'Ajustar fondo de temporada',content:raw?value:b64(enc.encode(JSON.stringify(value)))};
+ if(prev)body.sha=prev.sha;
+ const r=await api(path,body);if(!r.content||!r.content.sha)throw Error('No se confirmó la escritura');
+}
+function run(id,fn){$(id).onclick=async()=>{if(working)return;working=true;try{await fn()}catch(e){say(e.message||'Error. Revisa la conexión.')}finally{working=false}}}
+run('verify',async()=>{if(!await api('updates/fondo.json'))throw Error('No se encontró la configuración');say('Lectura confirmada. La escritura se comprueba al publicar.')});
+run('forget',()=>{$('token').value='';say('Token retirado de la sesión.')});
+for(const id of ['customers','themes'])run(id,()=>{const c=id==='customers';$('clientTab').hidden=!c;$('themeTab').hidden=c;$('customers').className=c?'sel':'';$('themes').className=c?'':'sel';say(c?'Selecciona un equipo.':'Elige imágenes y fechas para la temporada.')});
+function options(cur=''){
+ $('clients').replaceChildren(new Option('Equipo nuevo · '+Object.keys(index).length+' registros',''));
+ for(const [k,v] of Object.entries(index))$('clients').add(new Option((v.client||'Sin nombre')+' · '+fmt(k),k));
+ $('clients').value=cur;
+}
+function add(){
+ const d=document.createElement('div');d.innerHTML='<hr><label>Nombre de lista<input class="name" value="NexumID"></label><label>Servidor con protocolo y puerto<input class="server" type="url" placeholder="https://servidor:puerto" autocomplete="off"></label><label>Usuario Xtream<input class="user" autocomplete="off"></label><label>Contraseña Xtream<input class="pass" autocomplete="new-password" type="password"></label><button>Quitar lista</button>';
+ d.querySelector('button').onclick=()=>d.remove();$('lists').append(d)
+}
+add();run('add',add);
+function choose(){
+ selected=$('clients').value;const r=index[selected]||{};
+ $('client').value=r.client||'';$('code').value=selected?fmt(selected):'';$('message').value='';
+ $('forever').checked=r.expires===0;$('expiry').value='';
+ if(r.expires){const d=new Date(r.expires);$('expiry').value=new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
+ $('lists').replaceChildren();add();say(selected?'Comprueba el código que muestra la 2.4.8 y completa su cuenta.':'Equipo nuevo.')
+}
+$('clients').onchange=choose;
+$('importer').onchange=async e=>{try{
+ const data=JSON.parse(await e.target.files[0].text()),next=Object.create(null);
+ for(const [k,v] of Object.entries(data)){
+  if(!valid(k)||!Number.isSafeInteger(v.expires)||v.expires<0||typeof v.client!=='string')throw Error();
+  next[k]={client:v.client,lists:Number(v.lists)||0,updated:Number(v.updated)||0,expires:v.expires};
+ }
+ if(Object.keys(index).length&&!confirm('¿Reemplazar el índice de esta sesión?'))return;
+ index=next;options();choose();say(Object.keys(index).length+' registros importados localmente. No se publicó ningún dato.')
+ }catch{say('No se pudo leer el índice JSON.')}};
+run('backup',()=>{
+ if(!Object.keys(index).length)throw Error('No hay registros');
+ const s=JSON.stringify(index,null,2);if(window.NxPrivate){NxPrivate.save(s);return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'application/json'}));a.download='nexumid-clientes-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+});
+async function publish(revoke){
+ const c=norm($('code').value),old=selected,client=$('client').value.trim();
+ if(!valid(c))throw Error('Revisa el código del equipo');
+ if(old&&old!==c&&index[c])throw Error('Ese código ya está en el índice. Selecciónalo directamente.');
+ const updated=Date.now(),expires=revoke?1:$('forever').checked?0:Date.parse($('expiry').value+'T23:59:59');
+ if(!revoke&&expires!==0&&!(expires>updated))throw Error('Selecciona un vencimiento válido.');
+ const lists=revoke?[]:Array.from($('lists').children,d=>{
+  const item={};for(const key of ['name','server','user','pass'])item[key]=d.querySelector('.'+key).value;
+  item.server=item.server.trim().replace(/\/+$/,'');
+  let u;try{u=new URL(item.server)}catch{}
+  if(!u||!/^https?:$/.test(u.protocol)||u.username||u.password||u.search||u.hash||!item.user.trim()||!item.pass)throw Error('Completa servidor, usuario y contraseña.');
+  return item
+ });
+ if(!revoke&&!lists.length)throw Error('Agrega una lista');
+ auth();
+ if(!confirm((revoke?'¿Desactivar ':'¿Activar ')+fmt(c)+'?'+(old&&c!==old?' El índice se vinculará al nuevo código. No cambia el equipo anterior.':'')+' El archivo cifrado quedará en el historial público. Mantén privado el código.'))return;
+ say('Cifrando y publicando…');
+ const sealed=await seal(c,{lists,expires,updated,message:revoke?'':$('message').value.trim()});await put(sealed.path,sealed.value);
+ if(old&&old!==c&&!revoke)delete index[old];
+ index[c]={client,lists:lists.length,updated,expires};options(c);choose();
+ say((revoke?'Desactivación publicada.':'Activación publicada. Comprueba la reproducción en el equipo.')+' Exporta el índice.')
+}
+run('publish',()=>publish(false));run('revoke',()=>publish(true));
+const pics={};
+for(const k of ['tv','mobile'])$(k).onchange=async e=>{
+ delete pics[k];const img=$(k+'Prev');img.removeAttribute('src');
+ try{const f=e.target.files[0];if(!f)return;if(f.size>12582912||!/^image\/(jpeg|png|webp)$/.test(f.type))throw Error();
+ const bitmap=await createImageBitmap(f);
+ const canvas=document.createElement('canvas');canvas.width=k==='tv'?1280:720;canvas.height=k==='tv'?720:1280;
+ const s=Math.max(canvas.width/bitmap.width,canvas.height/bitmap.height),w=bitmap.width*s,h=bitmap.height*s;
+ canvas.getContext('2d').drawImage(bitmap,(canvas.width-w)/2,(canvas.height-h)/2,w,h);bitmap.close();
+ img.src=canvas.toDataURL('image/jpeg',0.86);pics[k]=img.src.split(',')[1];say('Vista previa lista. Falta publicar.')
+ }catch{say('Usa una imagen JPG, PNG o WebP de hasta 12 MB.')}};
+run('apply',async()=>{
+ const start=$('start').value?Date.parse($('start').value):0,end=$('end').value?Date.parse($('end').value):4102444800000;
+ if(!(end>Math.max(start,Date.now())))throw Error('Revisa las fechas.');
+ if(!pics.tv&&!pics.mobile)throw Error('Elige al menos una imagen.');
+ auth();if(!confirm('¿Publicar estas imágenes en el repositorio público?'))return;
+ const cfg={enabled:true,start,end,tv:'',mobile:''},stamp=Date.now(),images={...pics};say('Subiendo las imágenes…');
+ for(const k of Object.keys(images)){cfg[k]='fondos/'+k+'-'+stamp+'.jpg';await put(cfg[k],images[k],true)}
+ await put('updates/fondo.json',cfg);say('Fondo publicado. Vuelve al inicio de la app después de cinco minutos.')
+});
+run('reset',async()=>{if(confirm('¿Desactivar los fondos remotos?')){await put('updates/fondo.json',{enabled:false});say('Fondo original seleccionado.')}})
+</script></html>
