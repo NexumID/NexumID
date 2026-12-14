@@ -1,0 +1,89 @@
+name: Servidor Tienda SBC
+
+# Publica el Worker de Cloudflare "sbc-tienda" (códigos de un solo uso) con su base D1.
+# Secretos necesarios en GitHub (Settings > Secrets and variables > Actions):
+#   CLOUDFLARE_API_TOKEN   token con permisos Workers Scripts:Edit y D1:Edit
+#   CLOUDFLARE_ACCOUNT_ID  id de la cuenta de Cloudflare
+#   TIENDA_ADMIN_KEY       clave de administración (la misma que se pone en el panel)
+# Al terminar escribe la dirección del servidor en tienda/api.json; la tienda y el panel la leen de ahí.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main']
+    paths:
+      - 'tienda-api/**'
+      - '.github/workflows/tienda-api.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tienda-api
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ADMIN_KEY: ${{ secrets.TIENDA_ADMIN_KEY }}
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Revisar secretos
+        run: |
+          falta=""
+          [ -z "$CLOUDFLARE_API_TOKEN" ] && falta="$falta CLOUDFLARE_API_TOKEN"
+          [ -z "$CLOUDFLARE_ACCOUNT_ID" ] && falta="$falta CLOUDFLARE_ACCOUNT_ID"
+          [ -z "$ADMIN_KEY" ] && falta="$falta TIENDA_ADMIN_KEY"
+          if [ -n "$falta" ]; then echo "::error::Faltan secretos en GitHub:$falta"; exit 1; fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Base de datos D1
+        working-directory: tienda-api
+        run: |
+          set -euo pipefail
+          npm i -g wrangler@3 >/dev/null 2>&1
+          buscar() { wrangler d1 list --json 2>/dev/null | jq -r '.[] | select(.name=="sbc-tienda") | .uuid' | head -1; }
+          ID=$(buscar || true)
+          if [ -z "$ID" ]; then
+            echo "Creando base sbc-tienda…"
+            wrangler d1 create sbc-tienda
+            ID=$(buscar)
+          fi
+          [ -n "$ID" ] || { echo "::error::No se pudo obtener el id de la base D1"; exit 1; }
+          sed -i "s/__D1_ID__/$ID/" wrangler.toml
+          wrangler d1 execute sbc-tienda --remote --file=schema.sql
+
+      - name: Publicar Worker
+        working-directory: tienda-api
+        run: |
+          set -euo pipefail
+          OUT=$(wrangler deploy 2>&1) || { echo "$OUT"; exit 1; }
+          echo "$OUT"
+          printf '%s' "$ADMIN_KEY" | wrangler secret put ADMIN_KEY
+          URL=$(echo "$OUT" | grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' | head -1)
+          [ -n "$URL" ] || { echo "::error::No apareció la dirección workers.dev (activa tu subdominio workers.dev en Cloudflare)"; exit 1; }
+          echo "URL=$URL" >> "$GITHUB_ENV"
+          curl -fsS "$URL/v1/estado" && echo
+
+      - name: Guardar dirección en tienda/api.json
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5 6; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            printf '{\n  "url": "%s",\n  "actualizado": "%s"\n}\n' "$URL" "$(date -u +%Y-%m-%d)" > tienda/api.json
+            git add tienda/api.json
+            git diff --cached --quiet && exit 0
+            git commit -qm "Servidor de la tienda: $URL"
+            git push -q origin HEAD:main && exit 0
+            sleep $((i * 5))
+          done
+          exit 1

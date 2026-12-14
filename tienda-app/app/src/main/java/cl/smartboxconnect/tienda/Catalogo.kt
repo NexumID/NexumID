@@ -18,7 +18,10 @@ data class AppItem(
     val url: String,
     val tamano: String,
     val plataforma: String,
-    val destacada: Boolean
+    val destacada: Boolean,
+    val novedades: String = "",
+    val capturas: List<String> = emptyList(),
+    val sha256: String = ""
 )
 
 class Resultado(
@@ -94,7 +97,10 @@ object Catalogo {
                 url = o.s("url", "apk", "link", "descarga", "download"),
                 tamano = o.s("tamano", "tamaño", "size", "peso"),
                 plataforma = o.s("plataforma", "platform").ifBlank { "todas" },
-                destacada = o.optBoolean("destacada", false)
+                destacada = o.optBoolean("destacada", false),
+                novedades = o.s("novedades", "changelog"),
+                capturas = o.optJSONArray("capturas")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).ifBlank { null } } } ?: emptyList(),
+                sha256 = o.s("sha256")
             )
         }
         return lista

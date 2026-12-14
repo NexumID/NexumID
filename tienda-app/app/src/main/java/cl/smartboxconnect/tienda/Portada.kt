@@ -33,6 +33,13 @@ class Portada @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nul
     var proporcion = 1280f / 560f
     var altoMax = 0
 
+    /** Si está apagado se muestra solo la imagen fija. */
+    var videoActivo = true
+        set(v) {
+            field = v
+            if (!v) { liberar(); poster.alpha = 1f } else if (textura.isAvailable && activa) iniciar()
+        }
+
     /** Dónde se recorta si sobra alto: 0 = solo abajo, 0.5 = parejo. Protege el logo de arriba. */
     var anclaY = 0.25f
 
@@ -93,6 +100,7 @@ class Portada @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nul
 
     private fun iniciar() {
         liberar()
+        if (!videoActivo) return
         val st = textura.surfaceTexture ?: return
         val s = Surface(st)
         superficie = s

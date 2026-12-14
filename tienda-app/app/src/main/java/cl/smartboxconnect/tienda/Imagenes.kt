@@ -16,7 +16,7 @@ object Imagenes {
     private val hilos = Executors.newFixedThreadPool(3)
     private val main = Handler(Looper.getMainLooper())
 
-    fun cargar(iv: ImageView, url: String) {
+    fun cargar(iv: ImageView, url: String, maxAncho: Int = 256) {
         iv.tag = url
         if (url.isBlank()) {
             iv.setImageResource(R.drawable.ic_app_default); return
@@ -32,7 +32,7 @@ object Imagenes {
                 val opciones = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
                 val bmp = try { c.inputStream.use { BitmapFactory.decodeStream(it, null, opciones) } } finally { c.disconnect() }
                 if (bmp != null) {
-                    val chico = if (bmp.width > 256) Bitmap.createScaledBitmap(bmp, 256, 256 * bmp.height / bmp.width, true) else bmp
+                    val chico = if (bmp.width > maxAncho) Bitmap.createScaledBitmap(bmp, maxAncho, maxAncho * bmp.height / bmp.width, true) else bmp
                     cache.put(url, chico)
                     main.post { if (iv.tag == url) iv.setImageBitmap(chico) }
                 }

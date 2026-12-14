@@ -9,7 +9,13 @@ object Config {
     /** Catálogo de apps (lo escribe el panel). */
     const val CATALOGO_URL = "$REPO/tienda/apps.json"
 
-    /** Huellas de los códigos de acceso (lo escribe el panel). */
+    /** Dirección del servidor de códigos (la escribe GitHub al publicar el Worker). */
+    const val API_JSON = "$REPO/tienda/api.json"
+
+    /** Última versión de la propia tienda (la escribe GitHub al compilar). */
+    const val ACTUALIZACION_URL = "$REPO/tienda/actualizacion.json"
+
+    /** Respaldo sin servidor: huellas de los códigos de acceso (lo escribe el panel). */
     const val ACCESOS_URL = "$REPO/tienda/accesos.json"
 
     /** Número de WhatsApp de soporte, con código de país y sin "+". Vacío = oculta el botón. */

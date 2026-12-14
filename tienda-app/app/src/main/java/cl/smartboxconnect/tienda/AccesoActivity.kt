@@ -86,21 +86,20 @@ class AccesoActivity : Activity() {
         }
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(campo.windowToken, 0)
         ocupado(true)
-        mostrar(if (automatico) "Verificando tu acceso…" else "Validando código…", false)
+        mostrar(if (automatico) "Verificando tu acceso…" else "Activando código en este equipo…", false)
         Thread {
-            val r = Acceso.verificar(applicationContext, codigo)
+            val r = if (automatico) Acceso.revisar(applicationContext) else Acceso.activar(applicationContext, codigo)
             main.post {
                 if (isFinishing) return@post
                 ocupado(false)
                 when (r) {
                     is Acceso.Resultado.Valido -> {
-                        Acceso.guardar(this, codigo)
                         startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_VENCE, r.vence))
                         finish()
                     }
                     is Acceso.Resultado.Rechazado -> {
                         if (automatico) campo.setText(formatear(codigo))
-                        mostrar(r.motivo, true)
+                        mostrar(r.motivo.ifBlank { "Ingresa tu código de acceso." }, r.motivo.isNotBlank())
                         campo.requestFocus()
                     }
                 }

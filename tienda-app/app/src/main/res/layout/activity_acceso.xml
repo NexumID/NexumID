@@ -153,7 +153,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
                     android:gravity="center"
-                    android:text="¿No tienes código? Pídelo a Smart Box Connect."
+                    android:text="Cada código funciona en un solo equipo.\n¿No tienes código? Pídelo a Smart Box Connect."
                     android:textColor="@color/gris"
                     android:textSize="13sp" />
             </LinearLayout>

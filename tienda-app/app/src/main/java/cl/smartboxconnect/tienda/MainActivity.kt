@@ -99,6 +99,9 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.secMovil).setOnClickListener { elegirSeccion(Modo.MOVIL) }
         findViewById<View>(R.id.secSoporte).setOnClickListener { verSoporte() }
         marcarSeccion()
+        portada.videoActivo = Modo.video(this)
+        findViewById<View>(R.id.actualizarTodas).setOnClickListener { actualizarTodas() }
+        if (esTv) Modo.efectoFoco(findViewById(R.id.actualizarTodas), 1.06f)
 
         cargar()
     }
@@ -114,10 +117,15 @@ class MainActivity : Activity() {
         if (esTv) Modo.pantallaCompleta(this)
         adapter.notifyDataSetChanged() // refresca "Instalada" / "Actualizar"
         pintarLista()
+        pintarActualizarTodas()
         val pendiente = apkPendiente
         if (pendiente != null && Instalador.puedeInstalar(this)) {
             apkPendiente = null
             instalar(pendiente)
+        } else if (esperandoInstalador) {
+            // Volvió del instalador: sigue con la próxima app de "Actualizar todas"
+            esperandoInstalador = false
+            main.postDelayed({ if (!isFinishing) siguienteDeCola() }, 700)
         }
     }
 
@@ -145,6 +153,9 @@ class MainActivity : Activity() {
                 filtrar()
                 if (r.aviso != null && todas.isNotEmpty()) toast(r.aviso)
                 if (esTv && adapter.count > 0) grid?.requestFocus()
+                pintarActualizarTodas()
+                avisarVencimiento()
+                revisarActualizacionTienda()
             }
         }.start()
     }
@@ -346,44 +357,122 @@ class MainActivity : Activity() {
         }
     }
 
-    // ---------- Detalle ----------
+    // ---------- Ficha de la app ----------
+
+    private fun dialogo(layout: Int, ancho: Float): android.app.Dialog {
+        val d = android.app.Dialog(this)
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        d.setContentView(layout)
+        d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+        d.window?.setLayout((resources.displayMetrics.widthPixels * ancho).toInt(), android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        return d
+    }
 
     private fun mostrarDetalle(app: AppItem) {
-        val v = layoutInflater.inflate(R.layout.dialog_detalle, null)
-        Imagenes.cargar(v.findViewById<ImageView>(R.id.icono), app.icono)
-        v.findViewById<TextView>(R.id.nombre).text = app.nombre
-        v.findViewById<TextView>(R.id.meta).text = listOfNotNull(
+        val d = dialogo(R.layout.dialogo_app, if (esTv) 0.70f else 0.94f)
+        val ic = d.findViewById<ImageView>(R.id.icono)
+        ic.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+        ic.clipToOutline = true
+        Imagenes.cargar(ic, app.icono)
+        d.findViewById<View>(R.id.destacada).visibility = if (app.destacada) View.VISIBLE else View.GONE
+        d.findViewById<TextView>(R.id.nombre).text = app.nombre
+        d.findViewById<TextView>(R.id.meta).text = listOfNotNull(
             app.version.ifBlank { null }?.let { "Versión $it" },
             app.tamano.ifBlank { null },
             app.categoria.ifBlank { null }
-        ).joinToString("  ·  ")
-        val codigo = v.findViewById<TextView>(R.id.codigo)
-        if (app.codigo.isBlank()) codigo.visibility = View.GONE else codigo.text = "Código: ${app.codigo}"
-        v.findViewById<TextView>(R.id.descripcion).text = app.descripcion.ifBlank { "Sin descripción." }
+        ).joinToString("  •  ")
+        val codigo = d.findViewById<TextView>(R.id.codigo)
+        if (app.codigo.isBlank()) codigo.visibility = View.GONE else codigo.text = "Código Downloader: ${app.codigo}"
+        d.findViewById<TextView>(R.id.descripcion).text = app.descripcion.ifBlank { "Sin descripción." }
+        if (app.novedades.isBlank()) d.findViewById<View>(R.id.bloqueNovedades).visibility = View.GONE
+        else {
+            d.findViewById<TextView>(R.id.tituloNovedades).text = if (app.version.isBlank()) "Novedades" else "Novedades de la versión ${app.version}"
+            d.findViewById<TextView>(R.id.novedades).text = app.novedades
+        }
+        val caps = d.findViewById<LinearLayout>(R.id.capturas)
+        if (app.capturas.isEmpty()) d.findViewById<View>(R.id.bloqueCapturas).visibility = View.GONE
+        for (u in app.capturas) {
+            val iv = ImageView(this)
+            iv.scaleType = ImageView.ScaleType.CENTER_CROP
+            iv.setBackgroundResource(R.drawable.redondeado)
+            iv.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            iv.clipToOutline = true
+            val lp = LinearLayout.LayoutParams(Modo.dp(this, if (esTv) 280 else 230), Modo.dp(this, if (esTv) 158 else 130))
+            lp.rightMargin = Modo.dp(this, 10)
+            caps.addView(iv, lp)
+            Imagenes.cargar(iv, u, 720)
+        }
 
-        val b = AlertDialog.Builder(this, R.style.Dialogo).setView(v).setNegativeButton("Cerrar", null)
+        val principal = d.findViewById<View>(R.id.principal)
+        val texto = d.findViewById<TextView>(R.id.principalTexto)
+        val icono = d.findViewById<ImageView>(R.id.principalIcono)
+        val secundario = d.findViewById<Button>(R.id.secundario)
         when (Instalador.estado(this, app)) {
             Estado.INSTALADA -> {
-                b.setPositiveButton("Abrir") { _, _ -> if (!Instalador.abrir(this, app.paquete)) toast("No se pudo abrir la app") }
-                b.setNeutralButton("Reinstalar") { _, _ -> descargarApp(app) }
+                texto.text = "Abrir"; icono.setImageResource(R.drawable.ic_abrir_blanco)
+                principal.setOnClickListener { d.dismiss(); if (!Instalador.abrir(this, app.paquete)) toast("No se pudo abrir la app") }
+                secundario.text = "Reinstalar"
+                secundario.setOnClickListener { d.dismiss(); descargarApp(app) }
             }
-            Estado.ACTUALIZAR -> b.setPositiveButton("Actualizar") { _, _ -> descargarApp(app) }
+            Estado.ACTUALIZAR -> {
+                texto.text = "Actualizar"; icono.setImageResource(R.drawable.ic_actualizar_blanco)
+                principal.setOnClickListener { d.dismiss(); descargarApp(app) }
+                secundario.text = "Abrir"
+                secundario.setOnClickListener { d.dismiss(); Instalador.abrir(this, app.paquete) }
+            }
             Estado.NO_INSTALADA -> {
-                b.setPositiveButton("Descargar e instalar") { _, _ -> descargarApp(app) }
-                if (app.codigo.isNotBlank()) b.setNeutralButton("Copiar código") { _, _ -> copiar(app.codigo) }
+                texto.text = "Descargar e instalar"; icono.setImageResource(R.drawable.ic_descargar_blanco)
+                principal.setOnClickListener { d.dismiss(); descargarApp(app) }
+                if (app.codigo.isNotBlank()) {
+                    secundario.text = "Copiar código"
+                    secundario.setOnClickListener { copiar(app.codigo) }
+                } else secundario.visibility = View.GONE
             }
         }
-        val d = b.show()
-        d.getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus()
+        val cerrar = d.findViewById<View>(R.id.cerrar)
+        cerrar.setOnClickListener { d.dismiss() }
+        if (esTv) {
+            for (v in listOf(principal, secundario, cerrar)) Modo.efectoFoco(v, 1.05f)
+            d.setOnShowListener { principal.requestFocus() }
+        }
+        d.show()
     }
 
-    private fun descargarApp(app: AppItem) = descargarEInstalar(app.nombre, app.url, app.id)
+    private fun descargarApp(app: AppItem) =
+        descargarEInstalar(app.nombre, Acceso.urlDescarga(this, app.url), app.id, app.sha256)
+
+    // ---------- Actualizar todas ----------
+
+    private val cola = ArrayDeque<AppItem>()
+    private var esperandoInstalador = false
+
+    private fun conActualizacion() = todas.filter { Instalador.estado(this, it) == Estado.ACTUALIZAR }
+
+    private fun pintarActualizarTodas() {
+        val b = findViewById<TextView>(R.id.actualizarTodas) ?: return
+        val n = conActualizacion().size
+        b.visibility = if (n > 0) View.VISIBLE else View.GONE
+        b.text = if (n == 1) "Actualizar 1 app" else "Actualizar todas ($n)"
+    }
+
+    private fun actualizarTodas() {
+        cola.clear()
+        cola.addAll(conActualizacion())
+        if (cola.isEmpty()) { toast("Todas tus apps están al día"); return }
+        toast("Se actualizarán ${cola.size} apps, una por una")
+        siguienteDeCola()
+    }
+
+    private fun siguienteDeCola() {
+        val app = cola.removeFirstOrNull() ?: return
+        descargarApp(app)
+    }
 
     // ---------- Descarga e instalación ----------
 
-    private fun descargarEInstalar(titulo: String, url: String, base: String) {
+    private fun descargarEInstalar(titulo: String, url: String, base: String, sha256: String = "") {
         if (url.isBlank()) {
-            toast("Esta app aún no tiene enlace de descarga"); return
+            toast("Esta app aún no tiene enlace de descarga"); cola.clear(); return
         }
         val v = layoutInflater.inflate(R.layout.dialog_progreso, null)
         val barra = v.findViewById<ProgressBar>(R.id.barra)
@@ -396,10 +485,10 @@ class MainActivity : Activity() {
         val dlg = AlertDialog.Builder(this, R.style.Dialogo)
             .setView(v)
             .setCancelable(false)
-            .setNegativeButton("Cancelar") { _, _ -> descarga.cancelar() }
+            .setNegativeButton("Cancelar") { _, _ -> descarga.cancelar(); cola.clear() }
             .show()
 
-        descarga.iniciar(url, base,
+        descarga.iniciar(url, base, sha256,
             progreso = { leidos, total ->
                 if (total > 0) {
                     barra.isIndeterminate = false
@@ -408,12 +497,14 @@ class MainActivity : Activity() {
                     detalle.text = "${mb(leidos)} de ${mb(total)}"
                 } else detalle.text = "${mb(leidos)} descargados"
             },
+            estado = { detalle.text = it },
             listo = { apk ->
                 if (dlg.isShowing) dlg.dismiss()
                 instalarOPedirPermiso(apk)
             },
             error = { msg ->
                 if (dlg.isShowing) dlg.dismiss()
+                cola.clear()
                 alerta("No se pudo descargar", msg)
             })
     }
@@ -427,36 +518,116 @@ class MainActivity : Activity() {
             .setTitle("Falta un permiso")
             .setMessage("Para instalar apps, activa \"Permitir de esta fuente\" para ${getString(R.string.app_name)} y vuelve atrás. La instalación seguirá sola.")
             .setPositiveButton("Abrir ajustes") { _, _ -> Instalador.pedirPermiso(this) }
-            .setNegativeButton("Cancelar") { _, _ -> apkPendiente = null }
+            .setNegativeButton("Cancelar") { _, _ -> apkPendiente = null; cola.clear() }
             .show()
     }
 
     private fun instalar(apk: File) {
         try {
             Instalador.instalar(this, apk)
+            esperandoInstalador = cola.isNotEmpty()
         } catch (e: Exception) {
+            cola.clear()
             alerta("No se pudo abrir el instalador", e.message ?: "Error desconocido")
         }
     }
 
-    // ---------- Código de acceso ----------
+    // ---------- Vencimiento y actualización de la tienda ----------
+
+    private fun mensajeRenovar() = "Hola, quiero renovar mi acceso a la Tienda SBC. Mi código es ${Acceso.guardado(this)}"
+
+    private fun renovar() = abrirUrl("https://wa.me/${whatsapp.ifBlank { Config.WHATSAPP }}?text=" + Uri.encode(mensajeRenovar()))
+
+    /** Avisa una vez al día cuando quedan 5 días o menos. */
+    private fun avisarVencimiento() {
+        val vence = Acceso.vence(this).ifBlank { intent.getStringExtra(EXTRA_VENCE) ?: "" }
+        val dias = Acceso.diasRestantes(vence) ?: return
+        if (dias !in 0..5) return
+        val p = getSharedPreferences("avisos", MODE_PRIVATE)
+        if (p.getString("vence", "") == Acceso.hoy()) return
+        p.edit().putString("vence", Acceso.hoy()).apply()
+        val cuando = when (dias) { 0 -> "vence hoy"; 1 -> "vence mañana"; else -> "vence en $dias días" }
+        AlertDialog.Builder(this, R.style.Dialogo)
+            .setTitle("Tu acceso $cuando")
+            .setMessage("Tu acceso a la Tienda SBC vence el ${Acceso.fecha(vence)}. Renuévalo para seguir descargando y actualizando tus apps.")
+            .setPositiveButton("Renovar por WhatsApp") { _, _ -> renovar() }
+            .setNegativeButton("Después", null)
+            .show().getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus()
+    }
+
+    private var revisadaActualizacion = false
+
+    /** La tienda revisa si hay una versión nueva de sí misma. */
+    @Suppress("DEPRECATION")
+    private fun revisarActualizacionTienda() {
+        if (revisadaActualizacion) return
+        revisadaActualizacion = true
+        Thread {
+            try {
+                val j = org.json.JSONObject(Red.texto(Config.ACTUALIZACION_URL + "?t=" + System.currentTimeMillis() / 60000))
+                val nueva = j.optLong("versionCode")
+                val pi = packageManager.getPackageInfo(packageName, 0)
+                val actual = if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode else pi.versionCode.toLong()
+                if (nueva > actual) main.post {
+                    if (isFinishing) return@post
+                    AlertDialog.Builder(this, R.style.Dialogo)
+                        .setTitle("Nueva versión de la tienda")
+                        .setMessage("Hay una versión nueva de la Tienda SBC (${j.optString("version")}). Actualízala para tener las últimas mejoras.")
+                        .setPositiveButton("Actualizar ahora") { _, _ ->
+                            descargarEInstalar("Tienda SBC", j.optString("url"), "sbc-tienda", j.optString("sha256"))
+                        }
+                        .setNegativeButton("Después", null)
+                        .show().getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus()
+                }
+            } catch (_: Exception) {
+            }
+        }.start()
+    }
+
+    // ---------- Mi código ----------
 
     private fun verAcceso() {
-        val vence = intent.getStringExtra(EXTRA_VENCE) ?: ""
-        AlertDialog.Builder(this, R.style.Dialogo)
-            .setTitle("Mi código de acceso")
-            .setMessage("Código: ${Acceso.guardado(this)}\nVálido hasta: ${Acceso.fecha(vence)}\nModo: ${if (esTv) "TV Box" else "celular"}")
-            .setPositiveButton("Cerrar", null)
-            .setNegativeButton(if (esTv) "Usar modo celular" else "Usar modo TV") { _, _ ->
-                Modo.guardar(this, if (esTv) Modo.MOVIL else Modo.TV)
-                recreate()
-            }
-            .setNeutralButton("Cambiar código") { _, _ ->
-                Acceso.salir(this)
-                startActivity(Intent(this, AccesoActivity::class.java))
-                finish()
-            }
-            .show()
+        val d = dialogo(R.layout.dialogo_cuenta, if (esTv) 0.45f else 0.94f)
+        val vence = Acceso.vence(this).ifBlank { intent.getStringExtra(EXTRA_VENCE) ?: "" }
+        d.findViewById<TextView>(R.id.codigo).text = Acceso.guardado(this)
+        val dias = Acceso.diasRestantes(vence)
+        d.findViewById<TextView>(R.id.vence).text = "Válido hasta: ${Acceso.fecha(vence)}" + when {
+            dias == null -> ""
+            dias == 0 -> " (vence hoy)"
+            dias == 1 -> " (queda 1 día)"
+            dias in 2..30 -> " (quedan $dias días)"
+            else -> ""
+        }
+        if (Acceso.api(this).isBlank()) d.findViewById<View>(R.id.nota).visibility = View.GONE
+        d.findViewById<View>(R.id.renovar).setOnClickListener { d.dismiss(); renovar() }
+        val modo = d.findViewById<Button>(R.id.modo)
+        modo.text = if (esTv) "Cambiar a modo celular" else "Cambiar a modo TV Box"
+        modo.setOnClickListener {
+            d.dismiss()
+            Modo.guardar(this, if (esTv) Modo.MOVIL else Modo.TV)
+            recreate()
+        }
+        val video = d.findViewById<Button>(R.id.video)
+        fun pintarVideo() { video.text = if (Modo.video(this)) "Video de portada: encendido" else "Video de portada: apagado" }
+        pintarVideo()
+        video.setOnClickListener {
+            Modo.guardarVideo(this, !Modo.video(this))
+            portada.videoActivo = Modo.video(this)
+            pintarVideo()
+        }
+        d.findViewById<View>(R.id.cambiar).setOnClickListener {
+            d.dismiss()
+            Acceso.salir(this)
+            startActivity(Intent(this, AccesoActivity::class.java))
+            finish()
+        }
+        val cerrar = d.findViewById<View>(R.id.cerrar)
+        cerrar.setOnClickListener { d.dismiss() }
+        if (esTv) {
+            for (id in intArrayOf(R.id.renovar, R.id.modo, R.id.video, R.id.cambiar, R.id.cerrar)) Modo.efectoFoco(d.findViewById(id), 1.04f)
+            d.setOnShowListener { cerrar.requestFocus() }
+        }
+        d.show()
     }
 
     // ---------- Utilidades ----------

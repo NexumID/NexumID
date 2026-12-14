@@ -20,6 +20,12 @@ object Modo {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("modo", modo).apply()
     }
 
+    /** Video de portada encendido (se puede apagar en equipos lentos). */
+    fun video(ctx: Context): Boolean = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("video", true)
+    fun guardarVideo(ctx: Context, si: Boolean) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("video", si).apply()
+    }
+
     fun esTv(ctx: Context): Boolean = when (elegido(ctx)) {
         TV -> true
         MOVIL -> false

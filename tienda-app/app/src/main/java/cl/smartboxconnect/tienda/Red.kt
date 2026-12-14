@@ -1,5 +1,6 @@
 package cl.smartboxconnect.tienda
 
+import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -8,7 +9,10 @@ import java.net.URL
 object Red {
     private const val AGENTE = "Mozilla/5.0 (Linux; Android) SmartBoxConnectTienda/1.0"
 
-    fun conectar(urlInicial: String, timeout: Int = 20000): HttpURLConnection {
+    /** Error HTTP con su código (401, 404…) y el mensaje que mandó el servidor, si vino. */
+    class ErrorHttp(val codigo: Int, mensaje: String) : IOException(mensaje)
+
+    fun conectar(urlInicial: String, timeout: Int = 20000, cabeceras: Map<String, String> = emptyMap()): HttpURLConnection {
         var url = urlInicial
         for (i in 0 until 10) {
             val c = URL(url).openConnection() as HttpURLConnection
@@ -16,6 +20,7 @@ object Red {
             c.connectTimeout = timeout
             c.readTimeout = timeout
             c.setRequestProperty("User-Agent", AGENTE)
+            for ((k, v) in cabeceras) c.setRequestProperty(k, v)
             val codigo = c.responseCode
             when {
                 codigo in 300..399 -> {
@@ -26,11 +31,14 @@ object Red {
                 }
                 codigo in 200..299 -> return c
                 else -> {
+                    val servidor = leerError(c)
                     c.disconnect()
-                    throw IOException(
-                        if (codigo == 404) "El enlace ya no existe (404). Revisa el catálogo."
-                        else "El servidor respondió con error $codigo"
-                    )
+                    throw ErrorHttp(codigo, servidor ?: when (codigo) {
+                        401, 403 -> "Tu acceso no es válido. Vuelve a ingresar tu código."
+                        404 -> "El enlace ya no existe (404). Avísale a Smart Box Connect."
+                        416 -> "Rango no válido"
+                        else -> "El servidor respondió con error $codigo"
+                    })
                 }
             }
         }
@@ -44,5 +52,32 @@ object Red {
         } finally {
             c.disconnect()
         }
+    }
+
+    /** POST con JSON. Devuelve el código HTTP y la respuesta (también cuando es un error). */
+    fun postJson(url: String, cuerpo: JSONObject, timeout: Int = 15000): Pair<Int, JSONObject> {
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"
+            c.connectTimeout = timeout
+            c.readTimeout = timeout
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("User-Agent", AGENTE)
+            c.outputStream.use { it.write(cuerpo.toString().toByteArray(Charsets.UTF_8)) }
+            val codigo = c.responseCode
+            val txt = (if (codigo < 400) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val j = try { JSONObject(txt) } catch (e: Exception) { JSONObject() }
+            return codigo to j
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    private fun leerError(c: HttpURLConnection): String? = try {
+        val t = c.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        JSONObject(t).optString("error").ifBlank { null }
+    } catch (e: Exception) {
+        null
     }
 }

@@ -180,6 +180,11 @@
                 android:textSize="24sp"
                 android:textStyle="bold" />
 
+            <TextView
+                android:id="@+id/actualizarTodas"
+                style="@style/ActualizarTodas"
+                android:layout_marginRight="14dp" />
+
             <HorizontalScrollView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
