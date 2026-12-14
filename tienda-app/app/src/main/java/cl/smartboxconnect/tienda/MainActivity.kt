@@ -72,6 +72,7 @@ class MainActivity : Activity() {
         grid?.adapter = adapter
         grid?.setOnItemClickListener { _, _, pos, _ -> mostrarDetalle(adapter.getItem(pos)) }
         adapter.alAccionar = { accionDirecta(it) }
+        if (esTv) prepararFocoTv()
         val limpiar = findViewById<View>(R.id.btnLimpiar)
         limpiar.setOnClickListener { buscador.setText(""); buscador.requestFocus() }
         findViewById<View>(R.id.verTodas)?.setOnClickListener { verTodas() }
@@ -205,6 +206,7 @@ class MainActivity : Activity() {
                 }
                 filtrar()
             }
+            if (esTv) Modo.efectoFoco(chip, 1.08f)
             categorias.addView(chip)
         }
     }
@@ -233,6 +235,30 @@ class MainActivity : Activity() {
             else -> ""
         }
         vacio.visibility = if (vacio.text.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    /** TV: marca con claridad lo que está enfocado con el control remoto. */
+    private fun prepararFocoTv() {
+        val g = grid ?: return
+        (g.parent as? android.view.ViewGroup)?.clipChildren = false
+        g.clipChildren = false
+        g.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: android.widget.AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                if (g.hasFocus()) moverFoco(pos)
+            }
+            override fun onNothingSelected(p: android.widget.AdapterView<*>?) = moverFoco(-1)
+        }
+        g.setOnFocusChangeListener { _, f -> moverFoco(if (f) g.selectedItemPosition else -1) }
+        for (id in intArrayOf(R.id.secTv, R.id.secMovil, R.id.secSoporte)) Modo.efectoFoco(findViewById(id), 1.04f)
+        Modo.efectoFoco(findViewById(R.id.btnAcceso), 1.08f)
+        Modo.efectoFoco(findViewById(R.id.btnRecargar), 1.12f)
+        Modo.efectoFoco(buscador, 1.02f)
+    }
+
+    private fun moverFoco(pos: Int) {
+        val g = grid ?: return
+        adapter.enfocado = pos
+        for (i in 0 until g.childCount) adapter.marcar(g.getChildAt(i), g.firstVisiblePosition + i == pos)
     }
 
     /** En celular las tarjetas van dentro de la pantalla que se desliza completa. */
@@ -410,6 +436,11 @@ class MainActivity : Activity() {
         adapter.grande = esTv
         val alto = resources.displayMetrics.heightPixels
         portada.altoMax = (alto * if (esTv) 0.46f else 0.28f).toInt()
+        if (esTv) {
+            // Espacio para que las categorías enfocadas crezcan sin cortarse
+            categorias.setPadding(Modo.dp(this, 6), Modo.dp(this, 6), Modo.dp(this, 6), Modo.dp(this, 6))
+            categorias.clipChildren = false
+        }
         // Tarjetas de secciones con esquinas redondeadas; en TV son anchas, en celular casi cuadradas
         for (id in intArrayOf(R.id.secTv, R.id.secMovil, R.id.secSoporte)) {
             val v = findViewById<Cuadro>(id)

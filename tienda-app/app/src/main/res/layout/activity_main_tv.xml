@@ -207,9 +207,9 @@
                 android:clipToPadding="false"
                 android:drawSelectorOnTop="true"
                 android:horizontalSpacing="14dp"
-                android:listSelector="@drawable/selector_tarjeta"
+                android:listSelector="@android:color/transparent"
                 android:numColumns="2"
-                android:padding="3dp"
+                android:padding="10dp"
                 android:stretchMode="columnWidth"
                 android:verticalSpacing="12dp" />
 

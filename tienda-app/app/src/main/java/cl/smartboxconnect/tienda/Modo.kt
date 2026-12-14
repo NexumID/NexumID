@@ -46,5 +46,21 @@ object Modo {
             or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
     }
 
+    /** Lo enfocado con el control crece un poco y se adelanta: así se sabe exactamente dónde se está. */
+    fun efectoFoco(v: View, escala: Float = 1.05f) {
+        val previo = v.onFocusChangeListener
+        v.setOnFocusChangeListener { x, f ->
+            previo?.onFocusChange(x, f)
+            enfocar(x, f, escala)
+        }
+    }
+
+    fun enfocar(x: View, f: Boolean, escala: Float = 1.05f) {
+        (x.parent as? android.view.ViewGroup)?.clipChildren = false
+        x.animate().scaleX(if (f) escala else 1f).scaleY(if (f) escala else 1f)
+            .translationZ(if (f) dp(x.context, 10).toFloat() else 0f)
+            .setDuration(140).start()
+    }
+
     fun dp(ctx: Context, v: Int): Int = (v * ctx.resources.displayMetrics.density + 0.5f).toInt()
 }

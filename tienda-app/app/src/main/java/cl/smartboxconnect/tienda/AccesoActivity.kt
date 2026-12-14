@@ -48,6 +48,7 @@ class AccesoActivity : Activity() {
         }
         findViewById<Button>(R.id.btnTv).setOnClickListener { elegirModo(Modo.TV) }
         findViewById<Button>(R.id.btnMovil).setOnClickListener { elegirModo(Modo.MOVIL) }
+        if (Modo.esTv(this)) for (id in intArrayOf(R.id.btnTv, R.id.btnMovil, R.id.entrar)) Modo.efectoFoco(findViewById(id), 1.05f)
 
         if (Modo.elegido(this).isBlank() || intent.getBooleanExtra(EXTRA_ELEGIR_MODO, false)) mostrarModo()
         else mostrarCodigo()

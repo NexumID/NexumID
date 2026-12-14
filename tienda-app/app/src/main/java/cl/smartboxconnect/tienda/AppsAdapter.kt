@@ -18,6 +18,18 @@ class AppsAdapter(private val ctx: Context) : BaseAdapter() {
     var grande = false
     var alAccionar: ((AppItem) -> Unit)? = null
 
+    /** Posición enfocada con el control en TV (-1 = ninguna). */
+    var enfocado = -1
+
+    @Suppress("DEPRECATION")
+    fun marcar(v: View, foco: Boolean) {
+        v.setBackgroundResource(if (foco) R.drawable.fila_foco else R.drawable.fila)
+        val p = Modo.dp(ctx, 10)
+        v.setPadding(p, Modo.dp(ctx, 8), Modo.dp(ctx, 12), Modo.dp(ctx, 8))
+        v.findViewById<TextView>(R.id.nombre).setTextColor(if (foco) 0xFFFFFFFF.toInt() else ctx.resources.getColor(R.color.texto))
+        Modo.enfocar(v, foco, 1.04f)
+    }
+
     fun set(lista: List<AppItem>) {
         items = lista
         notifyDataSetChanged()
@@ -57,6 +69,7 @@ class AppsAdapter(private val ctx: Context) : BaseAdapter() {
         }
 
         if (grande) {
+            marcar(v, position == enfocado)
             if (app.destacada && estado == Estado.NO_INSTALADA) partes.add(0, "★ Destacada")
             v.findViewById<TextView>(R.id.detalle).text = partes.joinToString("  ·  ")
             v.findViewById<ImageView>(R.id.accion).setImageResource(
