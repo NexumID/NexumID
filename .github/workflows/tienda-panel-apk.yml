@@ -72,11 +72,17 @@ jobs:
       - name: Publicar en descargas/
         run: |
           set -euo pipefail
-          cp tienda-panel-app/build/SBC-Panel.apk descargas/SBC-Panel.apk
-          python3 .github/registrar_apk.py descargas/SBC-Panel.apk
+          cp tienda-panel-app/build/SBC-Panel.apk "$RUNNER_TEMP/SBC-Panel.apk"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add descargas/SBC-Panel.apk descargas/codes.json
-          git commit -m "Publica Panel Tienda SBC 1.0.${{ github.run_number }}"
-          for i in 1 2 3 4 5; do git pull --rebase -q && git push && exit 0; sleep 6; done
+          # Reintenta desde el último main: otra compilación puede haber tocado codes.json
+          for i in 1 2 3 4 5 6; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            cp "$RUNNER_TEMP/SBC-Panel.apk" descargas/SBC-Panel.apk
+            python3 .github/registrar_apk.py descargas/SBC-Panel.apk
+            git add descargas/SBC-Panel.apk descargas/codes.json
+            git commit -qm "Publica Panel Tienda SBC 1.0.${{ github.run_number }}"
+            git push -q origin HEAD:main && exit 0
+            sleep $((i * 5))
+          done
           exit 1
