@@ -18,7 +18,7 @@ public final class Panel extends Activity {
   getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE,WindowManager.LayoutParams.FLAG_SECURE);
   getWindow().setStatusBarColor(0xff06111e);
   web=new WebView(this);setContentView(web);
-  WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setAllowFileAccess(false);
+  WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);
   s.setAllowContentAccess(false);s.setCacheMode(WebSettings.LOAD_NO_CACHE);s.setSaveFormData(false);
   web.setWebViewClient(new WebViewClient(){
    public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
@@ -66,7 +66,7 @@ public final class Panel extends Activity {
   }
  }
  @Override public void onBackPressed(){
-  new android.app.AlertDialog.Builder(this).setTitle("¿Cerrar panel?").setMessage("Exporta el índice antes de salir. Al cerrar se borran los cambios locales y el token de esta sesión.").setPositiveButton("Salir",(d,i)->finish()).setNegativeButton("Volver",null).show();
+  new android.app.AlertDialog.Builder(this).setTitle("¿Cerrar panel?").setMessage("Se conserva la agenda guardada. Se borran el token y los cambios sin guardar.").setPositiveButton("Salir",(d,i)->finish()).setNegativeButton("Volver",null).show();
  }
  protected void onDestroy(){if(web!=null){web.removeJavascriptInterface("NxPrivate");web.destroy();}super.onDestroy();}
 }

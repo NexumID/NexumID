@@ -2,13 +2,27 @@
 
 Cliente Android para móvil y TV, panel independiente para el administrador y GitHub como único servicio de activaciones y configuración. La reproducción sigue dependiendo del proveedor Xtream. La versión anterior 2.4.7 puede permanecer instalada. El cliente nuevo tiene otro identificador y no importa los perfiles locales de la app anterior.
 
+## Panel 2.4.9 · gestión de clientes
+
+[Descargar panel 2.4.9](apk/NexumID-Panel-SBC-2.4.9.apk). Antes de actualizar desde el panel 2.4.8 exporta su índice si hiciste cambios. Instala encima y abre ese JSON una vez. El cliente IPTV sigue en 2.4.8.
+
+Busca por nombre o código y toca una ficha. Los accesos rápidos suman 3, 30 o 90 días desde la fecha vigente o desde hoy si ya venció. También puedes elegir el día con el calendario.
+
+- **Actualizar fecha y nombre** conserva las listas y el mensaje de la activación publicada. Solo el vencimiento se sincroniza con el equipo. El nombre queda en el teléfono.
+- **Guardar solo en la agenda** permite registrar una fecha sin conexión. Esta opción no renueva el acceso remoto.
+- **Cargar listas de GitHub para editar** recupera los datos de equipos ya activados en este repositorio. Modifica los campos y pulsa **Guardar y activar en GitHub**. Para trasladar listas a un nuevo código, carga el anterior primero y conserva la ficha anterior hasta desactivarla.
+- **Desactivar y conservar ficha** retira las listas publicadas. Para reactivar tendrás que ingresarlas de nuevo.
+- **Desactivar y eliminar cliente** publica la baja y luego quita la ficha local. **Quitar solo de la agenda** conserva el acceso remoto. Ambas opciones piden confirmación. Si hay un error al publicar, se conserva la ficha.
+
+La agenda queda en el almacenamiento local del dispositivo. Conserva copias privadas y protege el teléfono. El panel no guarda el token tras cerrar la sesión ni incluye contraseñas en el índice.
+
 ## Prueba con un solo equipo
 
 1. Instala [NexumID IPTV SBC](apk/NexumID-IPTV-SBC-2.4.8.apk) y anota su código nuevo en privado. Si la instalación antigua todavía reproduce, consérvala.
-2. Instala [NexumID Panel SBC](apk/NexumID-Panel-SBC-2.4.8.apk) en tu teléfono Android con WebView actualizado. Alternativa de escritorio, descarga [index.html](panel/index.html) y ábrelo en Chrome localmente.
-3. En el panel importa el índice JSON privado y elige el cliente. Comprueba su identidad y el vencimiento. Si el código cambió, reemplázalo por el de la app nueva. Los registros con fecha cero se muestran como indefinidos. Confirma esa condición antes de activarlos.
+2. Instala [NexumID Panel SBC](apk/NexumID-Panel-SBC-2.4.9.apk) en tu teléfono Android con WebView actualizado. Alternativa de escritorio, descarga [index.html](panel/index.html) y ábrelo en Chrome localmente.
+3. En el panel importa el índice JSON privado y elige el cliente. Comprueba su identidad y el vencimiento. Si el código cambió, reemplázalo por el de la app nueva. Los registros con fecha cero indican «Falta fecha». Asigna una fecha antes de activarlos.
 4. En **Conectar a GitHub** usa un token de corta duración y acceso específico al repositorio NexumID/NexumID, permiso **Contents, lectura y escritura**. Se utiliza en memoria. El permiso permite modificar archivos de todo el repositorio. No compartas el token con asistentes ni clientes. Desconéctalo después de usarlo.
-5. Completa servidor, usuario y contraseña de la cuenta autorizada del proveedor. El índice solo tiene referencias, cantidad de listas y fechas. Pulsa **Cifrar y activar**. Exporta el índice antes de cerrar. Repite la importación en la próxima sesión. El panel no guarda las credenciales del proveedor.
+5. Completa servidor, usuario y contraseña de la cuenta autorizada del proveedor. El índice solo tiene referencias, cantidad de listas y fechas. Pulsa **Guardar y activar en GitHub**. Exporta el índice antes de cerrar. El panel guarda la agenda en el dispositivo. Importar otra copia reemplaza la agenda local. El panel no guarda las credenciales del proveedor.
 6. Verifica que el cliente cargue la lista, reproduzca un canal y siga activo al reabrirlo. Solo después extiende la migración a otros equipos. Si usas el acceso manual, no hace falta conectar el panel para esa prueba.
 
 **Desactivar** publica una activación vencida. Borrar el archivo o recibir un error 404 no equivale a una revocación. Si cambias el código de un equipo que ya usaba esta edición, revoca primero el anterior. Para cortar el acceso a credenciales expuestas, cámbialas en el proveedor.
