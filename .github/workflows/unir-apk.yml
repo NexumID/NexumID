@@ -1,0 +1,67 @@
+name: Unir APK subidos en partes
+
+# La herramienta nexumid.cl/codigos/ sube los APK de más de 15 MB en partes a
+# descargas/_partes/NOMBRE.apk/. Cuando llega listo.json, este flujo une las
+# partes, comprueba tamaño y SHA-256, publica descargas/NOMBRE.apk y borra las partes.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main']
+    paths:
+      - 'descargas/_partes/*/listo.json'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: unir-apk
+  cancel-in-progress: false
+
+jobs:
+  unir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unir y verificar
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob, hashlib, json, os, shutil
+          ok = 0
+          for m in sorted(glob.glob('descargas/_partes/*/listo.json')):
+              d = os.path.dirname(m)
+              info = json.load(open(m))
+              dest = os.path.normpath(info['dest'])
+              if not (dest.startswith('descargas/') and dest.endswith('.apk')) or '_partes' in dest:
+                  raise SystemExit(f'Destino no permitido: {dest}')
+              parts = [os.path.join(d, 'parte-%03d' % i) for i in range(int(info['parts']))]
+              falta = [p for p in parts if not os.path.exists(p)]
+              if falta:
+                  print(f'::warning::Faltan partes de {info["file"]}: {falta}')
+                  continue
+              h = hashlib.sha256(); size = 0
+              tmp = dest + '.tmp'
+              with open(tmp, 'wb') as out:
+                  for p in parts:
+                      b = open(p, 'rb').read(); out.write(b); h.update(b); size += len(b)
+              if size != int(info['size']) or h.hexdigest() != info['sha256']:
+                  os.remove(tmp)
+                  raise SystemExit(f'{info["file"]}: tamaño o SHA-256 no coinciden')
+              os.replace(tmp, dest)
+              shutil.rmtree(d)
+              ok += 1
+              print(f'Unido {dest} ({size} bytes, sha256 {info["sha256"]})')
+          print(f'APK unidos: {ok}')
+          PY
+
+      - name: Publicar
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A descargas
+          if git diff --cached --quiet; then echo "Nada que publicar"; exit 0; fi
+          git commit -m "Une APK subidos en partes"
+          for i in 1 2 3 4 5; do git pull --rebase -q && git push && exit 0; sleep 6; done
+          exit 1

@@ -158,6 +158,16 @@ async function saveRegistry(){
 
 const readB64=f=>new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=()=>no(fr.error);fr.readAsDataURL(f)});
 
+const CH=15*1048576;
+async function putFile(p,content,msg,size){
+  const sha=await getSha(p);
+  const body={message:msg,content,branch:cfg.branch};if(sha)body.sha=sha;
+  const r=await fetch(api(p),{method:'PUT',headers:hdr(),body:JSON.stringify(body)});
+  if(!r.ok){let m='';try{const j=await r.json();m=j.message||'';if(j.errors)m+=' · '+JSON.stringify(j.errors).slice(0,160)}catch(e){}throw new Error('GitHub '+r.status+(m?': '+m:'')+(size?' ('+fmt(size)+')':''))}
+  return !!sha;
+}
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+
 async function upload(files){
   if(!cfg.token||!cfg.owner||!cfg.repo){$('#cfg').classList.add('open');toast('Primero configura GitHub');return}
   for(const f of files){
@@ -169,18 +179,30 @@ async function upload(files){
       if(!/\.apk$/i.test(f.name))throw new Error('No es .apk');
       if(f.size>95*1048576)throw new Error('Pesa más de 95 MB');
       const fname=clean(f.name),p=pathOf(fname);
-      set('Leyendo…',15);const content=await readB64(f);
-      set('Revisando…',35);const sha=await getSha(p);
-      set('Subiendo '+fmt(f.size)+'…',60);
-      const body={message:(sha?'Actualiza ':'Sube ')+fname,content,branch:cfg.branch};if(sha)body.sha=sha;
-      const r=await fetch(api(p),{method:'PUT',headers:hdr(),body:JSON.stringify(body)});
-      if(!r.ok){let m='';try{const j=await r.json();m=j.message||'';if(j.errors)m+=' · '+JSON.stringify(j.errors).slice(0,160)}catch(e){}throw new Error('GitHub '+r.status+(m?': '+m:'')+' ('+fmt(f.size)+')')}
-      set('Guardando lista…',85);
+      let existed=false,big=f.size>CH;
+      if(!big){
+        set('Leyendo…',15);const content=await readB64(f);
+        set('Subiendo '+fmt(f.size)+'…',50);
+        existed=await putFile(p,content,'Sube '+fname,f.size);
+      }else{
+        set('Calculando huella…',5);
+        const hash=hex(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()));
+        const n=Math.ceil(f.size/CH),dir=pathOf('_partes/'+fname);
+        for(let i=0;i<n;i++){
+          set(`Subiendo parte ${i+1} de ${n}…`,10+Math.round(75*i/n));
+          const c=await readB64(f.slice(i*CH,(i+1)*CH));
+          await putFile(dir+'/parte-'+String(i).padStart(3,'0'),c,`Parte ${i+1}/${n} de ${fname}`);
+        }
+        set('Pidiendo a GitHub que una las partes…',88);
+        await putFile(dir+'/listo.json',b64utf8(JSON.stringify({file:fname,dest:p,parts:n,size:f.size,sha256:hash})),'Une '+fname);
+        existed=!!reg.find(x=>x.path===p);
+      }
+      set('Guardando lista…',94);
       const url=pubUrl(p),raw=rawUrl(p),old=reg.find(x=>x.path===p);
       if(old){Object.assign(old,{size:f.size,date:today(),url,raw});if(old.code)old.note='APK actualizado; el código sigue apuntando al mismo enlace'}
       else reg.unshift({name:fname.replace(/\.apk$/i,''),file:fname,path:p,url,raw,size:f.size,date:today(),code:''});
       await saveRegistry();render();
-      set((sha?'Actualizado ✓':'Listo ✓')+(cfg.base?' · enlace activo en ~1-2 min':''),100,'ok');
+      set((existed?'Actualizado ✓':'Listo ✓')+(big?' · GitHub lo une, enlace activo en ~3 min':cfg.base?' · enlace activo en ~1-2 min':''),100,'ok');
     }catch(e){set(e.message,100,'bad')}
   }
 }
