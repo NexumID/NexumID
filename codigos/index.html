@@ -101,7 +101,7 @@ label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 </style>
   <div class="listhead">
     <h2>Mis APK y códigos</h2>
-    <input id="search" placeholder="Buscar app o código">
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="search" placeholder="Buscar app o código" style="max-width:220px"><button class="s" id="reload">↻ Actualizar</button></div>
   </div>
   <div id="list"><p class="empty">Configura GitHub para cargar tu lista.</p></div>
 </main>
@@ -262,9 +262,10 @@ fi.onchange=()=>{upload([...fi.files]);fi.value=''};
 ['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
 drop.addEventListener('drop',e=>upload([...e.dataTransfer.files]));
 $('#search').oninput=render;
+$('#reload').onclick=async()=>{if(!cfg.token){$('#cfg').classList.add('open');return}try{await loadRegistry();render();$('#queue').innerHTML='';toast('Lista actualizada: '+reg.length+' APK')}catch(e){toast(e.message);$('#cfg').classList.add('open')}};
 
 loadCfg();render();
-if(cfg.token&&cfg.owner&&cfg.repo)loadRegistry().then(render).catch(e=>toast(e.message));
+if(cfg.token&&cfg.owner&&cfg.repo)loadRegistry().then(render).catch(e=>{toast(e.message);$('#cfg').classList.add('open');$('#cfgMsg').textContent=e.message});
 else $('#cfg').classList.add('open');
 }
 </script>
