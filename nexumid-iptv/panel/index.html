@@ -31,7 +31,7 @@ summary{cursor:pointer;font-weight:600;list-style:none}summary::-webkit-details-
 .mock i{background:#0e20348c;border:1px solid #78c8ff59;border-radius:6px;font-style:normal;font-size:10px;font-weight:700;display:flex;align-items:flex-end;padding:4px 6px;text-shadow:0 1px 3px #000}
 input[type=range]{padding:0;margin:2px 0 12px;accent-color:var(--neon)}input[type=file]{font-size:13px}[hidden]{display:none!important}
 </style>
-<header><div class="top"><h1>Nexum<b>ID</b> IPTV <small>Panel 2.5.0</small></h1><span id="gh">Sin GitHub</span></div>
+<header><div class="top"><h1>Nexum<b>ID</b> IPTV <small>Panel 2.5.1</small></h1><span id="gh">Sin GitHub</span></div>
 <nav><button id="tabC" class="sel">Clientes</button><button id="tabF">Fondos</button><button id="tabA">Ajustes</button></nav>
 <div id="status" role="status"></div></header>
 <main>
@@ -65,31 +65,38 @@ input[type=range]{padding:0;margin:2px 0 12px;accent-color:var(--neon)}input[typ
  </div>
 </section>
 <section id="pF" hidden>
- <div class="card"><h2>Fondo del menú principal</h2>
-  <p class="hint">Se ve detrás de TV en vivo, Películas y Series. Una sola imagen sirve para TV y celular. Usa 1920×1080 o más.</p>
-  <label>Imagen<input type="file" id="img" accept="image/jpeg,image/png,image/webp"></label>
-  <details><summary>Imagen vertical distinta · opcional</summary><label>Imagen para celular<input type="file" id="img2" accept="image/jpeg,image/png,image/webp"></label></details>
-  <p class="hint" id="quality"></p>
-  <label>TV · 1920×1080</label><div class="prev tv" id="tvPrev"><div class="mock"><i>TV en vivo</i><i>Películas</i><i>Series</i></div></div>
-  <label>Encuadre TV<input type="range" id="tvPos" min="0" max="100" value="50"></label>
-  <label>Celular · 1080×1920</label><div class="prev mobile" id="mobilePrev"><div class="mock"><i>TV en vivo</i><i>Películas</i><i>Series</i></div></div>
-  <label>Encuadre celular<input type="range" id="mobilePos" min="0" max="100" value="50"></label>
+ <p class="hint" id="current">Cada formato es independiente: si publicas solo uno, el otro queda como está.</p>
+ <div class="card"><h2>TV · horizontal</h2>
+  <label>Imagen para TV · ideal 1920×1080<input type="file" id="tvImg" accept="image/jpeg,image/png,image/webp"></label>
+  <div class="prev tv" id="tvPrev"><div class="mock"><i>TV en vivo</i><i>Películas</i><i>Series</i></div></div>
+  <label>Encuadre<input type="range" id="tvPos" min="0" max="100" value="50"></label>
+  <p class="hint" id="tvNote"></p>
+  <button class="btn" id="tvClear">Quitar fondo de TV</button>
+ </div>
+ <div class="card"><h2>Celular · vertical</h2>
+  <label>Imagen para celular · ideal 1080×1920<input type="file" id="mobileImg" accept="image/jpeg,image/png,image/webp"></label>
+  <div class="prev mobile" id="mobilePrev"><div class="mock"><i>TV en vivo</i><i>Películas</i><i>Series</i></div></div>
+  <label>Encuadre<input type="range" id="mobilePos" min="0" max="100" value="50"></label>
+  <p class="hint" id="mobileNote"></p>
+  <button class="btn" id="mobileClear">Quitar fondo de celular</button>
+ </div>
+ <div class="card">
   <details><summary>Programar fechas · opcional</summary>
    <label>Desde · vacío para activar ahora<input type="datetime-local" id="start"></label>
    <label>Hasta · vacío para dejarlo activo<input type="datetime-local" id="end"></label></details>
-  <button class="btn pri" id="apply">Publicar fondo</button><button class="btn" id="reset">Volver al fondo original</button>
-  <p class="hint">La app 2.4.9 lo muestra solo en el menú principal; la 2.4.8 también en acceso y activación. Las imágenes del repositorio son públicas.</p>
+  <button class="btn pri" id="apply">Publicar fondos elegidos</button><button class="btn" id="reset">Volver al original en TV y celular</button>
+  <p class="hint">Se ven solo detrás de TV en vivo, Películas y Series. Las imágenes del repositorio son públicas.</p>
  </div>
 </section>
 <section id="pA" hidden>
  <div class="card"><h2>GitHub</h2>
-  <p class="hint">Token de acceso específico para NexumID/NexumID con permiso Contents de lectura y escritura. Solo vive en esta sesión. No lo compartas.</p>
+  <p class="hint">Token de acceso específico para NexumID/NexumID con permiso Contents de lectura y escritura. Al conectar se guarda cifrado en este teléfono y se conserva al cerrar o actualizar el panel. Desconectar lo borra. No lo compartas.</p>
   <label>Token<input id="token" type="password" autocomplete="off" spellcheck="false"></label>
   <div class="row"><button class="btn pri" id="verify">Conectar</button><button class="btn" id="forget">Desconectar</button></div></div>
  <div class="card"><h2>Respaldo de la agenda</h2>
   <label>Importar índice JSON<input id="importer" type="file" accept=".json,application/json,text/plain"></label>
   <button class="btn" id="backup">Exportar índice</button>
-  <p class="hint">La agenda (nombres, códigos y fechas) queda en este dispositivo. Exporta una copia después de editar. El token y las claves Xtream no se guardan.</p></div>
+  <p class="hint">La agenda (nombres, códigos y fechas) queda en este dispositivo. Exporta una copia después de editar. Se conserva al actualizar el panel. Las claves Xtream no se guardan.</p></div>
 </section>
 </main>
 <script>
@@ -120,7 +127,7 @@ function auth(){const t=$('token').value.trim();if(!t){tab('A');$('token').focus
 async function api(path,body){
  const res=await fetch(base+path+(body?'':'?ref=main'),{method:body?'PUT':'GET',headers:auth(),body:body&&JSON.stringify(body),cache:'no-store',redirect:'error',credentials:'omit'});
  if(res.status===404&&!body)return null;
- if(res.status===401||res.status===403)$('gh').className='';
+ if(res.status===401){ghState(false,'Token inválido');throw Error('GitHub rechazó el token: puede haber vencido. Ingresa uno nuevo en Ajustes y pulsa Conectar.')}
  if(!res.ok)throw Error('GitHub HTTP '+res.status+'. Revisa el token, el permiso Contents y la conexión.');
  return res.json()
 }
@@ -137,8 +144,19 @@ async function put(path,value,raw=false,expected){
 }
 function lock(b){document.querySelectorAll('main button,main input').forEach(el=>el.disabled=b)}
 function run(id,fn){$(id).onclick=async e=>{e.preventDefault();if(working)return;working=true;lock(true);try{await fn()}catch(err){say(err.message||'Error. Revisa la conexión.',true)}finally{working=false;lock(false)}}}
-run('verify',async()=>{if(!await api('updates/fondo.json'))throw Error('No se encontró la configuración del repositorio.');$('gh').textContent='GitHub conectado';$('gh').className='on';say('Lectura confirmada. La escritura se comprueba al publicar.')});
-run('forget',()=>{$('token').value='';$('gh').textContent='Sin GitHub';$('gh').className='';say('Token retirado de la sesión.')});
+const vault={
+ get(){try{return window.NxPrivate&&NxPrivate.getToken?NxPrivate.getToken():localStorage.getItem('nx.token')||''}catch{return ''}},
+ set(t){try{if(window.NxPrivate&&NxPrivate.putToken)return NxPrivate.putToken(t);localStorage.setItem('nx.token',t);return true}catch{return false}},
+ clear(){try{if(window.NxPrivate&&NxPrivate.clearToken)NxPrivate.clearToken();localStorage.removeItem('nx.token')}catch{}}
+};
+function ghState(on,text){$('gh').textContent=text;$('gh').className=on?'on':''}
+run('verify',async()=>{
+ if(!await api('updates/fondo.json'))throw Error('No se encontró la configuración del repositorio.');
+ const ok=vault.set($('token').value.trim());ghState(true,'GitHub conectado');
+ say(ok?'Conectado. El token queda guardado en este dispositivo.':'Conectado solo en esta sesión: no se pudo guardar el token.')
+});
+run('forget',()=>{$('token').value='';vault.clear();ghState(false,'Sin GitHub');say('Token borrado de este dispositivo.')});
+{const t=vault.get();if(t){$('token').value=t;ghState(true,'GitHub guardado')}}
 
 /* Agenda */
 function saved(){try{localStorage.setItem(storageKey,JSON.stringify(index));return true}catch{return false}}
@@ -279,9 +297,8 @@ async function publish(action){
 }
 for(const id of ['publish','revoke','delete'])run(id,()=>publish(id));
 
-/* Fondos: salida 1920×1080 y 1080×1920, JPEG de alta calidad bajo 3 MB (límite de la app 2.4.8). */
-const OUT={tv:[1920,1080],mobile:[1080,1920]},MAXB=3000000;let main=null,alt=null;
-const pic=k=>k==='tv'?main:(alt||main);
+/* Fondos independientes: TV 1920×1080 y celular 1080×1920, JPEG de alta calidad bajo 3 MB (límite de la app 2.4.8). */
+const OUT={tv:[1920,1080],mobile:[1080,1920]},MAXB=3000000,pics={tv:null,mobile:null};
 function release(s){if(s){s.bitmap.close();URL.revokeObjectURL(s.url)}}
 async function pick(f){
  if(f.size>20971520||!/^image\/(jpeg|png|webp)$/.test(f.type))throw Error('Usa una imagen JPG, PNG o WebP de hasta 20 MB.');
@@ -289,25 +306,26 @@ async function pick(f){
  if(bitmap.width>12000||bitmap.height>12000){bitmap.close();throw Error('La imagen es demasiado grande.')}
  return {bitmap,url:URL.createObjectURL(f),w:bitmap.width,h:bitmap.height}
 }
-function wide(s,k){return s.w/s.h>OUT[k][0]/OUT[k][1]}
-function preview(){
- const notes=[];
- for(const k of ['tv','mobile']){
-  const s=pic(k),box=$(k+'Prev'),p=$(k+'Pos').value+'%';
-  if(!s){box.style.backgroundImage='';continue}
-  box.style.backgroundImage='url("'+s.url+'")';box.style.backgroundPosition=wide(s,k)?p+' 50%':'50% '+p;
-  const [W,H]=OUT[k];if(Math.max(W/s.w,H/s.h)>1.34)notes.push((k==='tv'?'TV':'Celular')+': la imagen ('+s.w+'×'+s.h+') es pequeña y se verá menos nítida. Ideal '+W+'×'+H+' o más'+(k==='mobile'&&!alt?'; puedes subir una imagen vertical aparte.':'.'));
- }
- $('quality').textContent=notes.join(' ')||(main?'Calidad correcta para TV y celular.':'');$('quality').className='hint'+(notes.length?' alert':'');
+const wide=(s,k)=>s.w/s.h>OUT[k][0]/OUT[k][1];
+function preview(k){
+ const s=pics[k],box=$(k+'Prev'),note=$(k+'Note'),p=$(k+'Pos').value+'%';
+ if(!s){box.style.backgroundImage='';note.textContent='';return}
+ box.style.backgroundImage='url("'+s.url+'")';box.style.backgroundPosition=wide(s,k)?p+' 50%':'50% '+p;
+ const [W,H]=OUT[k],msgs=[];
+ if((s.w>s.h)!==(W>H)&&s.w!==s.h)msgs.push(k==='tv'?'Esta imagen es vertical; para TV conviene una horizontal.':'Esta imagen es horizontal; para celular conviene una vertical.');
+ if(Math.max(W/s.w,H/s.h)>1.34)msgs.push('Imagen pequeña ('+s.w+'×'+s.h+'): se verá menos nítida. Ideal '+W+'×'+H+' o más.');
+ note.textContent=msgs.join(' ')||'Calidad correcta.';note.className='hint'+(msgs.length?' alert':'')
 }
-for(const k of ['tvPos','mobilePos'])$(k).oninput=preview;
-for(const id of ['img','img2'])$(id).onchange=async e=>{
- const f=e.target.files[0];
- try{const s=f?await pick(f):null;if(id==='img'){release(main);main=s}else{release(alt);alt=s}preview();if(s)say('Vista previa lista. Ajusta el encuadre y publica.')}
- catch(err){e.target.value='';say(err.message||'No se pudo abrir la imagen.',true)}
-};
+for(const k of ['tv','mobile']){
+ $(k+'Pos').oninput=()=>preview(k);
+ $(k+'Img').onchange=async e=>{
+  const f=e.target.files[0];
+  try{const s=f?await pick(f):null;release(pics[k]);pics[k]=s;$(k+'Pos').value=50;preview(k);if(s)say('Vista previa lista. Ajusta el encuadre y publica.')}
+  catch(err){e.target.value='';say(err.message||'No se pudo abrir la imagen.',true)}
+ };
+}
 async function encode(k){
- const s=pic(k),[W,H]=OUT[k],p=$(k+'Pos').value/100,c=document.createElement('canvas');c.width=W;c.height=H;
+ const s=pics[k],[W,H]=OUT[k],p=$(k+'Pos').value/100,c=document.createElement('canvas');c.width=W;c.height=H;
  const g=c.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
  const sc=Math.max(W/s.w,H/s.h),w=s.w*sc,h=s.h*sc,x=wide(s,k)?(W-w)*p:(W-w)/2,y=wide(s,k)?(H-h)/2:(H-h)*p;
  g.drawImage(s.bitmap,x,y,w,h);
@@ -317,18 +335,38 @@ async function encode(k){
  }
  throw Error('La imagen quedó muy pesada. Prueba con otra.');
 }
+async function published(){
+ const f=await api('updates/fondo.json');let c={};
+ try{c=f?JSON.parse(decode(bytes(f.content))):{}}catch{}
+ return c.enabled?c:{enabled:false,tv:'',mobile:''}
+}
+const describe=c=>'Publicado ahora · TV: '+(c.enabled&&c.tv?'fondo propio':'original')+' · Celular: '+(c.enabled&&c.mobile?'fondo propio':'original');
+async function writeCfg(cfg){
+ if(!cfg.tv&&!cfg.mobile)cfg={enabled:false};else cfg.enabled=true;
+ await put('updates/fondo.json',cfg);$('current').textContent=describe(cfg)
+}
+$('tabF').addEventListener('click',()=>{if($('token').value.trim())published().then(c=>$('current').textContent=describe(c)).catch(()=>{})});
 run('apply',async()=>{
- if(!main)throw Error('Elige una imagen.');
+ const ks=['tv','mobile'].filter(k=>pics[k]);
+ if(!ks.length)throw Error('Elige una imagen para TV, para celular o para ambos.');
  const start=$('start').value?Date.parse($('start').value):0,end=$('end').value?Date.parse($('end').value):4102444800000;
  if(!(end>Math.max(start,Date.now())))throw Error('Revisa las fechas.');
- auth();if(!confirm('¿Publicar este fondo? Las imágenes del repositorio son públicas.'))return;
+ auth();if(!confirm('¿Publicar el fondo de '+ks.map(k=>k==='tv'?'TV':'celular').join(' y ')+'? Las imágenes del repositorio son públicas.'))return;
  say('Preparando imágenes en alta calidad…');
- const imgs={tv:await encode('tv'),mobile:await encode('mobile')},stamp=Date.now(),cfg={enabled:true,start,end,tv:'',mobile:''};
- say('Subiendo imágenes…');
- for(const k of ['tv','mobile']){cfg[k]='fondos/'+k+'-'+stamp+'.jpg';await put(cfg[k],imgs[k],true)}
- await put('updates/fondo.json',cfg);say('Fondo publicado. Aparece al volver al menú principal, como máximo en cinco minutos.')
+ const data={};for(const k of ks)data[k]=await encode(k);
+ const old=await published(),stamp=Date.now(),cfg={enabled:true,start,end,tv:old.tv||'',mobile:old.mobile||''};
+ say('Subiendo…');
+ for(const k of ks){cfg[k]='fondos/'+k+'-'+stamp+'.jpg';await put(cfg[k],data[k],true)}
+ await writeCfg(cfg);
+ for(const k of ks){release(pics[k]);pics[k]=null;$(k+'Img').value='';preview(k)}
+ say('Fondo publicado. Aparece al volver al menú principal, como máximo en cinco minutos.')
 });
-run('reset',async()=>{auth();if(!confirm('¿Volver al fondo original en todos los equipos?'))return;await put('updates/fondo.json',{enabled:false});say('Fondo original seleccionado.')});
+for(const k of ['tv','mobile'])run(k+'Clear',async()=>{
+ const name=k==='tv'?'TV':'celular';auth();if(!confirm('¿Quitar el fondo de '+name+' y volver al original? El otro formato no cambia.'))return;
+ const c=await published();await writeCfg({enabled:true,start:c.start||0,end:c.end||4102444800000,tv:k==='tv'?'':c.tv||'',mobile:k==='mobile'?'':c.mobile||''});
+ say('Fondo de '+name+' quitado.')
+});
+run('reset',async()=>{auth();if(!confirm('¿Volver al fondo original en TV y celular?'))return;await writeCfg({tv:'',mobile:''});say('Fondo original seleccionado.')});
 
 try{
  const db=JSON.parse(localStorage.getItem(storageKey)||'{}');

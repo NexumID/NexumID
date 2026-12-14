@@ -22,7 +22,7 @@ Busca por nombre o código y toca una ficha. Los accesos rápidos suman 3, 30 o 
 - **Desactivar y conservar ficha** retira las listas publicadas. Para reactivar tendrás que ingresarlas de nuevo.
 - **Desactivar y eliminar cliente** publica la baja y luego quita la ficha local. **Quitar solo de la agenda** conserva el acceso remoto. Ambas opciones piden confirmación. Si hay un error al publicar, se conserva la ficha.
 
-La agenda queda en el almacenamiento local del dispositivo. Conserva copias privadas y protege el teléfono. El panel no guarda el token tras cerrar la sesión ni incluye contraseñas en el índice.
+La agenda y el token de GitHub quedan guardados en el teléfono y se conservan al cerrar o actualizar el panel. Desde la versión 2.5.1, el token se guarda cifrado con el almacén seguro de Android, y **Desconectar** lo borra. Conserva copias privadas del índice y protege el teléfono con bloqueo de pantalla. El índice no incluye contraseñas.
 
 ## Prueba con un solo equipo
 
@@ -37,7 +37,7 @@ La agenda queda en el almacenamiento local del dispositivo. Conserva copias priv
 
 ## Fondo remoto
 
-En **Fondos** elige una imagen; opcionalmente otra vertical para celular. El panel 2.5.0 genera 1920 × 1080 y 1080 × 1920 con el encuadre elegido, en JPEG bajo 3 MB, y muestra la vista previa sobre el menú. El panel 2.4.9 generaba 1280 × 720 y 720 × 1280. Las fechas opcionales siguen el reloj local del dispositivo y se envían como milisegundos UTC. Publicar reemplaza la programación anterior. **Volver al original** desactiva la temporada.
+En **Fondos**, TV y celular son independientes. Cada uno tiene su imagen, su encuadre y su botón para quitarlo. Si publicas solo uno, el otro queda como está. El panel genera 1920 × 1080 para TV y 1080 × 1920 para celular, en JPEG de menos de 3 MB, y muestra la vista previa sobre el menú. Las fechas opcionales siguen el reloj local del dispositivo y se envían como milisegundos UTC. Publicar reemplaza la programación anterior. **Volver al original** desactiva la temporada.
 
 La app 2.4.9 consulta al volver al menú principal, cada cinco minutos como máximo, y guarda el último fondo en el equipo. La 2.4.8 lo consulta en inicio, acceso, activación y selección de modo, solo en memoria. Reinicia la nueva app para consultar de inmediato. No cambia la pantalla de reproducción. GitHub puede demorar la propagación. Un error de red o una imagen inválida deja el fondo incorporado. Solo se admiten rutas de fondos/ con nombres simples y extensiones jpg, jpeg, png o webp. Imágenes públicas, máximo 3 MiB publicados por archivo.
 
