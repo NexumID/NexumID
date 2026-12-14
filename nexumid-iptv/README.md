@@ -2,6 +2,14 @@
 
 Cliente Android para móvil y TV, panel independiente para el administrador y GitHub como único servicio de activaciones y configuración. La reproducción sigue dependiendo del proveedor Xtream. La versión anterior 2.4.7 puede permanecer instalada. El cliente nuevo tiene otro identificador y no importa los perfiles locales de la app anterior.
 
+## Versión 2.5.0 del panel y 2.4.9 de la app · pendientes de compilar y firmar
+
+El código fuente está listo, pero los APK todavía no se generan. Hay que compilarlos y firmarlos con la firma de NexumID siguiendo [CLAUDE.md](CLAUDE.md) antes de distribuirlos. Mientras tanto, los APK publicados siguen siendo el panel 2.4.9 y la app 2.4.8.
+
+- **Panel 2.5.0**, más liviano. Tiene tres pestañas: Clientes, Fondos y Ajustes. La lista de clientes ocupa toda la pantalla y al tocar uno se abre su ficha. Arriba de la ficha están el vencimiento y el botón Renovar. Las listas Xtream y las acciones de baja van plegadas. El token y el respaldo pasan a Ajustes. Usa la misma agenda local que el panel 2.4.9.
+- **Fondos en alta calidad.** Con una sola imagen se generan 1920 × 1080 y 1080 × 1920 en JPEG de alta calidad, de hasta 3 MB. Puedes subir una imagen vertical distinta y mover el encuadre. La vista previa simula las tarjetas TV en vivo, Películas y Series con el mismo oscurecido que aplica la app, para que compruebes que no tapan nada.
+- **App 2.4.9 (26).** El fondo remoto aparece solo en el menú principal (TV en vivo, Películas y Series). Se decodifica en color completo al tamaño de la pantalla, hasta 1920 px, o 1280 px en equipos con poca RAM. Queda guardado en el equipo, así que aparece al abrir sin descargarlo de nuevo, y si falla la red se mantiene el último fondo.
+
 ## Panel 2.4.9 · gestión de clientes
 
 [Descargar panel 2.4.9](apk/NexumID-Panel-SBC-2.4.9.apk). Antes de actualizar desde el panel 2.4.8 exporta su índice si hiciste cambios. Instala encima y abre ese JSON una vez. El cliente IPTV sigue en 2.4.8.
@@ -29,9 +37,9 @@ La agenda queda en el almacenamiento local del dispositivo. Conserva copias priv
 
 ## Fondo remoto
 
-En **Fondos** elige TV horizontal y/o celular vertical. El panel recorta al centro en 1280 × 720 y 720 × 1280, convierte a JPEG y muestra la vista previa. Si omites un formato, se usa el original. Las fechas opcionales siguen el reloj local del dispositivo y se envían como milisegundos UTC. Publicar reemplaza la programación anterior. **Volver al original** desactiva la temporada.
+En **Fondos** elige una imagen; opcionalmente otra vertical para celular. El panel 2.5.0 genera 1920 × 1080 y 1080 × 1920 con el encuadre elegido, en JPEG bajo 3 MB, y muestra la vista previa sobre el menú. El panel 2.4.9 generaba 1280 × 720 y 720 × 1280. Las fechas opcionales siguen el reloj local del dispositivo y se envían como milisegundos UTC. Publicar reemplaza la programación anterior. **Volver al original** desactiva la temporada.
 
-El cliente consulta al volver al inicio, acceso, activación o selección de modo, con caché en memoria de cinco minutos por orientación. Reinicia la nueva app para consultar de inmediato. No cambia la pantalla de reproducción. GitHub puede demorar la propagación. Un error de red o una imagen inválida deja el fondo incorporado. Solo se admiten rutas de fondos/ con nombres simples y extensiones jpg, jpeg, png o webp. Imágenes públicas, máximo 3 MiB publicados por archivo.
+La app 2.4.9 consulta al volver al menú principal, cada cinco minutos como máximo, y guarda el último fondo en el equipo. La 2.4.8 lo consulta en inicio, acceso, activación y selección de modo, solo en memoria. Reinicia la nueva app para consultar de inmediato. No cambia la pantalla de reproducción. GitHub puede demorar la propagación. Un error de red o una imagen inválida deja el fondo incorporado. Solo se admiten rutas de fondos/ con nombres simples y extensiones jpg, jpeg, png o webp. Imágenes públicas, máximo 3 MiB publicados por archivo.
 
 ## Privacidad y respaldo
 

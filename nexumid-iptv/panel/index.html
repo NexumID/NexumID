@@ -1,78 +1,127 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src blob: data:;connect-src https://api.github.com;form-action 'none';base-uri 'none'">
+<meta name="color-scheme" content="dark">
 <title>NexumID · Panel SBC</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#06111e;color:#ecf5ff;font:16px/1.45 system-ui,sans-serif}main{margin:auto;max-width:760px;padding:22px 16px 80px}h1{font-size:29px;letter-spacing:-1px;margin:6px 0 2px}h1 i,b{color:#56dafa}small,p,label,summary{color:#b4c9df}h2{font-size:20px;margin:0 0 10px}section,details{padding:17px;margin:14px 0;background:#0e2034;border:1px solid #233b54;border-radius:18px}input,button,select{font:inherit;width:100%;min-width:0;display:block;border:1px solid #375470;border-radius:10px;padding:11px;background:#071526;color:white;margin:5px 0 12px}button{background:#15324c;font-weight:bold;cursor:pointer}button.sel,button.primary{background:#62ddfa;color:#031624;border-color:transparent}button:disabled{opacity:.52}.row{display:flex;gap:9px}.row>*{flex:1;min-width:0}nav{margin-top:16px}p,small{font-size:14px}#status{background:#122b40;padding:12px;border-left:3px solid #64ddfb;overflow-wrap:anywhere;position:sticky;top:0;z-index:2}input[type=file]{font-size:13px}img{display:block;max-width:100%;max-height:240px;border-radius:8px;margin:auto}summary{cursor:pointer}label{font-size:14px}button.warn{color:#ffb9ae}input:focus,button:focus{outline:2px solid #66dbff}hr{border:0;border-top:1px solid #34516a}
-
-#directory{max-height:254px;overflow:auto}#directory button{text-align:left;background:#0a182a;padding:10px;margin:0 0 6px;overflow-wrap:anywhere}#directory button.current{border-color:#62ddfa}#directory small{display:block}#directory em{font-size:13px;font-style:normal;color:#7aefd1}#directory em.alert{color:#ffcc87}#directory em.late{color:#ffb9ae}#summary{margin:0 0 9px}#status{font-size:14px}#edit{scroll-margin-top:114px}#clients{display:none}button.warn{border-color:#ac585d}#quick button{font-size:14px}
+:root{--bg:#050d18;--card:#0b1828;--line:#1c3450;--txt:#eaf4ff;--dim:#93abc4;--neon:#45d6ff;--ok:#6ef0c2;--warn:#ffc47a;--bad:#ff9b8f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+header{position:sticky;top:0;z-index:5;background:#050d18f2;border-bottom:1px solid var(--line);padding:10px 14px 0}
+.top{display:flex;align-items:center;gap:8px;max-width:720px;margin:auto}h1{font-size:18px;margin:0;flex:1}h1 b{color:var(--neon)}h1 small{color:var(--dim);font-weight:400;font-size:12px}
+#gh{font-size:12px;color:var(--dim);border:1px solid var(--line);border-radius:99px;padding:3px 10px;white-space:nowrap}#gh.on{color:var(--ok);border-color:#2b6b59}
+nav{display:flex;max-width:720px;margin:6px auto 0}nav button{flex:1;background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);padding:9px 0;font:inherit;font-weight:600}nav button.sel{color:var(--txt);border-color:var(--neon)}
+#status{max-width:720px;margin:auto;font-size:13px;color:var(--dim);padding:7px 0;min-height:33px;overflow-wrap:anywhere}#status.err{color:var(--bad)}
+main{max-width:720px;margin:auto;padding:10px 14px 60px}h2{font-size:17px;margin:0 0 10px}
+input,button{font:inherit;color:var(--txt)}input{display:block;width:100%;min-width:0;background:#071425;border:1px solid var(--line);border-radius:10px;padding:10px;margin:4px 0 10px}
+input:focus,button:focus-visible{outline:2px solid var(--neon);outline-offset:1px}label{display:block;font-size:13px;color:var(--dim)}
+.btn{display:block;width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:#11263d;font-weight:600;margin:6px 0;cursor:pointer}
+.pri{background:var(--neon);color:#021422;border-color:transparent}.bad{color:var(--bad);border-color:#5b2c33;background:none}button:disabled{opacity:.5}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+summary{cursor:pointer;font-weight:600;list-style:none}summary::-webkit-details-marker{display:none}summary::before{content:'▸ ';color:var(--neon)}details[open]>summary{margin-bottom:10px}details[open]>summary::before{content:'▾ '}
+#list{display:grid;gap:6px}.item{display:flex;align-items:center;gap:10px;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}
+.item span{flex:1;min-width:0}.item b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.item small{color:var(--dim);font-size:12px}
+.tag{font-size:12px;font-style:normal;white-space:nowrap;color:var(--ok)}.tag.alert{color:var(--warn)}.tag.late{color:var(--bad)}
+.chip{padding:8px 0;border-radius:99px;border:1px solid var(--line);background:none;font-size:13px;margin:0 0 6px;cursor:pointer}
+.lst{border-top:1px solid var(--line);padding-top:10px;margin-top:4px}.lst .btn{padding:7px;font-size:13px;margin-top:-4px}
+.hint{font-size:12px;color:var(--dim);margin:6px 0}#quality.alert{color:var(--warn)}
+.prev{position:relative;border-radius:12px;overflow:hidden;background:#0a1626 50% 50%/cover no-repeat;border:1px solid var(--line);margin:4px 0 8px}
+.prev.tv{aspect-ratio:16/9}.prev.mobile{aspect-ratio:9/16;width:58%;max-width:240px;margin-inline:auto}.prev::before{content:'';position:absolute;inset:0;background:#020a1869}
+.mock{position:absolute;inset:0;display:grid;gap:2%;padding:0 5%;align-content:start}
+.tv .mock{grid-template-columns:1.28fr 1fr 1.06fr;padding-top:17%;grid-auto-rows:32%}.mobile .mock{grid-template-columns:1fr 1fr;padding-top:30%;grid-template-rows:20% 17%}.mobile .mock i:first-child{grid-column:1/3;grid-row:span 1}
+.mock i{background:#0e20348c;border:1px solid #78c8ff59;border-radius:6px;font-style:normal;font-size:10px;font-weight:700;display:flex;align-items:flex-end;padding:4px 6px;text-shadow:0 1px 3px #000}
+input[type=range]{padding:0;margin:2px 0 12px;accent-color:var(--neon)}input[type=file]{font-size:13px}[hidden]{display:none!important}
 </style>
-<main><small>SMART BOX CONNECT　 /　 PANEL 2.4.9</small><h1><i>Nexum<b>ID</b></i> IPTV</h1>
-<small>NexumID/NexumID · main</small>
-<nav class="row"><button id="customers" class="sel">Clientes</button><button id="themes">Fondos</button></nav>
-<div id="status" role="status">Importa tu respaldo o ingresa un equipo nuevo.</div>
-<details id="access"><summary>Conectar a GitHub</summary>
-<p>Usa un token de acceso específico para NexumID/NexumID con permiso de lectura y escritura en Contents. Se usa solo en esta sesión. Nunca lo compartas.</p>
-<label>Token de GitHub<input id="token" type="password" autocomplete="off" spellcheck="false"></label>
-<div class="row"><button id="verify">Comprobar</button><button id="forget">Desconectar</button></div></details>
-<div id="clientTab">
-<section><h2>Mis clientes</h2>
-<div class="row"><input type="search" id="search" aria-label="Buscar cliente" placeholder="Nombre o código"><button style="flex:0 0 95px" id="new">+ Nuevo</button></div>
-<p id="summary"></p><div id="directory"></div>
-<label>Importar índice privado JSON<input id="importer" type="file" accept=".json,application/json,text/plain"></label>
-<select id="clients" aria-label="Cliente"><option value="">Equipo nuevo</option></select>
-<button id="backup">Exportar índice privado</button>
-<small>El panel guarda nombres, fechas y códigos en este dispositivo. Exporta una copia privada después de editar. El token y las claves Xtream no se guardan en la agenda.</small></section>
-<section id="edit"><h2 id="heading">Equipo nuevo</h2>
-<label>Código de la app nueva<input id="code" placeholder="NX-XXXXX-XXXXX" maxlength="14" autocapitalize="characters"></label>
-<label>Referencia privada del cliente<input id="client" maxlength="90" placeholder="Nombre o referencia"></label>
-<label>Vencimiento · fin del día en hora local<input id="expiry" type="date" required></label>
-<div class="row" id="quick"><button id="days3">+3 días</button><button id="days30">+30 días</button><button id="days90">+90 días</button></div>
-<button id="dateOnly" class="primary">Actualizar fecha y nombre</button>
-<button id="local">Guardar solo en la agenda</button>
-<small>La agenda es privada. Actualizar fecha conserva las listas ya publicadas en GitHub. Si el equipo aún no está activado, completa sus datos abajo.</small>
-<hr><h2>Datos de conexión</h2><button id="load">Cargar listas de GitHub para editar</button>
-<div id="lists"></div><button id="add">Añadir otra lista</button>
-<label>Mensaje opcional para el equipo<input id="message" maxlength="160"></label>
-<button class="primary" id="publish">Guardar y activar en GitHub</button>
-<hr><button id="revoke" class="warn">Desactivar y conservar ficha</button>
-<button id="delete" class="warn">Desactivar y eliminar cliente</button>
-<button id="remove">Quitar solo de la agenda</button>
-<small>La desactivación se aplica al sincronizar el equipo. No cancela la cuenta del proveedor ni borra el historial de GitHub.</small></section>
-</div>
-<div id="themeTab" hidden>
-<section><h2>Fondo de temporada</h2>
-<p>Selecciona una o ambas imágenes. Se ajustan al centro y se publican sin los metadatos originales. Cada formato sin imagen usará el fondo de la app.</p>
-<label>TV y horizontal · 16∶9<input type="file" id="tv" accept="image/jpeg,image/png,image/webp"></label><img id="tvPrev" alt="">
-<label>Celular vertical · 9∶16<input type="file" id="mobile" accept="image/jpeg,image/png,image/webp"></label><img id="mobilePrev" alt="">
-<label>Desde · hora local, vacío para activar ahora<input type="datetime-local" id="start"></label>
-<label>Hasta · hora local, vacío para dejarlo activo<input type="datetime-local" id="end"></label>
-<button class="primary" id="apply">Publicar fondo</button><button id="reset">Volver al original</button>
-<small>Inicio, activación, acceso y selección de modo. El cambio se consulta al volver a estas pantallas, con una caché de cinco minutos. Las imágenes del repositorio son públicas.</small></section></div>
+<header><div class="top"><h1>Nexum<b>ID</b> IPTV <small>Panel 2.5.0</small></h1><span id="gh">Sin GitHub</span></div>
+<nav><button id="tabC" class="sel">Clientes</button><button id="tabF">Fondos</button><button id="tabA">Ajustes</button></nav>
+<div id="status" role="status"></div></header>
+<main>
+<section id="pC">
+ <div id="browse">
+  <div class="row"><input type="search" id="search" aria-label="Buscar cliente" placeholder="Buscar nombre o código"><button class="btn pri" id="new" style="flex:0 0 100px;margin:4px 0 10px">+ Nuevo</button></div>
+  <p class="hint" id="summary"></p><div id="list"></div>
+ </div>
+ <div id="edit" hidden>
+  <button class="btn" id="back" style="width:auto;padding:7px 14px">← Clientes</button>
+  <div class="card"><h2 id="heading">Equipo nuevo</h2>
+   <label>Código de la app<input id="code" placeholder="NX-XXXXX-XXXXX" maxlength="14" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+   <label>Nombre o referencia<input id="client" maxlength="90" autocomplete="off"></label>
+   <label>Vence · fin del día<input id="expiry" type="date"></label>
+   <div class="row"><button class="chip" id="days3">+3 días</button><button class="chip" id="days30">+30 días</button><button class="chip" id="days90">+90 días</button></div>
+   <button class="btn pri" id="dateOnly">Renovar fecha</button>
+  </div>
+  <details class="card" id="conn"><summary>Listas Xtream y activación</summary>
+   <button class="btn" id="load">Cargar listas desde GitHub</button>
+   <div id="lists"></div><button class="btn" id="add">+ Otra lista</button>
+   <label>Mensaje para el equipo · opcional<input id="message" maxlength="160"></label>
+   <button class="btn pri" id="publish">Guardar y activar</button>
+  </details>
+  <details class="card" id="more"><summary>Más opciones</summary>
+   <button class="btn" id="local">Guardar solo en la agenda</button>
+   <button class="btn bad" id="revoke">Desactivar equipo</button>
+   <button class="btn bad" id="delete">Desactivar y eliminar cliente</button>
+   <button class="btn" id="remove">Quitar solo de la agenda</button>
+   <p class="hint">La desactivación llega cuando el equipo sincroniza. No cancela la cuenta del proveedor ni borra el historial de GitHub.</p>
+  </details>
+ </div>
+</section>
+<section id="pF" hidden>
+ <div class="card"><h2>Fondo del menú principal</h2>
+  <p class="hint">Se ve detrás de TV en vivo, Películas y Series. Una sola imagen sirve para TV y celular. Usa 1920×1080 o más.</p>
+  <label>Imagen<input type="file" id="img" accept="image/jpeg,image/png,image/webp"></label>
+  <details><summary>Imagen vertical distinta · opcional</summary><label>Imagen para celular<input type="file" id="img2" accept="image/jpeg,image/png,image/webp"></label></details>
+  <p class="hint" id="quality"></p>
+  <label>TV · 1920×1080</label><div class="prev tv" id="tvPrev"><div class="mock"><i>TV en vivo</i><i>Películas</i><i>Series</i></div></div>
+  <label>Encuadre TV<input type="range" id="tvPos" min="0" max="100" value="50"></label>
+  <label>Celular · 1080×1920</label><div class="prev mobile" id="mobilePrev"><div class="mock"><i>TV en vivo</i><i>Películas</i><i>Series</i></div></div>
+  <label>Encuadre celular<input type="range" id="mobilePos" min="0" max="100" value="50"></label>
+  <details><summary>Programar fechas · opcional</summary>
+   <label>Desde · vacío para activar ahora<input type="datetime-local" id="start"></label>
+   <label>Hasta · vacío para dejarlo activo<input type="datetime-local" id="end"></label></details>
+  <button class="btn pri" id="apply">Publicar fondo</button><button class="btn" id="reset">Volver al fondo original</button>
+  <p class="hint">La app 2.4.9 lo muestra solo en el menú principal; la 2.4.8 también en acceso y activación. Las imágenes del repositorio son públicas.</p>
+ </div>
+</section>
+<section id="pA" hidden>
+ <div class="card"><h2>GitHub</h2>
+  <p class="hint">Token de acceso específico para NexumID/NexumID con permiso Contents de lectura y escritura. Solo vive en esta sesión. No lo compartas.</p>
+  <label>Token<input id="token" type="password" autocomplete="off" spellcheck="false"></label>
+  <div class="row"><button class="btn pri" id="verify">Conectar</button><button class="btn" id="forget">Desconectar</button></div></div>
+ <div class="card"><h2>Respaldo de la agenda</h2>
+  <label>Importar índice JSON<input id="importer" type="file" accept=".json,application/json,text/plain"></label>
+  <button class="btn" id="backup">Exportar índice</button>
+  <p class="hint">La agenda (nombres, códigos y fechas) queda en este dispositivo. Exporta una copia después de editar. El token y las claves Xtream no se guardan.</p></div>
+</section>
 </main>
 <script>
 'use strict';
-const $=id=>document.getElementById(id), enc=new TextEncoder(), base='https://api.github.com/repos/NexumID/NexumID/contents/';
-const say=t=>$('status').textContent=t;
-let index=Object.create(null), selected='', working=false;
+const $=id=>document.getElementById(id),enc=new TextEncoder(),base='https://api.github.com/repos/NexumID/NexumID/contents/',storageKey='nx.clients.v249';
+function say(t,err){const s=$('status');s.textContent=t;s.className=err?'err':''}
+let index=Object.create(null),selected='',working=false,loaded=null;
 const valid=c=>/^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{10}$/.test(c);
 const norm=s=>s.toUpperCase().replace(/\s|-/g,'').replace(/^NX(?=.{10}$)/,'');
 const fmt=c=>'NX-'+c.slice(0,5)+'-'+c.slice(5);
 const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
 function b64(b){let s='',a=new Uint8Array(b);for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)}
+const bytes=t=>Uint8Array.from(atob(t),v=>v.charCodeAt(0)),decode=b=>new TextDecoder().decode(b);
+const pathOf=async c=>'activaciones/'+hex(await crypto.subtle.digest('SHA-256',enc.encode('nexumid-activacion:'+c))).slice(0,32)+'.json';
+async function keyOf(c,salt,iter,use){
+ const material=await crypto.subtle.importKey('raw',enc.encode(c),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:iter},material,{name:'AES-GCM',length:256},false,[use])
+}
 async function seal(code,payload){
  if(!valid(code))throw Error('Código inválido');
  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),iter=60000;
- const material=await crypto.subtle.importKey('raw',enc.encode(code),'PBKDF2',false,['deriveKey']);
- const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:iter},material,{name:'AES-GCM',length:256},false,['encrypt']);
- const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(payload)));
- const hash=hex(await crypto.subtle.digest('SHA-256',enc.encode('nexumid-activacion:'+code))).slice(0,32);
- return {path:'activaciones/'+hash+'.json',value:{salt:b64(salt),iv:b64(iv),data:b64(data),iter}};
+ const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},await keyOf(code,salt,iter,'encrypt'),enc.encode(JSON.stringify(payload)));
+ return {path:await pathOf(code),value:{salt:b64(salt),iv:b64(iv),data:b64(data),iter}}
 }
-function auth(){const t=$('token').value.trim();if(!t){$('access').open=true;throw Error('Conecta GitHub antes de publicar.')}return {Authorization:'Bearer '+t,Accept:'application/vnd.github+json','Content-Type':'application/json'}}
+function tab(t){for(const k of 'CFA'){$('p'+k).hidden=k!==t;$('tab'+k).className=k===t?'sel':''}}
+for(const k of 'CFA')$('tab'+k).onclick=()=>{if(!working)tab(k)};
+function auth(){const t=$('token').value.trim();if(!t){tab('A');$('token').focus();throw Error('Conecta GitHub en Ajustes antes de publicar.')}return {Authorization:'Bearer '+t,Accept:'application/vnd.github+json','Content-Type':'application/json'}}
 async function api(path,body){
  const res=await fetch(base+path+(body?'':'?ref=main'),{method:body?'PUT':'GET',headers:auth(),body:body&&JSON.stringify(body),cache:'no-store',redirect:'error',credentials:'omit'});
  if(res.status===404&&!body)return null;
- if(!res.ok)throw Error('GitHub HTTP '+res.status+'. Revisa el permiso Contents y la conexión antes de volver a intentar.');
+ if(res.status===401||res.status===403)$('gh').className='';
+ if(!res.ok)throw Error('GitHub HTTP '+res.status+'. Revisa el token, el permiso Contents y la conexión.');
  return res.json()
 }
 async function put(path,value,raw=false,expected){
@@ -86,67 +135,58 @@ async function put(path,value,raw=false,expected){
  if(prev)body.sha=prev.sha;
  const r=await api(path,body);if(!r.content||!r.content.sha)throw Error('No se confirmó la escritura');
 }
-function run(id,fn){$(id).onclick=async()=>{if(working)return;working=true;lock(true);try{await fn()}catch(e){say(e.message||'Error. Revisa la conexión.')}finally{working=false;lock(false)}}}
-run('verify',async()=>{if(!await api('updates/fondo.json'))throw Error('No se encontró la configuración');say('Lectura confirmada. La escritura se comprueba al publicar.')});
-run('forget',()=>{$('token').value='';choose();say('Token retirado de la sesión.')});
-for(const id of ['customers','themes'])run(id,()=>{const c=id==='customers';$('clientTab').hidden=!c;$('themeTab').hidden=c;$('customers').className=c?'sel':'';$('themes').className=c?'':'sel';say(c?'Selecciona un equipo.':'Elige imágenes y fechas para la temporada.')});
+function lock(b){document.querySelectorAll('main button,main input').forEach(el=>el.disabled=b)}
+function run(id,fn){$(id).onclick=async e=>{e.preventDefault();if(working)return;working=true;lock(true);try{await fn()}catch(err){say(err.message||'Error. Revisa la conexión.',true)}finally{working=false;lock(false)}}}
+run('verify',async()=>{if(!await api('updates/fondo.json'))throw Error('No se encontró la configuración del repositorio.');$('gh').textContent='GitHub conectado';$('gh').className='on';say('Lectura confirmada. La escritura se comprueba al publicar.')});
+run('forget',()=>{$('token').value='';$('gh').textContent='Sin GitHub';$('gh').className='';say('Token retirado de la sesión.')});
 
-function lock(b){document.querySelectorAll('button,input,select').forEach(el=>el.disabled=b)}
-const storageKey='nx.clients.v249';
-let loaded=null;
-function saved(){
- try{localStorage.setItem(storageKey,JSON.stringify(index));return true}
- catch{return false}
-}
+/* Agenda */
+function saved(){try{localStorage.setItem(storageKey,JSON.stringify(index));return true}catch{return false}}
 function persist(msg){say(msg+(saved()?'':' No se pudo guardar en el dispositivo. Exporta el índice ahora.'))}
 function iso(ms){const d=new Date(ms);return new Date(ms-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
 function due(v){
  if(v.expires===1)return ['Desactivado','late'];
  if(!v.expires)return ['Falta fecha','alert'];
- const date=iso(v.expires).split('-').reverse().join('/');
- const delta=v.expires-Date.now();
- return [(delta<0?'Venció el ':'Vence el ')+date,delta<0?'late':delta<604800000?'alert':'']
+ const date=iso(v.expires).split('-').reverse().join('/'),delta=v.expires-Date.now();
+ return [(delta<0?'Venció ':'Vence ')+date,delta<0?'late':delta<604800000?'alert':'']
 }
-function options(cur=selected){
- const q=$('search').value.toLowerCase().trim();
- const entries=Object.entries(index).sort((a,b)=>a[1].expires-b[1].expires);
- $('clients').replaceChildren(new Option('Equipo nuevo',''));
- $('directory').replaceChildren();let count=0;
+const LIMIT=150;let timer;
+function render(){
+ const q=$('search').value.toLowerCase().trim(),entries=Object.entries(index).sort((a,b)=>a[1].expires-b[1].expires);
+ const frag=document.createDocumentFragment();let count=0;
  for(const [k,v] of entries){
-  const [label,state]=due(v),name=v.client||'Sin nombre';
-  $('clients').add(new Option(name+' · '+fmt(k)+' · '+label,k));
-  if(![name,k,fmt(k)].some(t=>t.toLowerCase().includes(q)))continue;
-  count++;const card=document.createElement('button');
-  card.className=k===cur?'current':'';
-  card.textContent=name;
-  const code=document.createElement('small'),date=document.createElement('em');
-  code.textContent=fmt(k)+' · '+v.lists+' lista(s)';
-  date.textContent=label;date.className=state;
-  card.append(code,date);
-  card.onclick=()=>{if(working)return;$('clients').value=k;choose();$('edit').scrollIntoView()};
-  $('directory').append(card)
+  const name=v.client||'Sin nombre';
+  if(q&&![name,k,fmt(k)].some(t=>t.toLowerCase().includes(q)))continue;
+  if(++count>LIMIT)continue;
+  const [label,state]=due(v),b=document.createElement('button'),s=document.createElement('span'),n=document.createElement('b'),c=document.createElement('small'),t=document.createElement('em');
+  b.className='item';b.dataset.k=k;n.textContent=name;c.textContent=fmt(k)+' · '+v.lists+' lista(s)';t.className='tag '+state;t.textContent=label;
+  s.append(n,c);b.append(s,t);frag.append(b);
  }
- $('summary').textContent=count+' de '+entries.length+' clientes · orden por vencimiento';
- $('clients').value=cur;
+ $('list').replaceChildren(frag);
+ const total=entries.length;
+ $('summary').textContent=!total?'Sin clientes. Pulsa + Nuevo o importa tu respaldo en Ajustes.':(Math.min(count,LIMIT)+' de '+total+' clientes'+(count>LIMIT?' · afina la búsqueda':'')+' · primero los que vencen antes');
 }
-$('search').oninput=()=>options();
-run('new',()=>{$('clients').value='';choose();$('edit').scrollIntoView()});
+$('search').oninput=()=>{clearTimeout(timer);timer=setTimeout(render,120)};
+$('list').onclick=e=>{const b=e.target.closest('.item');if(b&&!working)openClient(b.dataset.k)};
 function add(){
- const d=document.createElement('div');d.innerHTML='<hr><label>Nombre de lista<input class="name" value="NexumID"></label><label>Servidor con protocolo y puerto<input class="server" type="url" placeholder="https://servidor:puerto" autocomplete="off"></label><label>Usuario Xtream<input class="user" autocomplete="off"></label><label>Contraseña Xtream<input class="pass" autocomplete="new-password" type="password"></label><button>Quitar lista</button>';
- d.querySelector('button').onclick=()=>d.remove();$('lists').append(d)
+ const d=document.createElement('div');d.className='lst';
+ d.innerHTML='<label>Nombre de lista<input class="name" value="NexumID"></label><label>Servidor con protocolo y puerto<input class="server" type="url" placeholder="https://servidor:puerto" autocomplete="off"></label><div class="row"><label>Usuario<input class="user" autocomplete="off"></label><label>Contraseña<input class="pass" autocomplete="new-password" type="password"></label></div><button class="btn">Quitar lista</button>';
+ d.querySelector('button').onclick=e=>{e.preventDefault();if(!working&&$('lists').children.length>1)d.remove()};$('lists').append(d)
 }
-add();run('add',add);
-function choose(){
- selected=$('clients').value;const r=index[selected]||{};
+run('add',add);
+function openClient(k,quiet){
+ selected=k||'';loaded=null;const r=index[selected]||{};
  $('client').value=r.client||'';$('code').value=selected?fmt(selected):'';$('message').value='';
-
- loaded=null;
- $('heading').textContent=selected?'Editar cliente':'Equipo nuevo';
+ $('heading').textContent=selected?(r.client||'Editar cliente'):'Equipo nuevo';
  $('expiry').value=r.expires>1?iso(r.expires):'';
- $('lists').replaceChildren();add();options();
- say(selected?due(r)[0]+' · '+fmt(selected):'Equipo nuevo. Indica una fecha de vencimiento.')
+ $('lists').replaceChildren();add();
+ $('dateOnly').hidden=!selected||!r.lists;$('conn').open=!selected||!r.lists;$('more').open=false;$('more').hidden=!selected;
+ $('browse').hidden=true;$('edit').hidden=false;scrollTo(0,0);
+ if(!quiet)say(selected?due(r)[0]+' · '+fmt(selected):'Equipo nuevo. Ingresa código, nombre, vencimiento y listas.');
 }
-$('clients').onchange=choose;
+function backToList(){selected='';loaded=null;$('edit').hidden=true;$('browse').hidden=false;render()}
+run('new',()=>openClient(''));
+$('back').onclick=()=>{if(!working){backToList();say('')}};
 $('importer').onchange=async e=>{try{
  const data=JSON.parse(await e.target.files[0].text()),next=Object.create(null);
  for(const [k,v] of Object.entries(data)){
@@ -154,20 +194,13 @@ $('importer').onchange=async e=>{try{
   next[k]={client:v.client,lists:Number(v.lists)||0,updated:Number(v.updated)||0,expires:v.expires};
  }
  if(!Object.keys(next).length)throw Error();
- if(Object.keys(index).length&&!confirm('¿Reemplazar el índice de esta sesión?'))return;
- index=next;selected='';$('search').value='';options();choose();persist(Object.keys(index).length+' registros importados localmente. No se publicó ningún dato.')
- }catch{say('No se pudo leer el índice JSON.')}finally{e.target.value=''}};
+ if(Object.keys(index).length&&!confirm('¿Reemplazar la agenda de este dispositivo?'))return;
+ index=next;$('search').value='';backToList();tab('C');persist(Object.keys(index).length+' clientes importados. No se publicó nada en GitHub.')
+ }catch{say('No se pudo leer el índice JSON.',true)}finally{e.target.value=''}};
 run('backup',()=>{
-
  const s=JSON.stringify(index,null,2);if(window.NxPrivate){NxPrivate.save(s);return}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'application/json'}));a.download='nexumid-clientes-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 });
-
-try{
- const db=JSON.parse(localStorage.getItem(storageKey)||'{}');
- for(const [k,v] of Object.entries(db))if(valid(k)&&Number.isSafeInteger(v.expires)&&typeof v.client==='string')index[k]=v;
- options();if(Object.keys(index).length)say('Agenda recuperada en este dispositivo.')
-}catch{say('Importa tu respaldo para recuperar la agenda.')}
 for(const days of [3,30,90])run('days'+days,()=>{
  const d=new Date(Math.max(Date.now(),Date.parse($('expiry').value+'T12:00:00')||0));
  d.setDate(d.getDate()+days);$('expiry').value=iso(d)
@@ -184,32 +217,24 @@ function expiry(){
  if(!Number.isSafeInteger(e)||e<=Date.now())throw Error('Selecciona una fecha vigente.');
  return e
 }
-function resetTo(c){selected=c;$('search').value='';options(c);choose()}
-function save(c,r,msg){index[c]=r;resetTo(c);persist(msg)}
+function save(c,r,msg){index[c]=r;openClient(c,true);persist(msg)}
 const clientName=()=>$('client').value.trim();
 run('local',()=>{
- const c=codeOf(!!selected),expires=expiry();
- const r=index[c]||{lists:0,updated:0};
- index[c]={...r,client:clientName(),expires};selected=c;options();$('heading').textContent='Editar cliente';
- persist('Ficha guardada solo en este dispositivo. El acceso del equipo no cambió.')
+ const c=codeOf(!!selected),expires=expiry(),r=index[c]||{lists:0,updated:0};
+ save(c,{...r,client:clientName(),expires},'Ficha guardada solo en este dispositivo. El acceso del equipo no cambió.')
 });
 run('remove',()=>{
  const c=codeOf(true);
- if(!confirm('¿Quitar '+fmt(c)+' de la agenda local? Si el equipo está activo, seguirá conectado.'))return;
- delete index[c];resetTo('');persist('Ficha eliminada solo de la agenda.')
+ if(!confirm('¿Quitar '+fmt(c)+' de la agenda? Si el equipo está activo, seguirá conectado.'))return;
+ delete index[c];backToList();persist('Ficha eliminada solo de la agenda.')
 });
-const bytes=t=>Uint8Array.from(atob(t),v=>v.charCodeAt(0));
-const decode=b=>new TextDecoder().decode(b);
 async function remote(c){
- const path='activaciones/'+hex(await crypto.subtle.digest('SHA-256',enc.encode('nexumid-activacion:'+c))).slice(0,32)+'.json';
- const file=await api(path);
- if(!file)throw Error('Este código no tiene una activación disponible en el nuevo repositorio. Ingresa las listas y pulsa Guardar y activar.');
+ const file=await api(await pathOf(c));
+ if(!file)throw Error('Este código no tiene activación en GitHub. Ingresa las listas y pulsa Guardar y activar.');
  try{
   const env=JSON.parse(decode(bytes(file.content)));
   if(env.iter!==60000||!file.sha)throw Error();
-  const material=await crypto.subtle.importKey('raw',enc.encode(c),'PBKDF2',false,['deriveKey']);
-  const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:bytes(env.salt),iterations:env.iter},material,{name:'AES-GCM',length:256},false,['decrypt']);
-  const data=JSON.parse(decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(env.iv)},key,bytes(env.data))));
+  const data=JSON.parse(decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(env.iv)},await keyOf(c,bytes(env.salt),env.iter,'decrypt'),bytes(env.data))));
   if(!Array.isArray(data.lists)||!Number.isSafeInteger(data.expires))throw Error();
   return {data,sha:file.sha,c}
  }catch{throw Error('No se pudo validar esta activación. Se conservó el registro.')}
@@ -218,23 +243,19 @@ run('load',async()=>{
  const c=codeOf();say('Consultando activación…');const result=await remote(c);
  if(!result.data.lists.length)throw Error('Equipo sin listas. Completa las credenciales para reactivarlo.');
  loaded=result;$('lists').replaceChildren();
- for(const item of result.data.lists){
-  add();const box=$('lists').lastElementChild;
-  for(const k of ['name','server','user','pass'])box.querySelector('.'+k).value=item[k]||''
- }
+ for(const item of result.data.lists){add();const box=$('lists').lastElementChild;for(const k of ['name','server','user','pass'])box.querySelector('.'+k).value=item[k]||''}
  $('message').value=result.data.message||'';
  $('expiry').value=result.data.expires>1?iso(result.data.expires):'';
  say('Datos cargados. Modifica lo necesario y pulsa Guardar y activar.')
 });
 run('dateOnly',async()=>{
  const c=codeOf(true),expires=expiry(),client=clientName();
- auth();if(!confirm('¿Cambiar el vencimiento de '+fmt(c)+' al '+$('expiry').value+'? Se mantendrán las listas publicadas.'))return;
- const {data,sha}=await remote(c);
- if(!data.lists.length||data.expires===1)throw Error('Equipo desactivado. Debes asignar una lista para reactivarlo.');
- const updated=Math.max(Date.now(),(Number(data.updated)||0)+1);
- const sealed=await seal(c,{...data,expires,updated});
+ auth();if(!confirm('¿Renovar '+fmt(c)+' hasta el '+$('expiry').value.split('-').reverse().join('/')+'? Se mantienen las listas publicadas.'))return;
+ say('Renovando…');const {data,sha}=await remote(c);
+ if(!data.lists.length||data.expires===1)throw Error('Equipo desactivado. Asigna una lista para reactivarlo.');
+ const updated=Math.max(Date.now(),(Number(data.updated)||0)+1),sealed=await seal(c,{...data,expires,updated});
  await put(sealed.path,sealed.value,false,sha);
- save(c,{client,lists:data.lists.length,updated,expires},'Fecha publicada. Se mantuvieron las listas y el mensaje. Nombre guardado localmente.')
+ save(c,{client,lists:data.lists.length,updated,expires},'Fecha renovada. Se mantuvieron las listas y el mensaje.')
 });
 async function publish(action){
  const revoke=action!=='publish',drop=action==='delete',c=codeOf(revoke),old=selected,client=clientName();
@@ -253,28 +274,65 @@ async function publish(action){
  const sealed=await seal(c,{lists,expires,updated,message:revoke?'':$('message').value.trim()});
  const expected=loaded&&loaded.c===c?loaded.sha:revoke?undefined:null;
  await put(sealed.path,sealed.value,false,expected);
- if(drop){delete index[c];resetTo('');persist('Desactivación publicada y cliente eliminado de la agenda.');return}
+ if(drop){delete index[c];backToList();persist('Desactivación publicada y cliente eliminado de la agenda.');return}
  save(c,{client,lists:lists.length,updated,expires},revoke?'Desactivación publicada. Se conservó la ficha.':'Activación publicada. Comprueba la reproducción en el equipo.')
 }
 for(const id of ['publish','revoke','delete'])run(id,()=>publish(id));
-const pics={};
-for(const k of ['tv','mobile'])$(k).onchange=async e=>{
- delete pics[k];const img=$(k+'Prev');img.removeAttribute('src');
- try{const f=e.target.files[0];if(!f)return;if(f.size>12582912||!/^image\/(jpeg|png|webp)$/.test(f.type))throw Error();
+
+/* Fondos: salida 1920×1080 y 1080×1920, JPEG de alta calidad bajo 3 MB (límite de la app 2.4.8). */
+const OUT={tv:[1920,1080],mobile:[1080,1920]},MAXB=3000000;let main=null,alt=null;
+const pic=k=>k==='tv'?main:(alt||main);
+function release(s){if(s){s.bitmap.close();URL.revokeObjectURL(s.url)}}
+async function pick(f){
+ if(f.size>20971520||!/^image\/(jpeg|png|webp)$/.test(f.type))throw Error('Usa una imagen JPG, PNG o WebP de hasta 20 MB.');
  const bitmap=await createImageBitmap(f);
- const canvas=document.createElement('canvas');canvas.width=k==='tv'?1280:720;canvas.height=k==='tv'?720:1280;
- const s=Math.max(canvas.width/bitmap.width,canvas.height/bitmap.height),w=bitmap.width*s,h=bitmap.height*s;
- canvas.getContext('2d').drawImage(bitmap,(canvas.width-w)/2,(canvas.height-h)/2,w,h);bitmap.close();
- img.src=canvas.toDataURL('image/jpeg',0.86);pics[k]=img.src.split(',')[1];say('Vista previa lista. Falta publicar.')
- }catch{say('Usa una imagen JPG, PNG o WebP de hasta 12 MB.')}};
+ if(bitmap.width>12000||bitmap.height>12000){bitmap.close();throw Error('La imagen es demasiado grande.')}
+ return {bitmap,url:URL.createObjectURL(f),w:bitmap.width,h:bitmap.height}
+}
+function wide(s,k){return s.w/s.h>OUT[k][0]/OUT[k][1]}
+function preview(){
+ const notes=[];
+ for(const k of ['tv','mobile']){
+  const s=pic(k),box=$(k+'Prev'),p=$(k+'Pos').value+'%';
+  if(!s){box.style.backgroundImage='';continue}
+  box.style.backgroundImage='url("'+s.url+'")';box.style.backgroundPosition=wide(s,k)?p+' 50%':'50% '+p;
+  const [W,H]=OUT[k];if(Math.max(W/s.w,H/s.h)>1.34)notes.push((k==='tv'?'TV':'Celular')+': la imagen ('+s.w+'×'+s.h+') es pequeña y se verá menos nítida. Ideal '+W+'×'+H+' o más'+(k==='mobile'&&!alt?'; puedes subir una imagen vertical aparte.':'.'));
+ }
+ $('quality').textContent=notes.join(' ')||(main?'Calidad correcta para TV y celular.':'');$('quality').className='hint'+(notes.length?' alert':'');
+}
+for(const k of ['tvPos','mobilePos'])$(k).oninput=preview;
+for(const id of ['img','img2'])$(id).onchange=async e=>{
+ const f=e.target.files[0];
+ try{const s=f?await pick(f):null;if(id==='img'){release(main);main=s}else{release(alt);alt=s}preview();if(s)say('Vista previa lista. Ajusta el encuadre y publica.')}
+ catch(err){e.target.value='';say(err.message||'No se pudo abrir la imagen.',true)}
+};
+async function encode(k){
+ const s=pic(k),[W,H]=OUT[k],p=$(k+'Pos').value/100,c=document.createElement('canvas');c.width=W;c.height=H;
+ const g=c.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+ const sc=Math.max(W/s.w,H/s.h),w=s.w*sc,h=s.h*sc,x=wide(s,k)?(W-w)*p:(W-w)/2,y=wide(s,k)?(H-h)/2:(H-h)*p;
+ g.drawImage(s.bitmap,x,y,w,h);
+ for(const q of [0.93,0.9,0.86,0.82,0.76,0.7]){
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',q));
+  if(blob&&blob.size<=MAXB)return b64(await blob.arrayBuffer());
+ }
+ throw Error('La imagen quedó muy pesada. Prueba con otra.');
+}
 run('apply',async()=>{
+ if(!main)throw Error('Elige una imagen.');
  const start=$('start').value?Date.parse($('start').value):0,end=$('end').value?Date.parse($('end').value):4102444800000;
  if(!(end>Math.max(start,Date.now())))throw Error('Revisa las fechas.');
- if(!pics.tv&&!pics.mobile)throw Error('Elige al menos una imagen.');
- auth();if(!confirm('¿Publicar estas imágenes en el repositorio público?'))return;
- const cfg={enabled:true,start,end,tv:'',mobile:''},stamp=Date.now(),images={...pics};say('Subiendo las imágenes…');
- for(const k of Object.keys(images)){cfg[k]='fondos/'+k+'-'+stamp+'.jpg';await put(cfg[k],images[k],true)}
- await put('updates/fondo.json',cfg);say('Fondo publicado. Vuelve al inicio de la app después de cinco minutos.')
+ auth();if(!confirm('¿Publicar este fondo? Las imágenes del repositorio son públicas.'))return;
+ say('Preparando imágenes en alta calidad…');
+ const imgs={tv:await encode('tv'),mobile:await encode('mobile')},stamp=Date.now(),cfg={enabled:true,start,end,tv:'',mobile:''};
+ say('Subiendo imágenes…');
+ for(const k of ['tv','mobile']){cfg[k]='fondos/'+k+'-'+stamp+'.jpg';await put(cfg[k],imgs[k],true)}
+ await put('updates/fondo.json',cfg);say('Fondo publicado. Aparece al volver al menú principal, como máximo en cinco minutos.')
 });
-run('reset',async()=>{if(confirm('¿Desactivar los fondos remotos?')){await put('updates/fondo.json',{enabled:false});say('Fondo original seleccionado.')}})
+run('reset',async()=>{auth();if(!confirm('¿Volver al fondo original en todos los equipos?'))return;await put('updates/fondo.json',{enabled:false});say('Fondo original seleccionado.')});
+
+try{
+ const db=JSON.parse(localStorage.getItem(storageKey)||'{}');
+ for(const [k,v] of Object.entries(db))if(valid(k)&&Number.isSafeInteger(v.expires)&&typeof v.client==='string')index[k]=v;
+ render();say(Object.keys(index).length?'Agenda recuperada en este dispositivo.':'Conecta GitHub en Ajustes y agrega tu primer cliente.')
+}catch{render();say('Importa tu respaldo en Ajustes para recuperar la agenda.')}
 </script></html>
