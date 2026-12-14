@@ -50,6 +50,7 @@ class MainActivity : Activity() {
     private var plataforma = Modo.MOVIL
     private var whatsapp = ""
     private var soporteMsg = ""
+    private var qrSoporte = ""
     private var apkPendiente: File? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -138,6 +139,7 @@ class MainActivity : Activity() {
                 todas = r.apps
                 whatsapp = r.whatsapp.ifBlank { Config.WHATSAPP }
                 soporteMsg = r.soporte
+                qrSoporte = r.qr
                 if (r.portada.isNotBlank()) Portada.descargar(applicationContext, r.portada) { portada.usarArchivo(it) }
                 armarCategorias()
                 filtrar()
@@ -175,20 +177,48 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.secMovil).isSelected = plataforma == Modo.MOVIL
     }
 
+    /** Ventana de soporte técnico con el WhatsApp y un QR que abre el chat. */
     private fun verSoporte() {
-        val texto = soporteMsg.ifBlank { "¿Problemas con una app o con tu código? Escríbenos y te ayudamos." }
-        val b = AlertDialog.Builder(this, R.style.Dialogo).setTitle("Soporte técnico").setNegativeButton("Cerrar", null)
-        if (whatsapp.isNotBlank()) {
-            b.setMessage("$texto\n\nWhatsApp: +$whatsapp\nTu código: ${Acceso.guardado(this)}")
-            b.setPositiveButton("Abrir WhatsApp") { _, _ ->
-                val msg = Uri.encode("Hola, necesito ayuda con la Tienda SBC. Mi código es ${Acceso.guardado(this)}")
-                abrirUrl("https://wa.me/$whatsapp?text=$msg")
+        val d = android.app.Dialog(this)
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        d.setContentView(if (esTv) R.layout.dialogo_soporte_tv else R.layout.dialogo_soporte_movil)
+        d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+        val ancho = resources.displayMetrics.widthPixels
+        d.window?.setLayout((ancho * if (esTv) 0.88f else 0.94f).toInt(), android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+
+        val numero = whatsapp.ifBlank { Config.WHATSAPP }
+        d.findViewById<TextView>(R.id.mensaje).text =
+            soporteMsg.ifBlank { "¿Problemas con una app o con tu código?\nEscríbenos por WhatsApp." }
+        d.findViewById<TextView>(R.id.numero).text = formatearNumero(numero)
+
+        val qr = d.findViewById<ImageView>(R.id.qr)
+        when {
+            qrSoporte.isNotBlank() -> Imagenes.cargar(qr, qrSoporte)
+            numero == Config.WHATSAPP -> qr.setImageResource(R.drawable.qr_whatsapp)
+            else -> {
+                qr.visibility = View.GONE
+                d.findViewById<View>(R.id.qrTexto).visibility = View.GONE
             }
-        } else {
-            b.setMessage("$texto\n\nContáctanos por el mismo WhatsApp donde recibiste tu código de acceso.\nTu código: ${Acceso.guardado(this)}")
         }
-        b.show().getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus()
+
+        val abrir = View.OnClickListener {
+            val msg = Uri.encode("Hola, necesito ayuda con la Tienda SBC. Mi código es ${Acceso.guardado(this)}")
+            abrirUrl("https://wa.me/$numero?text=$msg")
+        }
+        d.findViewById<View>(R.id.abrir)?.setOnClickListener(abrir)
+        if (!esTv) d.findViewById<View>(R.id.pildora).setOnClickListener(abrir)
+        val cerrar = d.findViewById<View>(R.id.cerrar)
+        cerrar.setOnClickListener { d.dismiss() }
+        if (esTv) {
+            Modo.efectoFoco(cerrar, 1.08f)
+            d.setOnShowListener { cerrar.requestFocus() }
+        }
+        d.show()
     }
+
+    /** 56926097948 -> +56 9 2609 7948 */
+    private fun formatearNumero(n: String): String =
+        if (n.length == 11 && n.startsWith("569")) "+56 9 ${n.substring(3, 7)} ${n.substring(7)}" else "+$n"
 
     private fun armarCategorias() {
         categorias.removeAllViews()

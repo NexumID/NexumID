@@ -13,7 +13,7 @@ object Config {
     const val ACCESOS_URL = "$REPO/tienda/accesos.json"
 
     /** Número de WhatsApp de soporte, con código de país y sin "+". Vacío = oculta el botón. */
-    const val WHATSAPP = ""
+    const val WHATSAPP = "56926097948"
 
     /**
      * Si alguien escribe un código numérico que NO está en el catálogo,

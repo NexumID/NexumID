@@ -26,7 +26,8 @@ class Resultado(
     val aviso: String?,
     val portada: String = "",
     val whatsapp: String = "",
-    val soporte: String = ""
+    val soporte: String = "",
+    val qr: String = ""
 )
 
 object Catalogo {
@@ -59,7 +60,8 @@ object Catalogo {
             apps, aviso,
             portada = raiz.optString("portada"),
             whatsapp = sop?.optString("whatsapp").orEmpty().filter { it.isDigit() },
-            soporte = sop?.optString("mensaje").orEmpty()
+            soporte = sop?.optString("mensaje").orEmpty(),
+            qr = sop?.optString("qr").orEmpty()
         )
     }
 
