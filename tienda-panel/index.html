@@ -71,7 +71,10 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
   </div>
   <label for="token">Token de GitHub (fine-grained, Contents: Read and write en ese repo)</label>
   <input id="token" type="password" autocomplete="off" placeholder="github_pat_...">
-  <label for="clave">Clave del panel (protege la lista de clientes y códigos)</label>
+  <label for="admin">Clave de administración del servidor (la misma del secreto TIENDA_ADMIN_KEY)</label>
+  <input id="admin" type="password" autocomplete="off" placeholder="la que pusiste en GitHub">
+  <p class="hint" id="srvEstado" style="margin-top:6px"></p>
+  <label for="clave">Clave del panel (solo para los códigos antiguos, sin servidor)</label>
   <input id="clave" type="password" autocomplete="off" placeholder="mínimo 6 caracteres">
   <p class="hint">Todo queda guardado solo en este equipo. La clave del panel cifra los nombres de tus clientes y sus códigos, porque el repositorio es público: si la olvidas, los códigos siguen funcionando pero no podrás volver a verlos. Usa la misma clave en todos tus equipos.</p>
   <div class="row"><button class="p" id="saveCfg">Guardar y conectar</button><span id="cfgMsg" class="hint" style="margin:0"></span></div>
@@ -97,6 +100,11 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
     </div>
     <label for="des">Descripción</label>
     <textarea id="des" placeholder="Qué hace la app, en una o dos frases."></textarea>
+    <label for="nov">Novedades de esta versión (opcional)</label>
+    <textarea id="nov" placeholder="Ej: Nuevos canales deportivos. Arreglo del corte de video."></textarea>
+    <label for="caps">Capturas de pantalla (opcional, hasta 4, horizontales)</label>
+    <input id="caps" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+    <p class="hint" id="capsInfo" style="margin-top:4px">Se ven en la ficha de la app dentro de la tienda.</p>
     <label class="chk"><input id="dst" type="checkbox"> Destacada (sale primero en la tienda)</label>
     <div class="bar" id="bar"><i></i></div>
     <div class="row"><button class="p" id="pub">Publicar en la tienda</button><button id="limpiar">Limpiar</button></div>
@@ -122,6 +130,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 
 <!-- ===== Códigos de acceso ===== -->
 <section id="vCods" hidden>
+  <div class="box" id="modoBox"></div>
   <div class="box">
     <h2>Crear códigos</h2>
     <div class="grid">
@@ -139,7 +148,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
     <p class="hint">La tienda los acepta en 1 a 5 minutos.</p></div>
   <div class="box">
     <div class="row" style="margin:0;justify-content:space-between"><h2>Clientes</h2>
-      <div class="row" style="margin:0"><input id="buscar" placeholder="Buscar cliente o código" style="max-width:220px"><button class="s" id="recCods">↻</button></div></div>
+      <div class="row" style="margin:0"><input id="buscar" placeholder="Buscar cliente o código" style="max-width:220px"><button class="s" id="recCods">↻</button><button class="s" id="expCsv">Respaldo CSV</button></div></div>
     <div id="lCods" style="margin-top:8px"><p class="hint">Conecta GitHub y pon la clave del panel en Configuración.</p></div>
   </div>
 </section>
@@ -153,7 +162,9 @@ const KEY = 'sbc-tienda-cfg';
 const RUTA_APPS = 'tienda/apps.json', RUTA_ACC = 'tienda/accesos.json', RUTA_PRIV = 'tienda/accesos-privado.json', RUTA_REG = 'descargas/codes.json';
 const DOMINIO = 'https://nexumid.cl';
 const CH = 15 * 1048576;
-let cfg = {owner:'NexumID', repo:'NexumID', branch:'main', token:'', clave:''};
+let cfg = {owner:'NexumID', repo:'NexumID', branch:'main', token:'', clave:'', admin:''};
+let srvUrl = '', srvLista = [];
+const srv = () => !!(srvUrl && cfg.admin);
 let cat = {tienda:'Smart Box Connect', apps:[]}, reg = [], pub = null, priv = [], editando = null;
 
 // ---------- utilidades ----------
@@ -236,19 +247,20 @@ async function descifrar(env){
 function cargarCfg(){
   try{ const c = JSON.parse(localStorage.getItem(KEY)); if (c) cfg = {...cfg, ...c}; }catch(e){}
   if (!cfg.token){ try{ const o = JSON.parse(localStorage.getItem('sbc-dlcodes-cfg')); if (o && o.token) cfg.token = o.token; }catch(e){} }
-  for (const k of ['owner','repo','branch','token','clave']) $(k).value = cfg[k] || '';
+  for (const k of ['owner','repo','branch','token','clave','admin']) $(k).value = cfg[k] || '';
 }
 const conectado = () => cfg.token && cfg.owner && cfg.repo;
 async function conectar(){
-  for (const k of ['owner','repo','branch','token','clave']) cfg[k] = $(k).value.trim();
+  for (const k of ['owner','repo','branch','token','clave','admin']) cfg[k] = $(k).value.trim();
   cfg.branch ||= 'main';
   if (cfg.clave && cfg.clave.length < 6){ $('cfgMsg').innerHTML = '<span class="err">La clave del panel debe tener al menos 6 caracteres.</span>'; return; }
   try{ localStorage.setItem(KEY, JSON.stringify(cfg)); }catch(e){}
   $('cfgMsg').textContent = 'Conectando…';
   try{
     await cargarApps();
+    await cargarApi();
     let extra = '';
-    if (cfg.clave){ await cargarCodigos(); extra = ` · ${pub.codigos.length} códigos`; }
+    if (srv() || cfg.clave){ await cargarCodigos(); extra = ` · ${srv() ? srvLista.length : pub.codigos.length} códigos`; }
     $('cfgMsg').innerHTML = `<span class="ok">Conectado ✓ ${cat.apps.length} apps${extra}</span>`;
   }catch(e){ $('cfgMsg').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
 }
@@ -256,7 +268,7 @@ async function conectar(){
 // ---------- pestañas ----------
 function tab(n){
   for (const [b, v] of [['tApps','vApps'],['tCods','vCods'],['tCfg','vCfg']]){ $(b).setAttribute('aria-selected', b === n); $(v).hidden = b !== n; }
-  if (n === 'tCods' && conectado() && cfg.clave && !pub) cargarCodigos().catch(e => $('lCods').innerHTML = `<p class="err">${esc(e.message)}</p>`);
+  if (n === 'tCods' && conectado() && (srv() || cfg.clave) && !pub && !srvLista.length) cargarCodigos().catch(e => $('lCods').innerHTML = `<p class="err">${esc(e.message)}</p>`);
 }
 
 // ========== APPS ==========
@@ -327,7 +339,8 @@ function pintarApps(){
 }
 function limpiarForm(){
   editando = null; $('fTit').textContent = 'Nueva app';
-  for (const k of ['apk','ico','nom','ver','cat','paq','vco','dlc','des']) $(k).value = '';
+  for (const k of ['apk','ico','nom','ver','cat','paq','vco','dlc','des','nov','caps']) $(k).value = '';
+  $('capsInfo').textContent = 'Se ven en la ficha de la app dentro de la tienda.';
   $('pla').value = 'todas'; $('dst').checked = false; $('prev').style.display = 'none'; $('log').textContent = '';
   $('apkInfo').textContent = 'Hasta 95 MB. Los de más de 15 MB se suben en partes y quedan listos en unos 3 minutos.';
 }
@@ -337,6 +350,8 @@ function editar(i){
   $('nom').value = a.nombre || ''; $('ver').value = a.version || ''; $('cat').value = a.categoria || '';
   $('pla').value = a.plataforma || 'todas'; $('paq').value = a.paquete || ''; $('vco').value = a.versionCode || '';
   $('dlc').value = a.codigo || ''; $('des').value = a.descripcion || ''; $('dst').checked = !!a.destacada;
+  $('nov').value = a.novedades || ''; $('caps').value = '';
+  $('capsInfo').textContent = a.capturas && a.capturas.length ? `Tiene ${a.capturas.length} capturas. Deja vacío para mantenerlas o elige otras para reemplazarlas.` : 'Se ven en la ficha de la app dentro de la tienda.';
   $('apk').value = ''; $('ico').value = ''; $('prev').style.display = 'none'; $('log').textContent = '';
   $('apkInfo').textContent = 'Deja vacío para mantener el APK actual, o elige la versión nueva.';
   $('vApps').scrollIntoView({behavior:'smooth'});
@@ -362,7 +377,9 @@ async function publicar(){
     const id = previa ? previa.id : slug(nombre);
     const app = {...(previa || {}), id, nombre, version,
       descripcion: $('des').value.trim(), categoria: $('cat').value.trim() || 'Otras',
-      plataforma: $('pla').value, paquete: $('paq').value.trim(), destacada: $('dst').checked, actualizado: hoy()};
+      plataforma: $('pla').value, paquete: $('paq').value.trim(), destacada: $('dst').checked, actualizado: hoy(),
+      novedades: $('nov').value.trim()};
+    if (!app.novedades) delete app.novedades;
     const vc = parseInt($('vco').value, 10); if (vc > 0) app.versionCode = vc; else delete app.versionCode;
     let partes = false;
 
@@ -371,7 +388,8 @@ async function publicar(){
       const archivo = previa?.archivo || (limpio(nombre) || id) + '.apk';
       log(`Subiendo APK (${mb(f.size)})…`);
       partes = await subirApk(f, archivo, prog);
-      Object.assign(app, {archivo, url: DOMINIO + '/descargas/' + enc(archivo), tamano: mb(f.size)});
+      const huella = hex(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()));
+      Object.assign(app, {archivo, url: DOMINIO + '/descargas/' + enc(archivo), tamano: mb(f.size), sha256: huella});
       // Registro de la herramienta de códigos Downloader
       const p = 'descargas/' + archivo, viejo = reg.find(x => x.path === p);
       const dato = {name: archivo.replace(/\.apk$/i,''), file: archivo, path: p, url: app.url, raw: raw(p), size: f.size, date: hoy()};
@@ -382,6 +400,16 @@ async function publicar(){
       log('Subiendo icono…');
       await escribir(`tienda/iconos/${id}.${ext}`, await leerB64(ico), 'Icono de ' + nombre);
       app.icono = raw(`tienda/iconos/${id}.${ext}`) + '?v=' + Date.now();
+    }
+    const caps = [...$('caps').files].slice(0, 4);
+    if (caps.length){
+      app.capturas = [];
+      for (let i = 0; i < caps.length; i++){
+        log(`Subiendo captura ${i+1} de ${caps.length}…`);
+        const ext = (caps[i].name.split('.').pop() || 'jpg').toLowerCase().replace('jpeg','jpg');
+        await escribir(`tienda/capturas/${id}-${i+1}.${ext}`, await leerB64(caps[i]), `Captura ${i+1} de ${nombre}`);
+        app.capturas.push(raw(`tienda/capturas/${id}-${i+1}.${ext}`) + '?v=' + Date.now());
+      }
     }
     const dl = $('dlc').value.replace(/\D/g,'');
     const enReg = app.archivo && reg.find(x => x.path === 'descargas/' + app.archivo);
@@ -410,7 +438,87 @@ async function quitarApp(i, b){
   }catch(e){ toast(e.message); b.disabled = false; }
 }
 
-// ========== CÓDIGOS DE ACCESO ==========
+// ========== SERVIDOR (códigos de un solo uso) ==========
+async function cargarApi(){
+  const f = await leer('tienda/api.json').catch(() => null);
+  srvUrl = f ? (JSON.parse(f.texto).url || '').replace(/\/+$/, '') : '';
+  let t;
+  if (!srvUrl) t = '<span class="warn">Servidor aún no activo: los códigos funcionan con el sistema anterior (sirven en varios equipos).</span>';
+  else if (!cfg.admin) t = `<span class="warn">Servidor activo (${esc(srvUrl)}). Escribe la clave de administración para manejar los códigos.</span>`;
+  else {
+    try{ await apiFetch('/v1/admin/codigos'); t = `<span class="ok">Servidor activo ✓ Códigos de un solo uso.</span>`; }
+    catch(e){ t = `<span class="err">${esc(e.message)}</span>`; }
+  }
+  $('srvEstado').innerHTML = t;
+  pintarModo();
+}
+async function apiFetch(ruta, opts = {}){
+  let r;
+  try{ r = await fetch(srvUrl + ruta, {...opts, headers:{'Content-Type':'application/json', Authorization:'Bearer ' + cfg.admin}}); }
+  catch(e){ throw new Error('No se pudo conectar con el servidor de la tienda'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(j.error || 'Servidor: error ' + r.status);
+  return j;
+}
+function pintarModo(){
+  const b = $('modoBox');
+  if (srv()) b.innerHTML = `<h2 class="ok">Códigos de un solo uso</h2><p class="hint">Cada código queda amarrado al primer equipo donde se activa y ya no sirve en otro. Si un cliente cambia de TV Box, usa <b>Liberar equipo</b>.</p>
+    <div class="row" id="impRow" hidden><button class="s" id="imp">Pasar códigos antiguos al servidor</button><span class="hint" style="margin:0">Usa la clave del panel para leerlos.</span></div>`;
+  else b.innerHTML = srvUrl
+    ? `<h2 class="warn">Falta la clave de administración</h2><p class="hint">El servidor está activo. Escríbela en Configuración para manejar los códigos de un solo uso.</p>`
+    : `<h2 class="warn">Sistema anterior</h2><p class="hint">Los códigos funcionan, pero todavía sirven en varios equipos. Activa el servidor para que sean de un solo uso.</p>`;
+  const imp = $('imp');
+  if (imp){ imp.onclick = importarAntiguos; leer(RUTA_PRIV).then(f => { if (f && cfg.clave) $('impRow').hidden = false; }).catch(() => {}); }
+}
+function estadoSrv(c){
+  if (!c.activo) return ['Desactivado', 'err'];
+  if (c.dias != null && c.dias < 0) return ['Vencido', 'warn'];
+  if (c.dispositivo) return ['Usado', 'ok'];
+  return ['Sin usar', ''];
+}
+const fechaHora = t => t ? new Date(t).toLocaleString('es-CL', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'}) : '';
+function pintarSrv(){
+  const q = $('buscar').value.trim().toLowerCase();
+  const filas = srvLista.filter(c => !q || [c.cliente, c.codigo, c.nota, c.modelo].join(' ').toLowerCase().includes(q));
+  $('lCods').innerHTML = filas.length ? filas.map(c => { const [t, k] = estadoSrv(c); return `<div class="item" data-id="${esc(c.id)}">
+    <div class="inf"><span class="code">${esc(c.codigo)}</span> <span class="st ${k}">${t}</span>
+      <b>${esc(c.cliente || 'Sin nombre')}</b>
+      <small>Vence: ${esc(fechaCl(c.vence))}${c.dias != null && c.dias >= 0 && c.dias <= 5 ? ` <span class="warn">(quedan ${c.dias} días)</span>` : ''}${c.nota ? ' · ' + esc(c.nota) : ''}</small>
+      ${c.dispositivo ? `<small>Equipo: ${esc(c.modelo || 'desconocido')} · activado ${esc(fechaHora(c.activado))} · visto ${esc(fechaHora(c.visto))}${c.app_version ? ' · tienda ' + esc(c.app_version) : ''}</small>` : ''}</div>
+    <button class="s p" data-a="msg">Mensaje</button><button class="s" data-a="cop">Copiar</button>
+    <button class="s" data-a="ren">+30 días</button><button class="s" data-a="act">${c.activo ? 'Desactivar' : 'Activar'}</button>
+    ${c.dispositivo ? '<button class="s" data-a="lib">Liberar equipo</button>' : ''}
+    <button class="s bad" data-a="del">Borrar</button></div>`; }).join('')
+    : `<p class="hint">${srvLista.length ? 'Sin resultados.' : 'Aún no hay códigos. Crea el primero arriba.'}</p>`;
+}
+async function importarAntiguos(){
+  const b = $('imp'); b.disabled = true; b.textContent = 'Pasando…';
+  try{
+    const a = await leer(RUTA_ACC), p = await leer(RUTA_PRIV);
+    if (!p) throw new Error('No hay códigos antiguos');
+    const lp = await descifrar(JSON.parse(p.texto)), la = a ? JSON.parse(a.texto).codigos || [] : [];
+    const lista = lp.map(x => { const c = la.find(y => y.id === x.id) || {};
+      return {id:x.id, codigo:x.codigo, cliente:x.cliente, nota:x.nota, vence:c.vence || '', activo:c.activo !== false, creado:x.creado}; });
+    const r = await apiFetch('/v1/admin/importar', {method:'POST', body: JSON.stringify({codigos: lista})});
+    toast(`${r.importados} códigos pasados al servidor`); b.textContent = 'Listo ✓';
+    await cargarCodigos();
+  }catch(e){ toast(e.message); b.disabled = false; b.textContent = 'Pasar códigos antiguos al servidor'; }
+}
+function respaldo(){
+  const filas = srv()
+    ? srvLista.map(c => [c.cliente, c.codigo, c.vence, estadoSrv(c)[0], c.modelo || '', c.activado || '', c.visto || '', c.nota])
+    : (priv || []).map(p => { const c = pub && pub.codigos.find(x => x.id === p.id); return [p.cliente, p.codigo, c ? c.vence : '', estado(c)[0], '', '', '', p.nota]; });
+  if (!filas.length) return toast('No hay códigos para respaldar');
+  const csv = '\ufeff' + [['Cliente','Código','Vence','Estado','Equipo','Activado','Visto','Nota'], ...filas]
+    .map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(';')).join('\r\n');
+  if (window.NxApp) return copiar(csv, 'Respaldo copiado: pégalo en tus notas o en una planilla');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+  a.download = `codigos-tienda-${hoy()}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  toast('Respaldo descargado');
+}
+
+// ========== CÓDIGOS DE ACCESO (sistema anterior) ==========
 // Público (tienda/accesos.json): solo la huella SHA-256 de cada código, su vencimiento y estado.
 // Privado (tienda/accesos-privado.json): código y cliente, cifrados con la clave del panel.
 const ALF = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -419,6 +527,7 @@ function nuevoCodigo(){ const r = crypto.getRandomValues(new Uint8Array(8)); con
 const nuevoId = () => hex(crypto.getRandomValues(new Uint8Array(5)));
 
 async function cargarCodigos(){
+  if (srv()){ srvLista = (await apiFetch('/v1/admin/codigos')).codigos; pintarCodigos(); return; }
   if (!cfg.clave) throw new Error('Pon la clave del panel en Configuración.');
   const a = await leer(RUTA_ACC), b = await leer(RUTA_PRIV);
   pub = a ? JSON.parse(a.texto) : {sal: hex(crypto.getRandomValues(new Uint8Array(16))), codigos: []};
@@ -438,6 +547,7 @@ function estado(c){
   return ['Activo', 'ok'];
 }
 function pintarCodigos(){
+  if (srv()) return pintarSrv();
   const q = $('buscar').value.trim().toLowerCase();
   const filas = priv.map(p => ({p, c: pub.codigos.find(x => x.id === p.id)}))
     .filter(({p}) => !q || (p.cliente + ' ' + p.codigo + ' ' + (p.nota || '')).toLowerCase().includes(q))
@@ -453,14 +563,25 @@ function pintarCodigos(){
 function mensaje(p, c){
   const tienda = reg.find(x => /SBC-Tienda\.apk$/i.test(x.file || ''));
   return `🔑 Tu código de acceso Smart Box Connect: ${p.codigo}\nVálido hasta: ${fechaCl(c && c.vence)}\n\n`
-    + `1. Instala la tienda SBC${tienda && tienda.code ? ` con Downloader, código ${tienda.code}` : `: ${DOMINIO}/descargas/SBC-Tienda.apk`}\n2. Ábrela e ingresa tu código.`;
+    + `1. Instala la tienda SBC${tienda && tienda.code ? ` con Downloader, código ${tienda.code}` : `: ${DOMINIO}/descargas/SBC-Tienda.apk`}\n2. Ábrela e ingresa tu código.`
+    + (srv() ? `\n\nImportante: el código funciona en un solo equipo. Actívalo en el equipo donde usarás la tienda.` : '');
 }
 async function generar(){
-  if (!conectado() || !cfg.clave){ tab('tCfg'); return toast('Configura GitHub y la clave del panel'); }
+  if (!conectado() || !(srv() || cfg.clave)){ tab('tCfg'); return toast('Configura la conexión en Configuración'); }
   const n = Math.min(50, Math.max(1, parseInt($('can').value, 10) || 1));
   const d = $('dur').value, vence = d === 'f' ? $('fec').value : d === '0' ? '' : sumarDias(hoy(), +d);
   if (d === 'f' && !vence) return toast('Elige la fecha de vencimiento');
   $('gen').disabled = true; $('genMsg').textContent = 'Creando…';
+  if (srv()) try{
+    const r = await apiFetch('/v1/admin/codigos', {method:'POST', body: JSON.stringify({cantidad:n, cliente:$('cli').value.trim(), nota:$('not').value.trim(), vence})});
+    srvLista = [...r.codigos, ...srvLista];
+    $('lNuevos').innerHTML = r.codigos.map(c => `<div class="item" data-id="${esc(c.id)}"><div class="inf"><span class="code">${esc(c.codigo)}</span><small> ${esc(c.cliente)} · vence ${esc(fechaCl(vence))}</small></div>
+      <button class="s p" data-a="msg">Copiar mensaje</button><button class="s" data-a="cop">Copiar código</button></div>`).join('');
+    $('nuevos').style.display = 'block'; $('genMsg').textContent = '';
+    $('cli').value = ''; $('not').value = ''; $('can').value = 1;
+    pintarCodigos(); $('nuevos').scrollIntoView({behavior:'smooth'}); return;
+  }catch(e){ $('genMsg').innerHTML = `<span class="err">${esc(e.message)}</span>`; return; }
+  finally{ $('gen').disabled = false; }
   try{
     await cargarCodigos();
     const nuevos = [];
@@ -481,6 +602,24 @@ async function generar(){
   finally{ $('gen').disabled = false; }
 }
 async function accionCodigo(id, a, b){
+  if (srv()){
+    const c = srvLista.find(x => x.id === id); if (!c) return;
+    if (a === 'cop') return copiar(c.codigo, 'Código copiado');
+    if (a === 'msg') return copiar(mensaje(c, c), 'Mensaje copiado');
+    const conf = {del:'Borrar', lib:'Liberar equipo'};
+    if (conf[a] && b.dataset.ok !== '1'){ b.dataset.ok = '1'; b.textContent = '¿Seguro?'; setTimeout(() => { b.dataset.ok = ''; b.textContent = conf[a]; }, 4000); return; }
+    b.disabled = true;
+    try{
+      if (a === 'del') await apiFetch('/v1/admin/codigos/' + id, {method:'DELETE'});
+      else {
+        const cambio = a === 'ren' ? {vence: sumarDias(c.vence && c.vence > hoy() ? c.vence : hoy(), 30), activo: true}
+          : a === 'act' ? {activo: !c.activo} : {liberar: true};
+        await apiFetch('/v1/admin/codigos/' + id, {method:'PATCH', body: JSON.stringify(cambio)});
+      }
+      await cargarCodigos(); toast(a === 'lib' ? 'Equipo liberado: el código puede activarse en otro equipo' : 'Guardado ✓');
+    }catch(e){ toast(e.message); b.disabled = false; }
+    return;
+  }
   const p = priv.find(x => x.id === id), c = pub.codigos.find(x => x.id === id);
   if (!p) return;
   if (a === 'cop') return copiar(p.codigo, 'Código copiado');
@@ -507,6 +646,8 @@ $('quitVid').onclick = () => guardarAjustes(true); $('limpiar').onclick = limpia
 $('recApps').onclick = () => conectado() && cargarApps().then(() => toast('Lista actualizada')).catch(e => toast(e.message));
 $('recCods').onclick = () => cargarCodigos().then(() => toast('Lista actualizada')).catch(e => toast(e.message));
 $('gen').onclick = generar;
+$('expCsv').onclick = respaldo;
+$('caps').onchange = () => { const n = $('caps').files.length; $('capsInfo').textContent = n > 4 ? 'Se usarán solo las primeras 4.' : `${n} captura${n === 1 ? '' : 's'} elegida${n === 1 ? '' : 's'}.`; };
 $('buscar').oninput = pintarCodigos;
 $('dur').onchange = () => $('fWrap').hidden = $('dur').value !== 'f';
 $('ico').onchange = () => { const f = $('ico').files[0]; if (f){ $('prev').src = URL.createObjectURL(f); $('prev').style.display = 'block'; } };
