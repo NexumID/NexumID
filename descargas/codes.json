@@ -1,5 +1,15 @@
 [
   {
+    "name": "SBC-Tienda",
+    "file": "SBC-Tienda.apk",
+    "path": "descargas/SBC-Tienda.apk",
+    "url": "https://nexumid.cl/descargas/SBC-Tienda.apk",
+    "raw": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/SBC-Tienda.apk",
+    "size": 665737,
+    "date": "2026-12-14",
+    "code": ""
+  },
+  {
     "name": "SBC-Panel",
     "file": "SBC-Panel.apk",
     "path": "descargas/SBC-Panel.apk",
