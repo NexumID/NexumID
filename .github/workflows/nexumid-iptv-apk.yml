@@ -17,6 +17,7 @@ on:
       - 'nexumid-iptv/*.sh'
       - 'nexumid-iptv/novedades.txt'
       - 'nexumid-iptv/panel/**'
+      - 'nexumid-iptv/res/**'
       - '.github/workflows/nexumid-iptv-apk.yml'
 
 permissions:
