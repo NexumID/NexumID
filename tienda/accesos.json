@@ -1,5 +1,12 @@
 {
   "sal": "0803aba453e6de2f4050f6bbcc01a748",
   "actualizado": "2026-12-14",
-  "codigos": []
+  "codigos": [
+    {
+      "id": "1c0ff5215b",
+      "h": "4fd96735546a4ea7534b84daa61098baf6ee01709a5ad290dfc46af92777288e",
+      "vence": "2027-01-13",
+      "activo": true
+    }
+  ]
 }
