@@ -137,16 +137,22 @@ jobs:
           git pull --quiet --rebase origin main
           app="NexumID-IPTV-SBC-$APPV.apk"; panel="NexumID-Panel-SBC-$PANELV.apk"
           published=$(python3 -c "import json;print(json.load(open('updates/nexumid-iptv.json')).get('versionCode',0))")
-          if [ "$APPCODE" -le "$published" ] && [ -f "nexumid-iptv/apk/$app" ]; then
-            echo "La versión $APPV ($APPCODE) ya está publicada; no se reemplaza."
+          newapp=0; newpanel=0
+          if [ "$APPCODE" -gt "$published" ] || [ ! -f "nexumid-iptv/apk/$app" ]; then newapp=1; fi
+          if [ ! -f "nexumid-iptv/apk/$panel" ]; then newpanel=1; fi
+          if [ "$newapp" = 0 ] && [ "$newpanel" = 0 ]; then
+            echo "App $APPV y Panel $PANELV ya están publicados; no se reemplazan."
             exit 0
           fi
-          cp "$OUT/$app" "$OUT/$panel" nexumid-iptv/apk/
-          cp "$OUT/$app" nexumid-iptv/apk/NexumID-IPTV-SBC.apk
-          cp "$OUT/$panel" nexumid-iptv/apk/NexumID-Panel-SBC.apk
-          (cd nexumid-iptv/apk && sha256sum NexumID-*.apk > ../SHA256SUMS.txt)
-          sha=$(sha256sum "$OUT/$app" | cut -d' ' -f1)
-          APP="$app" SHA="$sha" python3 - <<'PY'
+          if [ "$newpanel" = 1 ]; then
+            cp "$OUT/$panel" nexumid-iptv/apk/
+            cp "$OUT/$panel" nexumid-iptv/apk/NexumID-Panel-SBC.apk
+          fi
+          if [ "$newapp" = 1 ]; then
+            cp "$OUT/$app" nexumid-iptv/apk/
+            cp "$OUT/$app" nexumid-iptv/apk/NexumID-IPTV-SBC.apk
+            sha=$(sha256sum "$OUT/$app" | cut -d' ' -f1)
+            APP="$app" SHA="$sha" python3 - <<'PY'
           import json,os
           from pathlib import Path
           n=Path('nexumid-iptv/novedades.txt')
@@ -156,10 +162,12 @@ jobs:
                'sha256':os.environ['SHA'],'notes':notes}
           Path('updates/nexumid-iptv.json').write_text(json.dumps(cfg,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
           PY
+          fi
+          (cd nexumid-iptv/apk && sha256sum NexumID-*.apk > ../SHA256SUMS.txt)
           git add nexumid-iptv/apk nexumid-iptv/SHA256SUMS.txt updates/nexumid-iptv.json
-          git commit -m "Publica NexumID IPTV $APPV ($APPCODE) y Panel $PANELV para todos los equipos"
+          if [ "$newapp" = 1 ]; then msg="NexumID IPTV $APPV ($APPCODE) y Panel $PANELV"; tag="iptv-$APPV"; else msg="Panel $PANELV"; tag="panel-$PANELV"; fi
+          git commit -m "Publica $msg para todos los equipos"
           git push origin HEAD:main
-          tag="iptv-$APPV"
           gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$tag" "$OUT"/*.apk "$OUT/SHA256SUMS.txt" --target main \
             --title "NexumID IPTV $APPV y Panel $PANELV" \

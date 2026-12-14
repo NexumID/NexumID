@@ -62,13 +62,12 @@ with sync_playwright() as p:
  assert decrypt()['lists'][0]['pass']=='test-only'
  assert decrypt()['expires']>1900000000000
  page.reload()
- assert not page.input_value('#token')
+ assert page.input_value('#token')=='demo-local' and 'guardado' in page.text_content('#gh')
  page.fill('#search','Cambio de nombre')
  page.locator('#list .item').filter(has_text='Fixture').wait_for(state='detached')
  assert page.locator('#list .item').count()==1
  page.locator('#list .item').click()
  assert page.input_value('#expiry')=='2031-05-20'
- connect();page.click('#tabC')
  page.click('#conn summary')
  page.click('#load')
  status('Datos cargados')
@@ -96,25 +95,42 @@ with sync_playwright() as p:
  assert code not in page.evaluate("Object.keys(index)")
  connect()
  page.click('#tabF')
- b=BytesIO();img=Image.new('RGB',(400,400),'#d01010');img.paste((16,16,208),(200,0,400,400));img.save(b,'PNG')
- page.locator('#img').set_input_files(dict(name='test.png',mimeType='image/png',buffer=b.getvalue()))
+ def png(w,h,split=False):
+  b=BytesIO();img=Image.new('RGB',(w,h),'#d01010')
+  if split:img.paste((16,16,208),(w//2,0,w,h))
+  img.save(b,'PNG');return dict(name='f.png',mimeType='image/png',buffer=b.getvalue())
+ def cfg():return json.loads(writes['updates/fondo.json'])
+ # Solo celular: imagen horizontal pequeña, con aviso; la TV queda original
+ page.locator('#mobileImg').set_input_files(png(400,400,True))
  status('Vista previa')
- assert 'pequeña' in page.text_content('#quality')
+ assert 'pequeña' in page.text_content('#mobileNote')
  page.fill('#mobilePos','0')
  page.click('#apply')
  status('Fondo publicado')
- data=json.loads(writes['updates/fondo.json'])
- assert data['enabled']
- for field,size in [('tv',(1920,1080)),('mobile',(1080,1920))]:
-  im=Image.open(BytesIO(writes[data[field]]));assert im.size==size and im.format=='JPEG',(field,im.size)
-  assert len(writes[data[field]])<=3000000
- r,g,bl=Image.open(BytesIO(writes[data['mobile']])).convert('RGB').getpixel((540,960))
- assert r>150 and bl<80,(r,g,bl)
+ c=cfg();assert c['enabled'] and c['mobile'] and not c['tv'],c
+ im=Image.open(BytesIO(writes[c['mobile']]));assert im.size==(1080,1920) and im.format=='JPEG'
+ r,g,bl=im.convert('RGB').getpixel((540,960));assert r>150 and bl<80,(r,g,bl)
+ mobile=c['mobile']
+ # Solo TV después: el celular se conserva
+ page.locator('#tvImg').set_input_files(png(1920,1080))
+ status('Vista previa')
+ assert page.text_content('#tvNote')=='Calidad correcta.'
+ page.click('#apply')
+ status('Fondo publicado')
+ c=cfg();assert c['tv'] and c['mobile']==mobile,c
+ assert Image.open(BytesIO(writes[c['tv']])).size==(1920,1080) and len(writes[c['tv']])<=3000000
+ assert 'TV: fondo propio' in page.text_content('#current') and 'Celular: fondo propio' in page.text_content('#current')
+ # Quitar solo TV
+ page.click('#tvClear')
+ status('quitado')
+ c=cfg();assert c['enabled'] and not c['tv'] and c['mobile']==mobile,c
  page.click('#reset')
  status('original seleccionado')
- assert not json.loads(writes['updates/fondo.json'])['enabled']
+ assert not cfg()['enabled']
+ page.click('#tabA');page.click('#forget');status('borrado')
+ page.reload();assert not page.input_value('#token')
  for t in ['C','F','A']:
   page.click('#tab'+t);assert page.evaluate('document.body.scrollWidth<=innerWidth'),t
  assert not errors,errors
- print('OK. Alta, renovación, edición de listas, desactivación, baja, fondos 1920×1080 y 1080×1920 con encuadre, y vuelta al original. GitHub simulado.')
+ print('OK. Token guardado, alta, renovación, listas, desactivación, baja, fondos TV y celular independientes con encuadre, quitar uno y vuelta al original. GitHub simulado.')
  browser.close()
