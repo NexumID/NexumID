@@ -1,0 +1,166 @@
+name: Compilar NexumID IPTV y Panel
+
+# Compila la app y el panel con la firma de NexumID y publica los APK como versión de prueba.
+# Requiere el secreto NX_VAULT_KEY: la clave hexadecimal de recuperación de nexumid-iptv/respaldo.nx.
+# No toca updates/ ni las activaciones: el aviso de actualización sigue desactivado.
+
+# En ramas de trabajo: publica una versión de prueba.
+# En main: además copia los APK a nexumid-iptv/apk/ y activa el aviso de actualización
+# (updates/nexumid-iptv.json) si el versionCode es mayor al publicado.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main', 'claude/**']
+    paths:
+      - 'nexumid-iptv/*.java'
+      - 'nexumid-iptv/*.py'
+      - 'nexumid-iptv/*.sh'
+      - 'nexumid-iptv/novedades.txt'
+      - 'nexumid-iptv/panel/**'
+      - '.github/workflows/nexumid-iptv-apk.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nexumid-iptv-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Comprobar secreto
+        env:
+          NX_VAULT_KEY: ${{ secrets.NX_VAULT_KEY }}
+        run: |
+          if [ -z "$NX_VAULT_KEY" ]; then
+            echo "::error::Falta el secreto NX_VAULT_KEY (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+
+      - name: Herramientas
+        run: |
+          set -euo pipefail
+          T="$RUNNER_TEMP/tools"; mkdir -p "$T/sdk"
+          curl -fsSL -o "$T/apk.jar" https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar
+          curl -fsSL -o "$T/ecj.jar" https://repo1.maven.org/maven2/org/eclipse/jdt/ecj/3.38.0/ecj-3.38.0.jar
+          curl -fsSL -o "$T/android.jar" https://repo1.maven.org/maven2/com/google/android/android/4.1.1.4/android-4.1.1.4.jar
+          curl -fsSL -o "$T/json.jar" https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          set +o pipefail
+          yes 2>/dev/null | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          set -o pipefail
+          test -x "$SDK/build-tools/35.0.0/apksigner" && test -f "$SDK/platforms/android-35/android.jar"
+          cp "$SDK/platforms/android-35/android.jar" "$T/sdk/android.jar"
+          echo "TOOLS=$T" >> "$GITHUB_ENV"
+          echo "BT=$SDK/build-tools/35.0.0" >> "$GITHUB_ENV"
+          python3 -m pip install --quiet cryptography
+
+      - name: Abrir bóveda
+        env:
+          NX_VAULT_KEY: ${{ secrets.NX_VAULT_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          V="$RUNNER_TEMP/vault"; K="$RUNNER_TEMP/vault.key"
+          printf '%s' "$NX_VAULT_KEY" | tr -d ' \r\n' > "$K"
+          python3 nexumid-iptv/restore.py nexumid-iptv/respaldo.nx "$K" "$V"
+          rm -f "$K"
+          base=""; for f in "$V"/*.apk; do
+            if [ "$(sha256sum "$f" | cut -d' ' -f1)" = 66a4a2c57287c7e548022f62d46c6caef611b7b0447510bf9ea46fa8c5c3fde0 ]; then base="$f"; fi
+          done
+          ks=$(ls "$V"/*.p12 2>/dev/null | head -1 || true)
+          pass="$V/clave.txt"
+          if [ -z "$base" ] || [ -z "$ks" ] || [ ! -f "$pass" ]; then
+            echo "::error::La bóveda no tiene lo esperado. Archivos:"; ls "$V" | sed 's/^/  /'; exit 1
+          fi
+          echo "BASE=$base" >> "$GITHUB_ENV"
+          echo "KEYSTORE=$ks" >> "$GITHUB_ENV"
+          echo "PASSFILE=$pass" >> "$GITHUB_ENV"
+
+      - name: Compilar y firmar
+        run: |
+          set -euo pipefail
+          O="$RUNNER_TEMP/out"; mkdir -p "$O"
+          code=$(sed -n "s/.*'versionCode: 24','versionCode: \([0-9]*\)'.*/\1/p" nexumid-iptv/patch.py)
+          vc=$(sed -n "s/.*'versionName: 2\.4\.7','versionName: \([0-9.]*\)'.*/\1/p" nexumid-iptv/patch.py)
+          pv=$(sed -n 's/.*android:versionName="\([0-9.]*\)".*/\1/p' nexumid-iptv/panel/AndroidManifest.xml)
+          [ -n "$vc" ] && [ -n "$pv" ]
+          bash nexumid-iptv/build.sh "$BASE" "$O/NexumID-IPTV-SBC-$vc.apk"
+          bash nexumid-iptv/panel/build.sh "$O/NexumID-Panel-SBC-$pv.apk"
+          for a in "$O"/*.apk; do
+            cert=$("$BT/apksigner" verify --print-certs "$a" | grep -m1 'SHA-256 digest' | awk '{print $NF}')
+            if [ "$cert" != fba0f97b719e96b0f81e272ae6254f384976b605e4529e2df49cf691699d8582 ]; then
+              echo "::error::Firma inesperada en $a"; exit 1
+            fi
+          done
+          (cd "$O" && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          echo "OUT=$O" >> "$GITHUB_ENV"; echo "APPV=$vc" >> "$GITHUB_ENV"; echo "APPCODE=$code" >> "$GITHUB_ENV"; echo "PANELV=$pv" >> "$GITHUB_ENV"
+          rm -rf "$RUNNER_TEMP/vault"
+
+      - name: Publicar versión de prueba
+        if: github.ref != 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="iptv-$APPV-panel-$PANELV-prueba"
+          gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$tag" "$OUT"/*.apk "$OUT/SHA256SUMS.txt" \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "NexumID IPTV $APPV y Panel $PANELV (prueba)" \
+            --notes "Compilado desde ${GITHUB_REF_NAME} (${GITHUB_SHA::7}). Firma SHA-256 fba0f97b…8582. Versión de prueba: no se avisa a los clientes."
+
+      - name: Publicar actualización para todos
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --quiet --rebase origin main
+          app="NexumID-IPTV-SBC-$APPV.apk"; panel="NexumID-Panel-SBC-$PANELV.apk"
+          published=$(python3 -c "import json;print(json.load(open('updates/nexumid-iptv.json')).get('versionCode',0))")
+          if [ "$APPCODE" -le "$published" ] && [ -f "nexumid-iptv/apk/$app" ]; then
+            echo "La versión $APPV ($APPCODE) ya está publicada; no se reemplaza."
+            exit 0
+          fi
+          cp "$OUT/$app" "$OUT/$panel" nexumid-iptv/apk/
+          cp "$OUT/$app" nexumid-iptv/apk/NexumID-IPTV-SBC.apk
+          cp "$OUT/$panel" nexumid-iptv/apk/NexumID-Panel-SBC.apk
+          (cd nexumid-iptv/apk && sha256sum NexumID-*.apk > ../SHA256SUMS.txt)
+          sha=$(sha256sum "$OUT/$app" | cut -d' ' -f1)
+          APP="$app" SHA="$sha" python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          n=Path('nexumid-iptv/novedades.txt')
+          notes=n.read_text(encoding='utf-8').strip()[:300] if n.exists() else 'Nueva versión de NexumID IPTV.'
+          cfg={'enabled':True,'versionCode':int(os.environ['APPCODE']),'versionName':os.environ['APPV'],
+               'url':'https://raw.githubusercontent.com/NexumID/NexumID/main/nexumid-iptv/apk/'+os.environ['APP'],
+               'sha256':os.environ['SHA'],'notes':notes}
+          Path('updates/nexumid-iptv.json').write_text(json.dumps(cfg,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
+          PY
+          git add nexumid-iptv/apk nexumid-iptv/SHA256SUMS.txt updates/nexumid-iptv.json
+          git commit -m "Publica NexumID IPTV $APPV ($APPCODE) y Panel $PANELV para todos los equipos"
+          git push origin HEAD:main
+          tag="iptv-$APPV"
+          gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$tag" "$OUT"/*.apk "$OUT/SHA256SUMS.txt" --target main \
+            --title "NexumID IPTV $APPV y Panel $PANELV" \
+            --notes "Actualización publicada para todos los equipos. Firma SHA-256 fba0f97b…8582." 
