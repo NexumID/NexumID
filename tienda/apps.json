@@ -18,6 +18,22 @@
       "tamano": "74.2 MB",
       "sha256": "1c9105abd04f56fc5866635d51461fa1ee58d00318a0cf6126805c57f0884419",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-sbc-premium-vpn.png?v=1797278180044"
+    },
+    {
+      "id": "xuper-sbc-movil",
+      "nombre": "Xuper SBC Movil",
+      "version": "6.5.7",
+      "descripcion": "Versión modificada por Smartboxconnect",
+      "categoria": "Streaming",
+      "plataforma": "movil",
+      "paquete": "",
+      "destacada": false,
+      "actualizado": "2026-12-14",
+      "archivo": "Xuper-SBC-Movil.apk",
+      "url": "https://nexumid.cl/descargas/Xuper-SBC-Movil.apk",
+      "tamano": "66.2 MB",
+      "sha256": "ab6085aaa2f6efd7524dd9531fc6948595e436b82d792f97dc86102dddf606d3",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-sbc-movil.png?v=1797281254123"
     }
   ],
   "soporte": {
