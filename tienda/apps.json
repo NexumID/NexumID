@@ -1,23 +1,7 @@
 {
   "tienda": "Smart Box Connect",
   "actualizado": "2026-12-14",
-  "apps": [
-    {
-      "id": "xuper-sbc-premium-vpn",
-      "nombre": "Xuper SBC Premium vpn",
-      "version": "4.35.1",
-      "descripcion": "Modificación por Smartboxconnect, se añadió categoría especial y varios canales esoeciales",
-      "categoria": "Streaming",
-      "plataforma": "tv",
-      "paquete": "",
-      "destacada": true,
-      "actualizado": "2026-12-14",
-      "archivo": "Xuper-SBC-Premium-vpn.apk",
-      "url": "https://nexumid.cl/descargas/Xuper-SBC-Premium-vpn.apk",
-      "tamano": "74.2 MB",
-      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-sbc-premium-vpn.png?v=1797271493237"
-    }
-  ],
+  "apps": [],
   "soporte": {
     "whatsapp": "56926097948",
     "mensaje": "",
