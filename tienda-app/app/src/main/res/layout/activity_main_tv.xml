@@ -18,48 +18,19 @@
         android:layout_weight="0.30"
         android:orientation="vertical">
 
-        <LinearLayout
+        <ImageView
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_height="96dp"
+            android:adjustViewBounds="true"
+            android:contentDescription="Smart Box Connect, tienda de aplicaciones"
+            android:scaleType="fitCenter"
+            android:src="@drawable/logo_tv" />
 
-            <ImageView
-                android:layout_width="52dp"
-                android:layout_height="52dp"
-                android:src="@drawable/ic_logo" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginLeft="12dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:maxLines="1"
-                    android:text="SMART BOX CONNECT"
-                    android:textColor="@color/cian"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Tienda de aplicaciones"
-                    android:textColor="@color/texto"
-                    android:textSize="15sp" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <FrameLayout
+        <cl.smartboxconnect.tienda.Cuadro
             android:id="@+id/secTv"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_marginTop="22dp"
-            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
             android:clickable="true"
             android:focusable="true"
             android:foreground="@drawable/foco_tarjeta">
@@ -70,14 +41,13 @@
                 android:contentDescription="Apps de TV"
                 android:scaleType="centerCrop"
                 android:src="@drawable/tarjeta_tv" />
-        </FrameLayout>
+        </cl.smartboxconnect.tienda.Cuadro>
 
-        <FrameLayout
+        <cl.smartboxconnect.tienda.Cuadro
             android:id="@+id/secMovil"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:layout_weight="1"
             android:clickable="true"
             android:focusable="true"
             android:foreground="@drawable/foco_tarjeta">
@@ -88,14 +58,13 @@
                 android:contentDescription="Apps de celular"
                 android:scaleType="centerCrop"
                 android:src="@drawable/tarjeta_movil" />
-        </FrameLayout>
+        </cl.smartboxconnect.tienda.Cuadro>
 
-        <FrameLayout
+        <cl.smartboxconnect.tienda.Cuadro
             android:id="@+id/secSoporte"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:layout_weight="1"
             android:clickable="true"
             android:focusable="true"
             android:foreground="@drawable/foco_tarjeta">
@@ -106,7 +75,7 @@
                 android:contentDescription="Soporte técnico"
                 android:scaleType="centerCrop"
                 android:src="@drawable/tarjeta_soporte" />
-        </FrameLayout>
+        </cl.smartboxconnect.tienda.Cuadro>
     </LinearLayout>
 
     <View
@@ -129,28 +98,47 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1">
+
             <EditText
                 android:id="@+id/buscador"
-                android:layout_width="0dp"
-                android:layout_height="52dp"
-                android:layout_weight="1"
-                android:background="@drawable/campo"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/campo_busqueda"
                 android:drawableLeft="@drawable/ic_buscar"
                 android:drawablePadding="12dp"
                 android:hint="Buscar app o código"
                 android:imeOptions="actionSearch"
                 android:inputType="text"
-                android:paddingLeft="16dp"
-                android:paddingRight="16dp"
+                android:paddingLeft="20dp"
+                android:paddingRight="56dp"
                 android:singleLine="true"
                 android:textColor="@color/texto"
                 android:textColorHint="@color/gris"
-                android:textSize="17sp" />
+                android:textSize="19sp" />
+
+            <ImageButton
+                android:id="@+id/btnLimpiar"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_gravity="right|center_vertical"
+                android:layout_marginRight="12dp"
+                android:background="@drawable/limpiar_fondo"
+                android:contentDescription="Borrar búsqueda"
+                android:padding="9dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_cerrar"
+                android:visibility="gone" />
+            </FrameLayout>
 
             <Button
                 android:id="@+id/btnAcceso"
                 style="@style/Boton"
-                android:layout_height="52dp"
+                android:background="@drawable/boton_borde"
+                android:layout_height="56dp"
                 android:layout_marginLeft="14dp"
                 android:paddingLeft="22dp"
                 android:paddingRight="22dp"
@@ -160,8 +148,8 @@
 
             <ImageButton
                 android:id="@+id/btnRecargar"
-                android:layout_width="52dp"
-                android:layout_height="52dp"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
                 android:layout_marginLeft="14dp"
                 android:background="@drawable/circulo"
                 android:contentDescription="Actualizar"
@@ -241,6 +229,12 @@
                 android:textSize="16sp" />
         </FrameLayout>
 
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1.5dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/linea" />
+
         <!-- Ayuda del control remoto -->
         <LinearLayout
             android:layout_width="match_parent"
@@ -285,13 +279,19 @@
                 style="@style/Ayuda"
                 android:text="Volver" />
 
+            <View
+                android:layout_width="1dp"
+                android:layout_height="26dp"
+                android:layout_marginLeft="36dp"
+                android:background="#3A5577" />
+
             <TextView
                 android:id="@+id/estado"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginLeft="36dp"
-                android:textColor="@color/gris"
-                android:textSize="13sp" />
+                android:layout_marginLeft="20dp"
+                android:textColor="@color/texto"
+                android:textSize="17sp" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

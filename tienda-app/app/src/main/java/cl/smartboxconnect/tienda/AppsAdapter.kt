@@ -9,10 +9,14 @@ import android.widget.BaseAdapter
 import android.widget.ImageView
 import android.widget.TextView
 
-/** Filas de apps: icono, nombre, detalle y botón de acción (descargar / instalada / actualizar). */
+/**
+ * TV: filas (icono, nombre, botón de descarga).
+ * Celular: tarjetas grandes con botón "Descargar" / "Abrir" / "Actualizar".
+ */
 class AppsAdapter(private val ctx: Context) : BaseAdapter() {
     private var items: List<AppItem> = emptyList()
     var grande = false
+    var alAccionar: ((AppItem) -> Unit)? = null
 
     fun set(lista: List<AppItem>) {
         items = lista
@@ -24,21 +28,24 @@ class AppsAdapter(private val ctx: Context) : BaseAdapter() {
     override fun getItemId(position: Int) = position.toLong()
 
     override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
-        val v = convertView ?: LayoutInflater.from(ctx).inflate(R.layout.item_fila, parent, false).also {
-            val ic = it.findViewById<ImageView>(R.id.icono)
-            ic.outlineProvider = ViewOutlineProvider.BACKGROUND
-            ic.clipToOutline = true
-            val lado = Modo.dp(ctx, if (grande) 60 else 52)
-            ic.layoutParams.width = lado
-            ic.layoutParams.height = lado
-            it.minimumHeight = Modo.dp(ctx, if (grande) 80 else 70)
-            it.findViewById<TextView>(R.id.nombre).textSize = if (grande) 20f else 17f
-        }
+        val v = convertView ?: LayoutInflater.from(ctx)
+            .inflate(if (grande) R.layout.item_fila else R.layout.item_tarjeta, parent, false).also {
+                val ic = it.findViewById<ImageView>(R.id.icono)
+                ic.outlineProvider = ViewOutlineProvider.BACKGROUND
+                ic.clipToOutline = true
+                if (grande) {
+                    val lado = Modo.dp(ctx, 60)
+                    ic.layoutParams.width = lado
+                    ic.layoutParams.height = lado
+                    it.minimumHeight = Modo.dp(ctx, 80)
+                    it.findViewById<TextView>(R.id.nombre).textSize = 21f
+                }
+            }
         val app = items[position]
+        val estado = Instalador.estado(ctx, app)
         Imagenes.cargar(v.findViewById(R.id.icono), app.icono)
         v.findViewById<TextView>(R.id.nombre).text = app.nombre
 
-        val estado = Instalador.estado(ctx, app)
         val partes = mutableListOf<String>()
         when (estado) {
             Estado.INSTALADA -> partes += "Instalada"
@@ -48,16 +55,34 @@ class AppsAdapter(private val ctx: Context) : BaseAdapter() {
                 if (app.tamano.isNotBlank()) partes += app.tamano
             }
         }
-        if (app.destacada && estado == Estado.NO_INSTALADA) partes.add(0, "★ Destacada")
-        v.findViewById<TextView>(R.id.detalle).text = partes.joinToString("  ·  ")
 
-        v.findViewById<ImageView>(R.id.accion).setImageResource(
-            when (estado) {
-                Estado.INSTALADA -> R.drawable.ic_listo
-                Estado.ACTUALIZAR -> R.drawable.ic_actualizar
-                Estado.NO_INSTALADA -> R.drawable.ic_descargar
+        if (grande) {
+            if (app.destacada && estado == Estado.NO_INSTALADA) partes.add(0, "★ Destacada")
+            v.findViewById<TextView>(R.id.detalle).text = partes.joinToString("  ·  ")
+            v.findViewById<ImageView>(R.id.accion).setImageResource(
+                when (estado) {
+                    Estado.INSTALADA -> R.drawable.ic_listo
+                    Estado.ACTUALIZAR -> R.drawable.ic_actualizar
+                    Estado.NO_INSTALADA -> R.drawable.ic_descargar
+                }
+            )
+        } else {
+            v.findViewById<View>(R.id.destacada).visibility = if (app.destacada) View.VISIBLE else View.GONE
+            v.findViewById<TextView>(R.id.detalle).text = partes.joinToString("  •  ")
+            v.findViewById<TextView>(R.id.accionTexto).text = when (estado) {
+                Estado.INSTALADA -> "Abrir"
+                Estado.ACTUALIZAR -> "Actualizar"
+                Estado.NO_INSTALADA -> "Descargar"
             }
-        )
+            v.findViewById<ImageView>(R.id.accionIcono).setImageResource(
+                when (estado) {
+                    Estado.INSTALADA -> R.drawable.ic_abrir_blanco
+                    Estado.ACTUALIZAR -> R.drawable.ic_actualizar_blanco
+                    Estado.NO_INSTALADA -> R.drawable.ic_descargar_blanco
+                }
+            )
+            v.findViewById<View>(R.id.accionBtn).setOnClickListener { alAccionar?.invoke(app) }
+        }
         return v
     }
 }

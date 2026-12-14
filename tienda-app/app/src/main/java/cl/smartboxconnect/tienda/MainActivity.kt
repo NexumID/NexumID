@@ -32,7 +32,8 @@ import java.io.File
 import java.util.Locale
 
 class MainActivity : Activity() {
-    private lateinit var grid: GridView
+    private var grid: GridView? = null
+    private var lista: LinearLayout? = null
     private lateinit var buscador: EditText
     private lateinit var categorias: LinearLayout
     private lateinit var estado: TextView
@@ -58,6 +59,7 @@ class MainActivity : Activity() {
         setContentView(if (esTv) R.layout.activity_main_tv else R.layout.activity_main_movil)
 
         grid = findViewById(R.id.grid)
+        lista = findViewById(R.id.lista)
         buscador = findViewById(R.id.buscador)
         categorias = findViewById(R.id.categorias)
         estado = findViewById(R.id.estado)
@@ -67,8 +69,12 @@ class MainActivity : Activity() {
         portada = findViewById(R.id.portada)
 
         aplicarForma()
-        grid.adapter = adapter
-        grid.setOnItemClickListener { _, _, pos, _ -> mostrarDetalle(adapter.getItem(pos)) }
+        grid?.adapter = adapter
+        grid?.setOnItemClickListener { _, _, pos, _ -> mostrarDetalle(adapter.getItem(pos)) }
+        adapter.alAccionar = { accionDirecta(it) }
+        val limpiar = findViewById<View>(R.id.btnLimpiar)
+        limpiar.setOnClickListener { buscador.setText(""); buscador.requestFocus() }
+        findViewById<View>(R.id.verTodas)?.setOnClickListener { verTodas() }
 
         buscador.setOnEditorActionListener { _, actionId, event ->
             val enter = event != null && event.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
@@ -77,7 +83,10 @@ class MainActivity : Activity() {
             } else false
         }
         buscador.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(s: Editable?) = filtrar()
+            override fun afterTextChanged(s: Editable?) {
+                limpiar.visibility = if (s.isNullOrEmpty()) View.GONE else View.VISIBLE
+                filtrar()
+            }
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         })
@@ -102,6 +111,7 @@ class MainActivity : Activity() {
         portada.reanudar()
         if (esTv) Modo.pantallaCompleta(this)
         adapter.notifyDataSetChanged() // refresca "Instalada" / "Actualizar"
+        pintarLista()
         val pendiente = apkPendiente
         if (pendiente != null && Instalador.puedeInstalar(this)) {
             apkPendiente = null
@@ -131,7 +141,7 @@ class MainActivity : Activity() {
                 armarCategorias()
                 filtrar()
                 if (r.aviso != null && todas.isNotEmpty()) toast(r.aviso)
-                if (esTv && adapter.count > 0) grid.requestFocus()
+                if (esTv && adapter.count > 0) grid?.requestFocus()
             }
         }.start()
     }
@@ -149,7 +159,7 @@ class MainActivity : Activity() {
 
     private fun elegirSeccion(p: String) {
         if (p == plataforma) {
-            if (adapter.count > 0) grid.requestFocus(); return
+            if (adapter.count > 0) grid?.requestFocus(); return
         }
         plataforma = p
         categoriaActual = TODAS
@@ -207,11 +217,14 @@ class MainActivity : Activity() {
                     a.codigo.equals(q, true) || a.categoria.lowercase(Locale.ROOT).contains(q))
         }.sortedWith(compareByDescending<AppItem> { it.destacada }.thenBy { it.nombre.lowercase(Locale.ROOT) })
         adapter.set(lista)
-        estado.text = when (lista.size) {
-            0 -> ""
-            1 -> "1 app"
-            else -> "${lista.size} apps"
+        pintarLista()
+        estado.text = when {
+            lista.isEmpty() -> ""
+            esTv -> if (lista.size == 1) "1 app" else "${lista.size} apps"
+            else -> if (lista.size == 1) "1 resultado" else "${lista.size} resultados"
         }
+        findViewById<View>(R.id.verTodas)?.visibility =
+            if (q.isNotEmpty() || categoriaActual != TODAS) View.VISIBLE else View.GONE
         vacio.text = when {
             todas.isEmpty() && cargando.visibility == View.VISIBLE -> ""
             todas.isEmpty() -> "Todavía no hay apps publicadas."
@@ -220,6 +233,34 @@ class MainActivity : Activity() {
             else -> ""
         }
         vacio.visibility = if (vacio.text.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    /** En celular las tarjetas van dentro de la pantalla que se desliza completa. */
+    private fun pintarLista() {
+        val cont = lista ?: return
+        cont.removeAllViews()
+        for (i in 0 until adapter.count) {
+            val v = adapter.getView(i, null, cont)
+            val app = adapter.getItem(i)
+            v.setOnClickListener { mostrarDetalle(app) }
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = Modo.dp(this, 12)
+            cont.addView(v, lp)
+        }
+    }
+
+    private fun verTodas() {
+        buscador.setText("")
+        categoriaActual = TODAS
+        armarCategorias()
+        filtrar()
+    }
+
+    /** Botón de la tarjeta: abre si está instalada, si no descarga e instala. */
+    private fun accionDirecta(app: AppItem) {
+        if (Instalador.estado(this, app) == Estado.INSTALADA) {
+            if (!Instalador.abrir(this, app.paquete)) toast("No se pudo abrir la app")
+        } else descargarApp(app)
     }
 
     /** Buscar por nombre o por código (el código abre la app directo). */
@@ -369,14 +410,13 @@ class MainActivity : Activity() {
         adapter.grande = esTv
         val alto = resources.displayMetrics.heightPixels
         portada.altoMax = (alto * if (esTv) 0.46f else 0.28f).toInt()
-        if (esTv) {
-            // Tarjetas grandes de la izquierda con esquinas redondeadas
-            for (id in intArrayOf(R.id.secTv, R.id.secMovil, R.id.secSoporte)) {
-                val v = findViewById<View>(id)
-                v.setBackgroundResource(R.drawable.redondeado)
-                v.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-                v.clipToOutline = true
-            }
+        // Tarjetas de secciones con esquinas redondeadas; en TV son anchas, en celular casi cuadradas
+        for (id in intArrayOf(R.id.secTv, R.id.secMovil, R.id.secSoporte)) {
+            val v = findViewById<Cuadro>(id)
+            v.proporcion = if (esTv) 0.30f else 1.1f
+            v.setBackgroundResource(R.drawable.redondeado)
+            v.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            v.clipToOutline = true
         }
     }
 

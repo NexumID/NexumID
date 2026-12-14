@@ -1,184 +1,257 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Forma celular: todo en una columna -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/raiz"
+<!-- Forma celular: toda la pantalla se desliza junta -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/scroll"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/fondo"
-    android:orientation="vertical"
-    android:paddingLeft="14dp"
-    android:paddingTop="12dp"
-    android:paddingRight="14dp"
-    android:paddingBottom="6dp">
+    android:fillViewport="true">
 
     <LinearLayout
+        android:id="@+id/raiz"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="vertical"
+        android:paddingLeft="14dp"
+        android:paddingTop="12dp"
+        android:paddingRight="14dp"
+        android:paddingBottom="16dp">
 
-        <ImageView
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:src="@drawable/ic_logo" />
-
+        <!-- Encabezado -->
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="10dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-            <TextView
+            <ImageView
+                android:layout_width="0dp"
+                android:layout_height="62dp"
+                android:layout_weight="1"
+                android:adjustViewBounds="true"
+                android:contentDescription="Smart Box Connect, tienda de aplicaciones"
+                android:scaleType="fitStart"
+                android:src="@drawable/logo_movil" />
+
+            <Button
+                android:id="@+id/btnAcceso"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:maxLines="1"
-                android:text="SMART BOX CONNECT"
-                android:textColor="@color/cian"
+                android:layout_height="44dp"
+                android:layout_marginLeft="8dp"
+                android:background="@drawable/boton_borde"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingLeft="14dp"
+                android:paddingRight="14dp"
+                android:stateListAnimator="@null"
+                android:text="Mi código"
+                android:textAllCaps="false"
+                android:textColor="@color/texto"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Tienda de aplicaciones"
-                android:textColor="@color/texto"
-                android:textSize="12sp" />
+            <ImageButton
+                android:id="@+id/btnRecargar"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginLeft="8dp"
+                android:background="@drawable/circulo"
+                android:contentDescription="Actualizar"
+                android:padding="9dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_recargar" />
         </LinearLayout>
 
-        <Button
-            android:id="@+id/btnAcceso"
-            style="@style/Boton"
-            android:layout_height="40dp"
-            android:paddingLeft="12dp"
-            android:paddingRight="12dp"
-            android:text="Mi código"
-            android:textSize="13sp"
-            android:textStyle="bold" />
-
-        <ImageButton
-            android:id="@+id/btnRecargar"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_marginLeft="8dp"
-            android:background="@drawable/circulo"
-            android:contentDescription="Actualizar"
-            android:padding="8dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_recargar" />
-    </LinearLayout>
-
-    <EditText
-        android:id="@+id/buscador"
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:layout_marginTop="12dp"
-        android:background="@drawable/campo"
-        android:drawableLeft="@drawable/ic_buscar"
-        android:drawablePadding="10dp"
-        android:hint="Buscar app o código"
-        android:imeOptions="actionSearch"
-        android:inputType="text"
-        android:paddingLeft="14dp"
-        android:paddingRight="14dp"
-        android:singleLine="true"
-        android:textColor="@color/texto"
-        android:textColorHint="@color/gris"
-        android:textSize="16sp" />
-
-    <cl.smartboxconnect.tienda.Portada
-        android:id="@+id/portada"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp" />
-
-    <!-- Secciones -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:orientation="horizontal">
-
-        <TextView
-            android:id="@+id/secMovil"
-            style="@style/Seccion"
-            android:text="Celular" />
-
-        <TextView
-            android:id="@+id/secTv"
-            style="@style/Seccion"
-            android:layout_marginLeft="8dp"
-            android:text="TV Box" />
-
-        <TextView
-            android:id="@+id/secSoporte"
-            style="@style/Seccion"
-            android:layout_marginLeft="8dp"
-            android:text="Soporte" />
-    </LinearLayout>
-
-    <TextView
-        android:id="@+id/titulo"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:text="Apps de celular"
-        android:textColor="@color/texto"
-        android:textSize="20sp"
-        android:textStyle="bold" />
-
-    <HorizontalScrollView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:scrollbars="none">
-
-        <LinearLayout
-            android:id="@+id/categorias"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal" />
-    </HorizontalScrollView>
-
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="10dp"
-        android:layout_weight="1">
-
-        <GridView
-            android:id="@+id/grid"
+        <!-- Buscador -->
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:drawSelectorOnTop="true"
-            android:listSelector="@drawable/selector_tarjeta"
-            android:numColumns="1"
-            android:stretchMode="columnWidth"
-            android:verticalSpacing="10dp" />
+            android:layout_height="54dp"
+            android:layout_marginTop="14dp">
 
-        <ProgressBar
-            android:id="@+id/cargando"
-            android:layout_width="wrap_content"
+            <EditText
+                android:id="@+id/buscador"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/campo_busqueda"
+                android:drawableLeft="@drawable/ic_buscar"
+                android:drawablePadding="12dp"
+                android:hint="Buscar app o código"
+                android:imeOptions="actionSearch"
+                android:inputType="text"
+                android:paddingLeft="18dp"
+                android:paddingRight="52dp"
+                android:singleLine="true"
+                android:textColor="@color/texto"
+                android:textColorHint="@color/gris"
+                android:textSize="18sp" />
+
+            <ImageButton
+                android:id="@+id/btnLimpiar"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_gravity="right|center_vertical"
+                android:layout_marginRight="12dp"
+                android:background="@drawable/limpiar_fondo"
+                android:contentDescription="Borrar búsqueda"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_cerrar"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <cl.smartboxconnect.tienda.Portada
+            android:id="@+id/portada"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:indeterminateTint="@color/cian" />
+            android:layout_marginTop="14dp" />
+
+        <!-- Secciones -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:orientation="horizontal">
+
+            <cl.smartboxconnect.tienda.Cuadro
+                android:id="@+id/secMovil"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="@drawable/foco_tarjeta">
+
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="Apps de celular"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/cuadro_celular" />
+            </cl.smartboxconnect.tienda.Cuadro>
+
+            <cl.smartboxconnect.tienda.Cuadro
+                android:id="@+id/secTv"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="10dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="@drawable/foco_tarjeta">
+
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="Apps de TV Box"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/cuadro_tvbox" />
+            </cl.smartboxconnect.tienda.Cuadro>
+
+            <cl.smartboxconnect.tienda.Cuadro
+                android:id="@+id/secSoporte"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="10dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="@drawable/foco_tarjeta">
+
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="Soporte técnico"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/cuadro_soporte" />
+            </cl.smartboxconnect.tienda.Cuadro>
+        </LinearLayout>
+
+        <!-- Título, resultados y categorías -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/titulo"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Apps de celular"
+                android:textColor="@color/texto"
+                android:textSize="26sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/estado"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/gris"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/categorias"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <!-- Apps -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:minHeight="120dp">
+
+            <LinearLayout
+                android:id="@+id/lista"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <ProgressBar
+                android:id="@+id/cargando"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:indeterminateTint="@color/cian" />
+
+            <TextView
+                android:id="@+id/vacio"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:textColor="@color/gris"
+                android:textSize="15sp" />
+        </FrameLayout>
 
         <TextView
-            android:id="@+id/vacio"
+            android:id="@+id/verTodas"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:gravity="center"
-            android:textColor="@color/gris"
-            android:textSize="15sp" />
-    </FrameLayout>
-
-    <TextView
-        android:id="@+id/estado"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:textColor="@color/gris"
-        android:textSize="12sp" />
-</LinearLayout>
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/boton_borde"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingLeft="20dp"
+            android:paddingTop="10dp"
+            android:paddingRight="20dp"
+            android:paddingBottom="10dp"
+            android:text="Ver todas las apps  →"
+            android:textColor="@color/texto"
+            android:textSize="17sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+    </LinearLayout>
+</ScrollView>
