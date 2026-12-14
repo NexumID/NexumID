@@ -129,7 +129,7 @@ const hdr=()=>({'Authorization':'Bearer '+cfg.token,'Accept':'application/vnd.gi
 const b64utf8=s=>{const b=new TextEncoder().encode(s);let o='';for(let i=0;i<b.length;i+=0x8000)o+=String.fromCharCode(...b.subarray(i,i+0x8000));return btoa(o)};
 const utf8b64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g,'')),c=>c.charCodeAt(0)));
 
-async function copy(t,msg){try{await navigator.clipboard.writeText(t);toast(msg||'Copiado')}catch(e){prompt('Copia esto:',t)}}
+async function copy(t,msg){if(window.NxApp){NxApp.copy(t);toast(msg||'Copiado');return}try{await navigator.clipboard.writeText(t);toast(msg||'Copiado')}catch(e){prompt('Copia esto:',t)}}
 
 function loadCfg(){try{const c=JSON.parse(localStorage.getItem(KEY));if(c)cfg={...cfg,...c}}catch(e){}
   for(const k of ['owner','repo','branch','folder','base','token'])$('#'+k).value=cfg[k]||'';
@@ -212,7 +212,7 @@ $('#list').addEventListener('click',async e=>{
   if(a==='raw')copy(x.raw,'Enlace GitHub copiado');
   if(a==='code')copy(x.code,'Código copiado');
   if(a==='msg')copy(`📦 ${x.name}\n1. Abre la app Downloader en tu TV Box\n2. Escribe el código: ${x.code}\n3. Pulsa Go e instala`,'Mensaje copiado');
-  if(a==='gen'){await copy(x.url,'Enlace copiado: pégalo en aftv.news');window.open('https://aftv.news','_blank','noopener')}
+  if(a==='gen'){await copy(x.url,'Enlace copiado: pégalo en aftv.news');if(window.NxApp)NxApp.open('https://aftv.news');else window.open('https://aftv.news','_blank','noopener')}
   if(a==='edit'){x.code='';render()}
   if(a==='save'||a==='del'){
     if(a==='save'){const v=card.querySelector('input').value.replace(/\D/g,'');if(!v){toast('Escribe solo números');return}x.code=v}
