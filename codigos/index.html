@@ -174,7 +174,7 @@ async function upload(files){
       set('Subiendo '+fmt(f.size)+'…',60);
       const body={message:(sha?'Actualiza ':'Sube ')+fname,content,branch:cfg.branch};if(sha)body.sha=sha;
       const r=await fetch(api(p),{method:'PUT',headers:hdr(),body:JSON.stringify(body)});
-      if(!r.ok)throw new Error('GitHub '+r.status);
+      if(!r.ok){let m='';try{const j=await r.json();m=j.message||'';if(j.errors)m+=' · '+JSON.stringify(j.errors).slice(0,160)}catch(e){}throw new Error('GitHub '+r.status+(m?': '+m:'')+' ('+fmt(f.size)+')')}
       set('Guardando lista…',85);
       const url=pubUrl(p),raw=rawUrl(p),old=reg.find(x=>x.path===p);
       if(old){Object.assign(old,{size:f.size,date:today(),url,raw});if(old.code)old.note='APK actualizado; el código sigue apuntando al mismo enlace'}
