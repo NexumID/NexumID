@@ -13,7 +13,7 @@
       "paquete": "cl.smartboxconnect.tienda",
       "destacada": true,
       "archivo": "SBC-Tienda.apk",
-      "url": "https://nexumid.cl/descargas/SBC-Tienda.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/SBC-Tienda.apk?v=12dc3126af57",
       "tamano": "2.9 MB",
       "sha256": "12dc3126af57af8aa55f85a3a903e728cd206ca7dce6f5bb48ceec4a4fe93e58",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/sbc-tienda.png",
@@ -31,7 +31,7 @@
       "actualizado": "2026-12-14",
       "novedades": "Se corrigieron errores",
       "archivo": "Xuper-SBC-Premium-vpn.apk",
-      "url": "https://nexumid.cl/descargas/Xuper-SBC-Premium-vpn.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/Xuper-SBC-Premium-vpn.apk?v=1c9105abd04f",
       "tamano": "74.2 MB",
       "sha256": "1c9105abd04f56fc5866635d51461fa1ee58d00318a0cf6126805c57f0884419",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-sbc-premium-vpn.png?v=1797278180044"
@@ -47,7 +47,7 @@
       "destacada": false,
       "actualizado": "2026-12-14",
       "archivo": "Xuper-SBC-Movil.apk",
-      "url": "https://nexumid.cl/descargas/Xuper-SBC-Movil.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/Xuper-SBC-Movil.apk?v=ab6085aaa2f6",
       "tamano": "66.2 MB",
       "sha256": "ab6085aaa2f6efd7524dd9531fc6948595e436b82d792f97dc86102dddf606d3",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-sbc-movil.png?v=1797281254123"

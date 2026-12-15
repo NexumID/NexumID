@@ -43,13 +43,19 @@ class Descarga(private val ctx: Context) {
             val nombre = base.lowercase().replace(Regex("[^a-z0-9._-]+"), "_").take(60).ifBlank { "app" } + ".apk"
             val tmp = File(carpeta, "$nombre.part")
             val destino = File(carpeta, nombre)
+            val marca = File(carpeta, "$nombre.id")
             // Los TV Box tienen poco espacio: se borra todo menos la descarga a medias de este mismo APK
-            carpeta.listFiles()?.filter { it.name != tmp.name }?.forEach { it.delete() }
-            // La URL con token cambia en cada sesión: la descarga a medias se reconoce por el nombre
+            carpeta.listFiles()?.filter { it.name != tmp.name && it.name != marca.name }?.forEach { it.delete() }
+            // Solo se retoma una descarga a medias si es de esta misma versión (misma huella)
+            val id = sha256.trim().lowercase().ifBlank { "sin-huella" }
+            if (!marca.exists() || marca.readText() != id) tmp.delete()
+            marca.writeText(id)
+            var enlace = url
+            var limpio = false
             var intento = 0
             while (true) {
                 try {
-                    bajar(url, tmp, progreso)
+                    bajar(enlace, tmp, progreso)
                     if (!esApk(tmp)) {
                         tmp.delete()
                         throw IOException("El enlace no entrega un APK directo (parece una página web). Avísale a Smart Box Connect.")
@@ -58,10 +64,18 @@ class Descarga(private val ctx: Context) {
                         main.post { estado("Comprobando el archivo…") }
                         if (!huella(tmp).equals(sha256.trim(), ignoreCase = true)) {
                             tmp.delete()
-                            throw IOException("El archivo llegó dañado. Intenta de nuevo.")
+                            if (!limpio) {
+                                // Puede ser una copia vieja guardada en caché: se baja una vez más desde cero, sin caché
+                                limpio = true
+                                enlace = sinCache(url)
+                                main.post { estado("Comprobando de nuevo el archivo…") }
+                                continue
+                            }
+                            throw IOException("El archivo llegó dañado. Este archivo se está actualizando en el servidor: intenta de nuevo en unos minutos.")
                         }
                     }
                     destino.delete()
+                    marca.delete()
                     if (!tmp.renameTo(destino)) throw IOException("No se pudo guardar el archivo")
                     main.post { listo(destino) }
                     return@Thread
@@ -85,6 +99,21 @@ class Descarga(private val ctx: Context) {
                 }
             }
         }.start()
+    }
+
+    /** Agrega un parámetro que obliga a pedir el archivo al origen (también dentro del enlace del servidor de la tienda). */
+    private fun sinCache(u: String): String {
+        val r = "r=" + System.currentTimeMillis()
+        val i = u.indexOf("/v1/descargar?")
+        if (i >= 0) {
+            val k = u.indexOf("&url=")
+            if (k > 0) {
+                val interno = java.net.URLDecoder.decode(u.substring(k + 5), "UTF-8")
+                val nuevo = interno + (if ('?' in interno) "&" else "?") + r
+                return u.substring(0, k + 5) + java.net.URLEncoder.encode(nuevo, "UTF-8")
+            }
+        }
+        return u + (if ('?' in u) "&" else "?") + r
     }
 
     /** Descarga a tmp, retomando lo que ya exista (cabecera Range). */

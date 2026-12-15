@@ -389,7 +389,8 @@ async function publicar(){
       log(`Subiendo APK (${mb(f.size)})…`);
       partes = await subirApk(f, archivo, prog);
       const huella = hex(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()));
-      Object.assign(app, {archivo, url: DOMINIO + '/descargas/' + enc(archivo), tamano: mb(f.size), sha256: huella});
+      // Enlace único por versión (raw + ?v=huella): nunca se entrega una copia vieja guardada en caché
+      Object.assign(app, {archivo, url: raw('descargas/' + archivo) + '?v=' + huella.slice(0, 12), tamano: mb(f.size), sha256: huella});
       // Registro de la herramienta de códigos Downloader
       const p = 'descargas/' + archivo, viejo = reg.find(x => x.path === p);
       const dato = {name: archivo.replace(/\.apk$/i,''), file: archivo, path: p, url: app.url, raw: raw(p), size: f.size, date: hoy()};
