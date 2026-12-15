@@ -636,7 +636,9 @@ class MainActivity : Activity() {
     private fun aplicarForma() {
         adapter.grande = esTv
         val alto = resources.displayMetrics.heightPixels
-        portada.altoMax = (alto * if (esTv) 0.46f else 0.28f).toInt()
+        // En TV la portada deja espacio para al menos 2 o 3 filas de apps completas
+        portada.altoMax = (alto * if (esTv) 0.30f else 0.28f).toInt()
+        if (esTv) portada.anclaY = 0.20f
         if (esTv) {
             // Espacio para que las categorías enfocadas crezcan sin cortarse
             categorias.setPadding(Modo.dp(this, 6), Modo.dp(this, 6), Modo.dp(this, 6), Modo.dp(this, 6))

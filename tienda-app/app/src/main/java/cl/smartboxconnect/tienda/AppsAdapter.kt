@@ -46,11 +46,11 @@ class AppsAdapter(private val ctx: Context) : BaseAdapter() {
                 ic.outlineProvider = ViewOutlineProvider.BACKGROUND
                 ic.clipToOutline = true
                 if (grande) {
-                    val lado = Modo.dp(ctx, 60)
+                    val lado = Modo.dp(ctx, 50)
                     ic.layoutParams.width = lado
                     ic.layoutParams.height = lado
-                    it.minimumHeight = Modo.dp(ctx, 80)
-                    it.findViewById<TextView>(R.id.nombre).textSize = 21f
+                    it.minimumHeight = Modo.dp(ctx, 66)
+                    it.findViewById<TextView>(R.id.nombre).textSize = 19f
                 }
             }
         val app = items[position]
