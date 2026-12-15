@@ -3,23 +3,6 @@
   "actualizado": "2026-12-14",
   "apps": [
     {
-      "id": "sbc-tienda",
-      "nombre": "Tienda SBC (actualización)",
-      "version": "1.0.12",
-      "versionCode": 12,
-      "descripcion": "Nueva versión de la tienda Smart Box Connect: códigos de acceso más seguros, aviso de vencimiento, descargas que se retoman si se corta el internet, botón Actualizar todas y la tienda se actualiza sola desde ahora.",
-      "categoria": "Herramientas",
-      "plataforma": "todas",
-      "paquete": "cl.smartboxconnect.tienda",
-      "destacada": true,
-      "archivo": "SBC-Tienda.apk",
-      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/SBC-Tienda.apk?v=988edb6a08b1",
-      "tamano": "2.9 MB",
-      "sha256": "988edb6a08b198408bf530af6a468c488211f4c257950ef34edd5034f2d4f7c4",
-      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/sbc-tienda.png",
-      "actualizado": "2026-12-14"
-    },
-    {
       "id": "xuper-sbc-premium-vpn",
       "nombre": "Xuper SBC Premium vpn",
       "version": "4.3.1",
