@@ -1,0 +1,15 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- hoja de calendario -->
+    <path android:fillColor="#FFE8EEFF"
+        android:pathData="M34,38h40a4,4 0,0 1,4 4v30a4,4 0,0 1,-4 4h-40a4,4 0,0 1,-4 -4v-30a4,4 0,0 1,4 -4z" />
+    <path android:fillColor="#FF3D8BFF"
+        android:pathData="M34,38h40a4,4 0,0 1,4 4v6h-48v-6a4,4 0,0 1,4 -4z" />
+    <path android:fillColor="#FF0A1A4A"
+        android:pathData="M41,33h4v10h-4zM63,33h4v10h-4z" />
+    <!-- marca de hecho -->
+    <path android:fillColor="#00000000" android:strokeColor="#FF0090C8"
+        android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M43,62l7,7l15,-15" />
+</vector>

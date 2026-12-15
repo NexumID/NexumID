@@ -1,0 +1,93 @@
+name: Compilar Mi agenda
+
+# Compila agenda-app/ (Kotlin + Gradle).
+# - En cualquier rama: deja el APK firmado como artefacto "MiAgenda" del run.
+# - En main: además lo publica en descargas/MiAgenda.apk (nexumid.cl/descargas/MiAgenda.apk).
+# Firma: secretos AGENDA_KEYSTORE_B64 / AGENDA_KEYSTORE_PASS (alias "agenda").
+# Si no existen usa CODIGOS_KEYSTORE_B64 / CODIGOS_KEYSTORE_PASS (alias "codigos").
+# Sin ninguno firma con una llave temporal: instala, pero cada versión nueva
+# exige desinstalar la anterior (y se pierden las citas guardadas).
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'agenda-app/**'
+      - '.github/workflows/agenda-app-apk.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: agenda-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Compilar
+        run: |
+          cd agenda-app
+          chmod +x gradlew
+          ./gradlew assembleRelease -Pvc=${{ github.run_number }} --stacktrace --no-daemon
+
+      - name: Firmar
+        env:
+          A_B64: ${{ secrets.AGENDA_KEYSTORE_B64 }}
+          A_PASS: ${{ secrets.AGENDA_KEYSTORE_PASS }}
+          C_B64: ${{ secrets.CODIGOS_KEYSTORE_B64 }}
+          C_PASS: ${{ secrets.CODIGOS_KEYSTORE_PASS }}
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BT="$SDK/build-tools/$(ls "$SDK/build-tools" | sort -V | tail -1)"
+          IN=agenda-app/app/build/outputs/apk/release/app-release-unsigned.apk
+          mkdir -p out
+          "$BT/zipalign" -f -p 4 "$IN" out/aligned.apk
+          if [ -n "$A_B64" ] && [ -n "$A_PASS" ]; then
+            echo "$A_B64" | base64 -d > "$RUNNER_TEMP/k.jks"; KS_PASS="$A_PASS"; ALIAS=agenda
+          elif [ -n "$C_B64" ] && [ -n "$C_PASS" ]; then
+            echo "$C_B64" | base64 -d > "$RUNNER_TEMP/k.jks"; KS_PASS="$C_PASS"; ALIAS=codigos
+          else
+            echo "::warning::Sin secretos de firma: se usa una llave temporal."
+            KS_PASS=$(openssl rand -hex 16); ALIAS=agenda
+            keytool -genkeypair -keystore "$RUNNER_TEMP/k.jks" -storepass "$KS_PASS" -keypass "$KS_PASS" \
+              -alias agenda -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Mi agenda, O=NexumID, C=CL"
+          fi
+          export KS_PASS
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/k.jks" --ks-key-alias "$ALIAS" \
+            --ks-pass env:KS_PASS --key-pass env:KS_PASS --out out/MiAgenda.apk out/aligned.apk
+          rm -f "$RUNNER_TEMP/k.jks"
+          "$BT/apksigner" verify out/MiAgenda.apk
+          "$BT/aapt2" dump badging out/MiAgenda.apk | head -3
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MiAgenda
+          path: out/MiAgenda.apk
+
+      - name: Publicar en descargas/
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          cp out/MiAgenda.apk "$RUNNER_TEMP/MiAgenda.apk"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5 6; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            cp "$RUNNER_TEMP/MiAgenda.apk" descargas/MiAgenda.apk
+            git add descargas/MiAgenda.apk
+            git commit -qm "Publica Mi agenda 1.0.${{ github.run_number }}"
+            git push -q origin HEAD:main && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
