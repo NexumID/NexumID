@@ -161,7 +161,7 @@ class MainActivity : Activity() {
     }
 
     /** "plataforma": "tv" solo en TV Box, "movil" solo en celular, "todas" en ambos. */
-    private fun visible(app: AppItem) = when (app.plataforma.lowercase(Locale.ROOT)) {
+    private fun visible(app: AppItem) = app.paquete != packageName && when (app.plataforma.lowercase(Locale.ROOT)) {
         "tv", "tvbox", "tv box" -> plataforma == Modo.TV
         "movil", "móvil", "celular", "phone" -> plataforma == Modo.MOVIL
         else -> true
@@ -446,7 +446,7 @@ class MainActivity : Activity() {
     private val cola = ArrayDeque<AppItem>()
     private var esperandoInstalador = false
 
-    private fun conActualizacion() = todas.filter { Instalador.estado(this, it) == Estado.ACTUALIZAR }
+    private fun conActualizacion() = todas.filter { it.paquete != packageName && Instalador.estado(this, it) == Estado.ACTUALIZAR }
 
     private fun pintarActualizarTodas() {
         val b = findViewById<TextView>(R.id.actualizarTodas) ?: return

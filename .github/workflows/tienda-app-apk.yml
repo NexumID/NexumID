@@ -89,7 +89,8 @@ jobs:
             # Aviso de versión nueva para que la tienda se actualice sola
             printf '{\n  "versionCode": %s,\n  "version": "1.0.%s",\n  "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/SBC-Tienda.apk",\n  "sha256": "%s"\n}\n' \
               "${{ github.run_number }}" "${{ github.run_number }}" "$(sha256sum descargas/SBC-Tienda.apk | cut -d' ' -f1)" > tienda/actualizacion.json
-            git add descargas/SBC-Tienda.apk descargas/codes.json tienda/actualizacion.json
+            python3 .github/tienda_catalogo.py "${{ github.run_number }}"
+            git add descargas/SBC-Tienda.apk descargas/codes.json tienda/actualizacion.json tienda/apps.json
             git commit -qm "Publica Tienda SBC 1.0.${{ github.run_number }}"
             git push -q origin HEAD:main && exit 0
             sleep $((i * 5))
