@@ -43,6 +43,11 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 #nuevos{display:none;border-color:var(--ok)}
 #nuevos .code{font-size:26px}
 [hidden]{display:none!important}
+#edFondo{position:fixed;inset:0;background:#000b;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:20px 12px;z-index:8}
+#edFondo[hidden]{display:none}
+#edBox{width:min(760px,100%);margin:0;border-color:var(--neon);box-shadow:0 0 0 1px #21d4fd55,0 0 28px #21d4fd33}
+#edIco{width:64px;height:64px;border-radius:14px;object-fit:contain;background:#08101f}
+.tag2{font-size:12px;font-weight:700;padding:2px 8px;border-radius:20px;background:#3a2a0a;color:var(--warn);margin-left:6px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0f2546;border:1px solid var(--neon);padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s;font-size:14px;max-width:90vw;z-index:9}
 #toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -153,6 +158,48 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
   </div>
 </section>
 </main>
+<div id="edFondo" hidden>
+  <section class="box" id="edBox" role="dialog" aria-labelledby="edTit">
+    <div class="row" style="margin:0;justify-content:space-between;flex-wrap:nowrap">
+      <div class="row" style="margin:0;flex-wrap:nowrap"><img id="edIco" alt=""><h2 id="edTit">Editar app</h2></div>
+      <button class="s" id="edCerrar" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="grid">
+      <div><label for="eNom">Nombre</label><input id="eNom"></div>
+      <div><label for="eVer">Versión</label><input id="eVer"></div>
+      <div><label for="eCat">Categoría</label><input id="eCat" list="cats"></div>
+      <div><label for="ePla">Dónde aparece</label><select id="ePla"><option value="todas">TV Box y celular</option><option value="tv">Solo TV Box</option><option value="movil">Solo celular</option></select></div>
+      <div><label for="ePaq">Paquete</label><input id="ePaq" placeholder="cl.smartboxconnect.tv"></div>
+      <div><label for="eVco">versionCode</label><input id="eVco" inputmode="numeric"></div>
+      <div><label for="eDlc">Código Downloader</label><input id="eDlc" inputmode="numeric"></div>
+    </div>
+    <label for="eDes">Descripción</label><textarea id="eDes"></textarea>
+    <label for="eNov">Novedades de esta versión</label><textarea id="eNov"></textarea>
+    <div class="row">
+      <label class="chk" style="margin:0"><input id="eDst" type="checkbox"> Destacada</label>
+      <label class="chk" style="margin:0"><input id="eOcu" type="checkbox"> Oculta (no aparece en la tienda, pero no se borra)</label>
+    </div>
+
+    <h2 style="margin-top:18px;font-size:17px">Archivo de la app</h2>
+    <label for="eApk">Reemplazar APK (opcional, hasta 95 MB)</label>
+    <input id="eApk" type="file" accept=".apk,application/vnd.android.package-archive">
+    <label for="eUrl">Enlace del APK</label>
+    <input id="eUrl" placeholder="https://…">
+    <p class="hint" style="margin-top:4px">Cámbialo solo si el APK está en otro lugar (por ejemplo GitHub Releases). Si subes un APK nuevo, el enlace se pone solo.</p>
+
+    <h2 style="margin-top:18px;font-size:17px">Imágenes</h2>
+    <label for="eIcoF">Reemplazar icono</label>
+    <input id="eIcoF" type="file" accept="image/png,image/jpeg,image/webp">
+    <label for="eCaps">Reemplazar capturas (hasta 4)</label>
+    <input id="eCaps" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+    <p class="hint" id="eCapsInfo" style="margin-top:4px"></p>
+    <label class="chk"><input id="eSinCaps" type="checkbox"> Quitar las capturas actuales</label>
+
+    <div class="bar" id="eBar"><i></i></div>
+    <div class="row"><button class="p" id="edGuardar">Guardar cambios</button><button id="edCancelar">Cancelar</button></div>
+    <div id="eLog" class="hint" style="white-space:pre-wrap"></div>
+  </section>
+</div>
 <div id="toast"></div>
 
 <script>
@@ -333,8 +380,9 @@ function pintarApps(){
   $('cats').innerHTML = [...new Set(cat.apps.map(a => a.categoria).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('');
   $('lApps').innerHTML = cat.apps.length ? cat.apps.map((a, i) => `<div class="item">
     ${a.icono ? `<img class="ic" src="${esc(a.icono)}" alt="">` : '<div class="ic"></div>'}
-    <div class="inf"><b>${esc(a.nombre)}</b><small>v${esc(a.version || '-')} · ${esc(a.categoria || '')} · ${esc(a.tamano || '')}${a.codigo ? ' · Downloader ' + esc(a.codigo) : ''}${a.plataforma && a.plataforma !== 'todas' ? ' · solo ' + esc(a.plataforma) : ''}</small></div>
-    <button class="s" data-ed="${i}">Editar</button><button class="s bad" data-qa="${i}">Quitar</button></div>`).join('')
+    <div class="inf"><b>${esc(a.nombre)}${a.oculta ? '<span class="tag2">Oculta</span>' : ''}${a.destacada ? ' <span class="ok" title="Destacada">★</span>' : ''}</b><small>v${esc(a.version || '-')} · ${esc(a.categoria || '')} · ${esc(a.tamano || '')}${a.codigo ? ' · Downloader ' + esc(a.codigo) : ''}${a.plataforma && a.plataforma !== 'todas' ? ' · solo ' + esc(a.plataforma) : ''}</small></div>
+    <button class="s" data-mv="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="Subir">▲</button><button class="s" data-mv="${i}" data-d="1" ${i === cat.apps.length - 1 ? 'disabled' : ''} aria-label="Bajar">▼</button>
+    <button class="s p" data-ed="${i}">Editar</button><button class="s bad" data-qa="${i}">Quitar</button></div>`).join('')
     : '<p class="hint">Todavía no hay apps. Publica la primera arriba.</p>';
 }
 function limpiarForm(){
@@ -429,6 +477,110 @@ async function publicar(){
   }catch(e){ log(e.message, 'err'); }
   finally{ $('pub').disabled = false; setTimeout(() => $('bar').style.display = 'none', 1500); }
 }
+// ---------- Editar una app ya publicada ----------
+let edId = null, edUrl = '';
+function abrirEditar(i){
+  const a = cat.apps[i]; if (!a) return;
+  edId = a.id; edUrl = a.url || '';
+  $('edTit').textContent = 'Editar: ' + a.nombre;
+  $('edIco').src = a.icono || ''; $('edIco').style.visibility = a.icono ? 'visible' : 'hidden';
+  const v = {eNom:a.nombre, eVer:a.version, eCat:a.categoria, ePla:a.plataforma || 'todas', ePaq:a.paquete, eVco:a.versionCode,
+    eDlc:a.codigo, eDes:a.descripcion, eNov:a.novedades, eUrl:a.url};
+  for (const k in v) $(k).value = v[k] ?? '';
+  $('eDst').checked = !!a.destacada; $('eOcu').checked = !!a.oculta; $('eSinCaps').checked = false;
+  for (const k of ['eApk','eIcoF','eCaps']) $(k).value = '';
+  $('eCapsInfo').textContent = a.capturas && a.capturas.length ? `Tiene ${a.capturas.length} capturas.` : 'No tiene capturas.';
+  $('eLog').textContent = ''; $('eBar').style.display = 'none';
+  $('edFondo').hidden = false; $('eNom').focus();
+}
+function cerrarEditar(){ $('edFondo').hidden = true; edId = null; }
+async function guardarEdicion(){
+  const L = (t, c = '') => { $('eLog').innerHTML += `<span class="${c}">${esc(t)}</span>\n`; };
+  $('eLog').textContent = '';
+  const nombre = $('eNom').value.trim(), version = $('eVer').value.trim(), f = $('eApk').files[0], ico = $('eIcoF').files[0];
+  if (!nombre) return L('Falta el nombre.', 'err');
+  if (!version) return L('Falta la versión.', 'err');
+  if (f && f.size > 95 * 1048576) return L('El APK pasa los 95 MB. Súbelo a GitHub Releases con la herramienta de códigos y pega aquí su enlace.', 'err');
+  if (f){ const h = new Uint8Array(await f.slice(0, 2).arrayBuffer()); if (h[0] !== 0x50 || h[1] !== 0x4B) return L('Ese archivo no es un APK válido.', 'err'); }
+  const urlNueva = $('eUrl').value.trim();
+  if (!f && urlNueva && !/^https:\/\//.test(urlNueva)) return L('El enlace del APK debe empezar con https://', 'err');
+  const bar = $('eBar'), prog = p => { bar.style.display = 'block'; bar.firstChild.style.width = p + '%'; };
+  $('edGuardar').disabled = true;
+  try{
+    L('Leyendo catálogo…');
+    await cargarApps();
+    const a = cat.apps.find(x => x.id === edId);
+    if (!a) throw new Error('Esta app ya no está en el catálogo. Recarga la lista.');
+    Object.assign(a, {nombre, version, categoria: $('eCat').value.trim() || 'Otras', plataforma: $('ePla').value,
+      paquete: $('ePaq').value.trim(), descripcion: $('eDes').value.trim(), novedades: $('eNov').value.trim(), actualizado: hoy()});
+    for (const k of ['novedades','paquete']) if (!a[k]) delete a[k];
+    const vc = parseInt($('eVco').value, 10); if (vc > 0) a.versionCode = vc; else delete a.versionCode;
+    if ($('eDst').checked) a.destacada = true; else delete a.destacada;
+    if ($('eOcu').checked) a.oculta = true; else delete a.oculta;
+    let partes = false, regCambio = false;
+
+    if (f){
+      const archivo = a.archivo || (limpio(nombre) || a.id) + '.apk';
+      L(`Subiendo APK (${mb(f.size)})…`);
+      partes = await subirApk(f, archivo, prog);
+      const huella = hex(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()));
+      Object.assign(a, {archivo, url: raw('descargas/' + archivo) + '?v=' + huella.slice(0, 12), tamano: mb(f.size), sha256: huella});
+      const p = 'descargas/' + archivo, viejo = reg.find(x => x.path === p);
+      const dato = {name: archivo.replace(/\.apk$/i,''), file: archivo, path: p, url: DOMINIO + '/descargas/' + enc(archivo), raw: raw(p), size: f.size, date: hoy()};
+      if (viejo) Object.assign(viejo, dato); else reg.unshift({...dato, code: ''});
+      regCambio = true;
+    } else if (urlNueva && urlNueva !== edUrl){
+      // Enlace puesto a mano: la huella anterior ya no sirve para comprobar el archivo
+      a.url = urlNueva; delete a.sha256;
+    }
+    if (ico){
+      const ext = (ico.name.split('.').pop() || 'png').toLowerCase().replace('jpeg','jpg');
+      L('Subiendo icono…');
+      await escribir(`tienda/iconos/${a.id}.${ext}`, await leerB64(ico), 'Icono de ' + nombre);
+      a.icono = raw(`tienda/iconos/${a.id}.${ext}`) + '?v=' + Date.now();
+    }
+    const caps = [...$('eCaps').files].slice(0, 4);
+    if (caps.length){
+      a.capturas = [];
+      for (let i = 0; i < caps.length; i++){
+        L(`Subiendo captura ${i+1} de ${caps.length}…`);
+        const ext = (caps[i].name.split('.').pop() || 'jpg').toLowerCase().replace('jpeg','jpg');
+        await escribir(`tienda/capturas/${a.id}-${i+1}.${ext}`, await leerB64(caps[i]), `Captura ${i+1} de ${nombre}`);
+        a.capturas.push(raw(`tienda/capturas/${a.id}-${i+1}.${ext}`) + '?v=' + Date.now());
+      }
+    } else if ($('eSinCaps').checked) delete a.capturas;
+
+    const dl = $('eDlc').value.replace(/\D/g,'');
+    const enReg = a.archivo && reg.find(x => x.path === 'descargas/' + a.archivo);
+    if (dl){ a.codigo = dl; if (enReg && enReg.code !== dl){ enReg.code = dl; regCambio = true; } }
+    else delete a.codigo;
+
+    L('Guardando…'); prog(96);
+    cat.actualizado = hoy();
+    await escribirJson(RUTA_APPS, cat, `Edita ${nombre} en la tienda`);
+    if (regCambio) await escribirJson(RUTA_REG, reg, 'Actualiza códigos Downloader');
+    prog(100);
+    pintarApps();
+    toast(partes ? 'Guardado ✓ El APK estará listo en unos 3 minutos' : 'Guardado ✓ La tienda lo muestra en 1 a 5 minutos');
+    cerrarEditar();
+  }catch(e){ L(e.message, 'err'); }
+  finally{ $('edGuardar').disabled = false; setTimeout(() => $('eBar').style.display = 'none', 1500); }
+}
+async function moverApp(i, d, b){
+  const j = i + d; if (j < 0 || j >= cat.apps.length) return;
+  b.disabled = true;
+  try{
+    const id = cat.apps[i].id;
+    await cargarApps();
+    const k = cat.apps.findIndex(a => a.id === id), m = k + d;
+    if (k < 0 || m < 0 || m >= cat.apps.length) return pintarApps();
+    [cat.apps[k], cat.apps[m]] = [cat.apps[m], cat.apps[k]];
+    cat.actualizado = hoy();
+    await escribirJson(RUTA_APPS, cat, 'Cambia el orden de las apps');
+    pintarApps(); toast('Orden guardado');
+  }catch(e){ toast(e.message); b.disabled = false; }
+}
+
 async function quitarApp(i, b){
   if (b.dataset.ok !== '1'){ b.dataset.ok = '1'; b.textContent = '¿Seguro?'; setTimeout(() => { b.dataset.ok = ''; b.textContent = 'Quitar'; }, 4000); return; }
   b.disabled = true;
@@ -657,7 +809,13 @@ $('apk').onchange = () => { const f = $('apk').files[0]; if (!f) return;
   if (!$('nom').value) $('nom').value = f.name.replace(/\.apk$/i,'').replace(/[-_]+/g,' ').replace(/\s*v?\d+(\.\d+)+.*$/i,'').trim();
   const m = f.name.match(/(\d+(?:\.\d+)+)/); if (m && !$('ver').value) $('ver').value = m[1]; };
 $('lApps').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.ed) editar(+b.dataset.ed); if (b.dataset.qa) quitarApp(+b.dataset.qa, b); });
+  if (b.dataset.ed) abrirEditar(+b.dataset.ed); if (b.dataset.qa) quitarApp(+b.dataset.qa, b);
+  if (b.dataset.mv) moverApp(+b.dataset.mv, +b.dataset.d, b); });
+$('edGuardar').onclick = guardarEdicion;
+$('edCancelar').onclick = cerrarEditar; $('edCerrar').onclick = cerrarEditar;
+$('edFondo').addEventListener('click', e => { if (e.target === $('edFondo')) cerrarEditar(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('edFondo').hidden) cerrarEditar(); });
+$('eCaps').onchange = () => { const n = $('eCaps').files.length; $('eCapsInfo').textContent = n > 4 ? 'Se usarán solo las primeras 4.' : `${n} captura${n === 1 ? '' : 's'} nueva${n === 1 ? '' : 's'}: reemplazarán las actuales.`; };
 for (const l of ['lCods','lNuevos']) $(l).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   accionCodigo(b.closest('.item').dataset.id, b.dataset.a, b); });
 
