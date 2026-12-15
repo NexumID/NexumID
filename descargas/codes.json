@@ -1,5 +1,15 @@
 [
   {
+    "name": "Xuper-SBC-Hibrido-vpn",
+    "file": "Xuper-SBC-Hibrido-vpn.apk",
+    "path": "releases/Xuper-SBC-Hibrido-vpn.apk",
+    "url": "https://github.com/NexumID/NexumID/releases/download/apks/Xuper-SBC-Hibrido-vpn.apk",
+    "raw": "https://github.com/NexumID/NexumID/releases/download/apks/Xuper-SBC-Hibrido-vpn.apk",
+    "size": 126190946,
+    "date": "2026-12-14",
+    "code": ""
+  },
+  {
     "name": "Xuper-SBC-Movil",
     "file": "Xuper-SBC-Movil.apk",
     "path": "descargas/Xuper-SBC-Movil.apk",
@@ -15,7 +25,7 @@
     "path": "descargas/SBC-Tienda.apk",
     "url": "https://nexumid.cl/descargas/SBC-Tienda.apk",
     "raw": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/SBC-Tienda.apk",
-    "size": 3028001,
+    "size": 3027945,
     "date": "2026-12-15",
     "code": ""
   },
