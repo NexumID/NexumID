@@ -34,6 +34,23 @@
       "tamano": "66.2 MB",
       "sha256": "ab6085aaa2f6efd7524dd9531fc6948595e436b82d792f97dc86102dddf606d3",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-sbc-movil.png?v=1797281254123"
+    },
+    {
+      "id": "xuper-sbc-hibrido-vpn",
+      "nombre": "Xuper SBC Hibrido vpn",
+      "version": "4.35.1",
+      "descripcion": "Aplicación cargada con 3 módulos especiales ,más canales extra y vpn para saltar restricciones.",
+      "categoria": "Streaming",
+      "plataforma": "tv",
+      "paquete": "",
+      "destacada": true,
+      "actualizado": "2026-12-14",
+      "novedades": "Aplicación completamente modificada por Smartboxconnect",
+      "archivo": "Xuper-SBC-Hibrido-vpn.apk",
+      "url": "https://github.com/NexumID/NexumID/releases/download/apks/Xuper-SBC-Hibrido-vpn.apk",
+      "tamano": "120.3 MB",
+      "sha256": "9f5db1ade1fcba75931dca5f6885c322a1b66cfb6f90a374f32e60c0429e9512",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-sbc-hibrido-vpn.png?v=1797298856505"
     }
   ],
   "soporte": {
