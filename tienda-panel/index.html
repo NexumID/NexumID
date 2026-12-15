@@ -91,7 +91,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
     <h2 id="fTit">Nueva app</h2>
     <label for="apk">APK</label>
     <input id="apk" type="file" accept=".apk,application/vnd.android.package-archive">
-    <p class="hint" id="apkInfo" style="margin-top:4px">Hasta 95 MB. Los de más de 15 MB se suben en partes y quedan listos en unos 3 minutos.</p>
+    <p class="hint" id="apkInfo" style="margin-top:4px">Hasta 150 MB. Los de más de 15 MB se suben en partes y quedan listos en unos 3 minutos (los de más de 95 MB, en unos 4).</p>
     <label for="ico">Icono (PNG, JPG o WebP, cuadrado)</label>
     <div class="row" style="margin-top:0;flex-wrap:nowrap"><img id="prev" alt=""><input id="ico" type="file" accept="image/png,image/jpeg,image/webp"></div>
     <div class="grid">
@@ -181,7 +181,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
     </div>
 
     <h2 style="margin-top:18px;font-size:17px">Archivo de la app</h2>
-    <label for="eApk">Reemplazar APK (opcional, hasta 95 MB)</label>
+    <label for="eApk">Reemplazar APK (opcional, hasta 150 MB)</label>
     <input id="eApk" type="file" accept=".apk,application/vnd.android.package-archive">
     <label for="eUrl">Enlace del APK</label>
     <input id="eUrl" placeholder="https://…">
@@ -259,8 +259,11 @@ async function escribir(p, b64, msg, sha){
 const escribirJson = (p, obj, msg) => escribir(p, txtB64(JSON.stringify(obj, null, 2) + '\n'), msg);
 
 /** Sube el APK a descargas/. Sobre 15 MB lo sube en partes y el flujo "Unir APK" lo arma. */
+const MAX_REPO = 95 * 1048576, MAX_APK = 150 * 1048576;
+const urlRelease = nombre => `https://github.com/${cfg.owner}/${cfg.repo}/releases/download/apks/${encodeURIComponent(nombre)}`;
+/** Sube el APK. Hasta 95 MB queda en descargas/; de 95 a 150 MB GitHub lo publica en Releases (no caben en el repo). */
 async function subirApk(f, nombre, prog){
-  const p = 'descargas/' + nombre;
+  const p = 'descargas/' + nombre, release = f.size > MAX_REPO;
   if (f.size <= CH){ prog(30); await escribir(p, await leerB64(f), 'Sube ' + nombre); prog(90); return false; }
   prog(3);
   const huella = hex(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()));
@@ -269,7 +272,7 @@ async function subirApk(f, nombre, prog){
     prog(5 + Math.round(85 * i / n));
     await escribir(dir + '/parte-' + String(i).padStart(3,'0'), await leerB64(f.slice(i*CH, (i+1)*CH)), `Parte ${i+1}/${n} de ${nombre}`);
   }
-  await escribir(dir + '/listo.json', txtB64(JSON.stringify({file:nombre, dest:p, parts:n, size:f.size, sha256:huella})), 'Une ' + nombre);
+  await escribir(dir + '/listo.json', txtB64(JSON.stringify({file:nombre, dest: release ? 'release' : p, parts:n, size:f.size, sha256:huella})), 'Une ' + nombre);
   prog(92); return true;
 }
 
@@ -390,7 +393,7 @@ function limpiarForm(){
   for (const k of ['apk','ico','nom','ver','cat','paq','vco','dlc','des','nov','caps']) $(k).value = '';
   $('capsInfo').textContent = 'Se ven en la ficha de la app dentro de la tienda.';
   $('pla').value = 'todas'; $('dst').checked = false; $('prev').style.display = 'none'; $('log').textContent = '';
-  $('apkInfo').textContent = 'Hasta 95 MB. Los de más de 15 MB se suben en partes y quedan listos en unos 3 minutos.';
+  $('apkInfo').textContent = 'Hasta 150 MB. Los de más de 15 MB se suben en partes y quedan listos en unos 3 minutos (los de más de 95 MB, en unos 4).';
 }
 function editar(i){
   const a = cat.apps[i]; editando = a.id;
@@ -413,7 +416,7 @@ async function publicar(){
   if (!nombre) return log('Falta el nombre.', 'err');
   if (!version) return log('Falta la versión.', 'err');
   if (!editando && !f) return log('Falta el APK.', 'err');
-  if (f && f.size > 95 * 1048576) return log('El APK pasa los 95 MB.', 'err');
+  if (f && f.size > MAX_APK) return log('El APK pasa los 150 MB, el máximo permitido.', 'err');
   if (f){ const h = new Uint8Array(await f.slice(0, 2).arrayBuffer()); if (h[0] !== 0x50 || h[1] !== 0x4B) return log('Ese archivo no es un APK válido.', 'err'); }
   const bar = $('bar'), prog = p => { bar.style.display = 'block'; bar.firstChild.style.width = p + '%'; };
   $('pub').disabled = true;
@@ -438,10 +441,11 @@ async function publicar(){
       partes = await subirApk(f, archivo, prog);
       const huella = hex(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()));
       // Enlace único por versión (raw + ?v=huella): nunca se entrega una copia vieja guardada en caché
-      Object.assign(app, {archivo, url: raw('descargas/' + archivo) + '?v=' + huella.slice(0, 12), tamano: mb(f.size), sha256: huella});
+      const enRelease = f.size > MAX_REPO;
+      Object.assign(app, {archivo, url: enRelease ? urlRelease(archivo) : raw('descargas/' + archivo) + '?v=' + huella.slice(0, 12), tamano: mb(f.size), sha256: huella});
       // Registro de la herramienta de códigos Downloader
-      const p = 'descargas/' + archivo, viejo = reg.find(x => x.path === p);
-      const dato = {name: archivo.replace(/\.apk$/i,''), file: archivo, path: p, url: app.url, raw: raw(p), size: f.size, date: hoy()};
+      const p = (enRelease ? 'releases/' : 'descargas/') + archivo, viejo = reg.find(x => x.path === p);
+      const dato = {name: archivo.replace(/\.apk$/i,''), file: archivo, path: p, url: enRelease ? app.url : DOMINIO + '/descargas/' + enc(archivo), raw: enRelease ? app.url : raw(p), size: f.size, date: hoy()};
       if (viejo) Object.assign(viejo, dato); else reg.unshift({...dato, code: ''});
     }
     if (ico){
@@ -461,7 +465,7 @@ async function publicar(){
       }
     }
     const dl = $('dlc').value.replace(/\D/g,'');
-    const enReg = app.archivo && reg.find(x => x.path === 'descargas/' + app.archivo);
+    const enReg = app.archivo && reg.find(x => x.file === app.archivo);
     if (dl){ app.codigo = dl; if (enReg) enReg.code = dl; }
     else if (enReg && enReg.code) app.codigo = enReg.code;
     else delete app.codigo;
@@ -500,7 +504,7 @@ async function guardarEdicion(){
   const nombre = $('eNom').value.trim(), version = $('eVer').value.trim(), f = $('eApk').files[0], ico = $('eIcoF').files[0];
   if (!nombre) return L('Falta el nombre.', 'err');
   if (!version) return L('Falta la versión.', 'err');
-  if (f && f.size > 95 * 1048576) return L('El APK pasa los 95 MB. Súbelo a GitHub Releases con la herramienta de códigos y pega aquí su enlace.', 'err');
+  if (f && f.size > MAX_APK) return L('El APK pasa los 150 MB, el máximo permitido.', 'err');
   if (f){ const h = new Uint8Array(await f.slice(0, 2).arrayBuffer()); if (h[0] !== 0x50 || h[1] !== 0x4B) return L('Ese archivo no es un APK válido.', 'err'); }
   const urlNueva = $('eUrl').value.trim();
   if (!f && urlNueva && !/^https:\/\//.test(urlNueva)) return L('El enlace del APK debe empezar con https://', 'err');
@@ -524,9 +528,10 @@ async function guardarEdicion(){
       L(`Subiendo APK (${mb(f.size)})…`);
       partes = await subirApk(f, archivo, prog);
       const huella = hex(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()));
-      Object.assign(a, {archivo, url: raw('descargas/' + archivo) + '?v=' + huella.slice(0, 12), tamano: mb(f.size), sha256: huella});
-      const p = 'descargas/' + archivo, viejo = reg.find(x => x.path === p);
-      const dato = {name: archivo.replace(/\.apk$/i,''), file: archivo, path: p, url: DOMINIO + '/descargas/' + enc(archivo), raw: raw(p), size: f.size, date: hoy()};
+      const enRelease = f.size > MAX_REPO;
+      Object.assign(a, {archivo, url: enRelease ? urlRelease(archivo) : raw('descargas/' + archivo) + '?v=' + huella.slice(0, 12), tamano: mb(f.size), sha256: huella});
+      const p = (enRelease ? 'releases/' : 'descargas/') + archivo, viejo = reg.find(x => x.path === p);
+      const dato = {name: archivo.replace(/\.apk$/i,''), file: archivo, path: p, url: enRelease ? a.url : DOMINIO + '/descargas/' + enc(archivo), raw: enRelease ? a.url : raw(p), size: f.size, date: hoy()};
       if (viejo) Object.assign(viejo, dato); else reg.unshift({...dato, code: ''});
       regCambio = true;
     } else if (urlNueva && urlNueva !== edUrl){
@@ -551,7 +556,7 @@ async function guardarEdicion(){
     } else if ($('eSinCaps').checked) delete a.capturas;
 
     const dl = $('eDlc').value.replace(/\D/g,'');
-    const enReg = a.archivo && reg.find(x => x.path === 'descargas/' + a.archivo);
+    const enReg = a.archivo && reg.find(x => x.file === a.archivo);
     if (dl){ a.codigo = dl; if (enReg && enReg.code !== dl){ enReg.code = dl; regCambio = true; } }
     else delete a.codigo;
 
@@ -805,7 +810,7 @@ $('buscar').oninput = pintarCodigos;
 $('dur').onchange = () => $('fWrap').hidden = $('dur').value !== 'f';
 $('ico').onchange = () => { const f = $('ico').files[0]; if (f){ $('prev').src = URL.createObjectURL(f); $('prev').style.display = 'block'; } };
 $('apk').onchange = () => { const f = $('apk').files[0]; if (!f) return;
-  $('apkInfo').textContent = `${f.name} · ${mb(f.size)}` + (f.size > 95*1048576 ? ' — demasiado grande' : f.size > CH ? ' · se sube en partes' : '');
+  $('apkInfo').textContent = `${f.name} · ${mb(f.size)}` + (f.size > MAX_APK ? ' — demasiado grande (máximo 150 MB)' : f.size > MAX_REPO ? ' · se sube en partes y GitHub lo publica en Releases' : f.size > CH ? ' · se sube en partes' : '');
   if (!$('nom').value) $('nom').value = f.name.replace(/\.apk$/i,'').replace(/[-_]+/g,' ').replace(/\s*v?\d+(\.\d+)+.*$/i,'').trim();
   const m = f.name.match(/(\d+(?:\.\d+)+)/); if (m && !$('ver').value) $('ver').value = m[1]; };
 $('lApps').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
