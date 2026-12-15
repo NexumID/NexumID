@@ -5,8 +5,8 @@
     {
       "id": "sbc-tienda",
       "nombre": "Tienda SBC (actualización)",
-      "version": "1.0.9",
-      "versionCode": 9,
+      "version": "1.0.10",
+      "versionCode": 10,
       "descripcion": "Nueva versión de la tienda Smart Box Connect: códigos de acceso más seguros, aviso de vencimiento, descargas que se retoman si se corta el internet, botón Actualizar todas y la tienda se actualiza sola desde ahora.",
       "categoria": "Herramientas",
       "plataforma": "todas",
@@ -15,7 +15,7 @@
       "archivo": "SBC-Tienda.apk",
       "url": "https://nexumid.cl/descargas/SBC-Tienda.apk",
       "tamano": "2.9 MB",
-      "sha256": "4511857385c5e7dd805f06742eb71d93d7d0d577a7c1b44df498f9c4171de36e",
+      "sha256": "12dc3126af57af8aa55f85a3a903e728cd206ca7dce6f5bb48ceec4a4fe93e58",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/sbc-tienda.png",
       "actualizado": "2026-12-14"
     },
