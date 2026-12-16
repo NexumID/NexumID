@@ -3,7 +3,6 @@ package cl.smartboxconnect.boxi.engine.agenda
 import cl.smartboxconnect.boxi.engine.Matcher
 import cl.smartboxconnect.boxi.engine.Text
 import cl.smartboxconnect.boxi.engine.model.BotConfig
-import java.time.LocalDate
 import java.time.ZoneId
 
 /**
@@ -83,7 +82,7 @@ object AgendaBot {
         val visit = a.activeVisitOf(contact)
         if (visit != null) {
             if (Matcher.isHumanRequest(cfg, text)) return null
-            val today = LocalDate.now(zone).toString()
+            val today = Agenda.today(now, zone)
             return when {
                 msg in CANCEL_WORDS && visit.day <= today -> todayChange(visit, "cancelar")
                 msg in CANCEL_WORDS -> {

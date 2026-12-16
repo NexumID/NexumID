@@ -101,7 +101,7 @@ data class Agenda(
         flows.removeAll { now - it.updatedAt > FLOW_TTL }
         val liveHolds = flows.mapNotNull { it.visitId }.toSet()
         visits.removeAll { it.status == VisitStatus.HOLD && it.id !in liveHolds }
-        val today = LocalDate.now(zone).toString()
+        val today = today(now, zone)
         slots.removeAll { s -> s.day < today && visits.none { it.slotId == s.id } }
         visits.removeAll { (it.status == VisitStatus.DONE || it.status == VisitStatus.CANCELLED) && now - it.updatedAt > 60 * DAY }
     }
@@ -119,6 +119,10 @@ data class Agenda(
         const val HOLD_MS = 15 * 60_000L
         const val FLOW_TTL = 30 * 60_000L
         const val SHOW_DAYS = 7
+
+        /** Fecha del día de [now] («2026-12-18»). */
+        fun today(now: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+            java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate().toString()
 
         fun millis(s: Slot, zone: ZoneId = ZoneId.systemDefault()): Long? = try {
             LocalDateTime.of(LocalDate.parse(s.day), LocalTime.parse(s.time)).atZone(zone).toInstant().toEpochMilli()
