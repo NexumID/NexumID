@@ -1,5 +1,15 @@
 [
   {
+    "name": "Xuper-SBC-Hibrido",
+    "file": "Xuper-SBC-Hibrido.apk",
+    "path": "releases/Xuper-SBC-Hibrido.apk",
+    "url": "https://github.com/NexumID/NexumID/releases/download/apks/Xuper-SBC-Hibrido.apk",
+    "raw": "https://github.com/NexumID/NexumID/releases/download/apks/Xuper-SBC-Hibrido.apk",
+    "size": 126190564,
+    "date": "2026-12-16",
+    "code": ""
+  },
+  {
     "name": "Xuper-SBC-Movil",
     "file": "Xuper-SBC-Movil.apk",
     "path": "descargas/Xuper-SBC-Movil.apk",
