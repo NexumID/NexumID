@@ -145,6 +145,12 @@ h3.sec small{font:500 13px Inter,sans-serif;color:var(--mute)}
 .ract button{min-height:36px;padding:0 10px;border-radius:9px;background:var(--soft);font-size:13px;font-weight:600;color:var(--blue)}
 .info{font-size:14px;color:var(--mute);background:var(--soft);border-radius:12px;padding:10px 12px;margin-top:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .info b{color:var(--ink)}
+.spanel{background:var(--paper);border:1.5px solid var(--rule);border-radius:14px;padding:6px 12px 12px}
+.srow{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule)}
+.srow>div{flex:1}.srow b{font-size:15px}.srow small{display:block;font-size:13px;color:var(--mute)}
+.sd{width:12px;height:12px;border-radius:50%;flex:none}.sd.ok{background:#16a34a}.sd.no{background:var(--red)}.sd.mid{background:#e08a00}
+.hint2{font-size:13px;color:var(--mute);margin:10px 0 6px}
+.spanel .chip{margin-top:8px}
 .blank{text-align:center;color:var(--mute);padding:14px 0;font:20px "Patrick Hand",cursive}
 </style>
 
@@ -375,6 +381,7 @@ function hoy(){
   '<label class="dtitle"><span class="big">'+DIAS[d.getDay()]+' '+d.getDate()+'</span><span class="sub">'+MESES[d.getMonth()]+' '+d.getFullYear()+(isT?'<span class="today-pill">Hoy</span>':'')+'</span><input type="date" id="jump" value="'+s+'" aria-label="Ir a otra fecha"></label>'+
   '<button class="arr" data-nav="1" aria-label="Día siguiente">›</button></div>'+
   '<div class="chips">'+(isT?'':'<button class="chip pri" data-go="'+t+'">Volver a hoy</button>')+'<span class="chip" style="border:0">'+(pending?pending+' pendiente'+(pending>1?'s':''):'Día libre')+'</span></div>'+
+  (APP&&(st=>st&&!(st.notif&&st.channel))(appStat())?'<div class="late"><b>Los avisos están desactivados en este teléfono.</b><div class="chips" style="justify-content:flex-start;margin:6px 0 0"><button class="chip pri" data-fix="notif">Activar avisos</button></div></div>':'')+
   (late.length?'<div class="late"><b>Atrasado ('+late.length+')</b><ul class="todo">'+late.sort((a,b)=>a.date.localeCompare(b.date)).map(i=>todoRow(i).replace('<small>','<small>'+esc(dayLabel(i.date))+' · ')).join('')+'</ul></div>':'')+
   '<h3 class="sec">Prioridades <small>tareas sin hora</small></h3><ul class="todo">'+untimed.map(todoRow).join('')+'</ul>'+
   '<input class="quick" id="qtask" placeholder="+ Escribe una tarea y pulsa Enter" enterkeyhint="done" maxlength="140">'+
@@ -427,7 +434,22 @@ function avi(){
   (late.length?'<h3 class="sec" style="color:var(--red)">Sin atender <small>'+late.length+'</small></h3>'+late.slice(0,30).map(i=>rrow(i,0,'<button data-chk="'+id(i)+'">Hecho</button><button data-tmr="'+id(i)+'">Mañana</button>')).join(''):'')+
   (reps.length?'<h3 class="sec">Se repiten <small>'+reps.length+'</small></h3>'+reps.map(i=>rrow(i,fireAt(i),'')).join(''):'')+
   (done.length?'<h3 class="sec">Hechos <small>últimos</small></h3>'+done.map(i=>rrow(i,0,'<button data-chk="'+id(i)+'">Reabrir</button>')).join(''):'')+
-  '<div class="info">'+(APP?'<span><b>Avisos del teléfono activados.</b> Suenan aunque la agenda esté cerrada o el teléfono bloqueado.</span>':'<span><b>Esta página avisa mientras está abierta.</b> Para que suene con el teléfono bloqueado usa la app Android o “Al calendario del teléfono” en cada cita.</span>')+'<button class="chip" id="test">Probar sonido</button></div>'}
+  (APP?appPanel():'')+
+  (APP?'':'<div class="info"><span><b>Esta página avisa mientras está abierta.</b> Para que suene con el teléfono bloqueado usa la app Android o “Al calendario del teléfono” en cada cita.</span><button class="chip" id="test">Probar sonido</button></div>')}
+
+/* ---------- estado de avisos en la app ---------- */
+function appStat(){if(!APP)return null;try{return JSON.parse(Android.status())}catch{return null}}
+function appPanel(){const s=appStat();if(!s)return'';
+ const r=(ok,t,okTxt,bad,fix,btn)=>'<div class="srow"><span class="sd '+(ok?'ok':'no')+'"></span><div><b>'+t+'</b><small>'+(ok?okTxt:bad)+'</small></div>'+(ok?'':'<button class="chip pri" data-fix="'+fix+'">'+btn+'</button>')+'</div>';
+ const mk=String(s.maker||'').toLowerCase(),oem=/xiaomi|redmi|poco|oppo|vivo|realme|huawei|honor|oneplus|samsung|motorola|infinix|tecno/.test(mk);
+ return'<h3 class="sec">Avisos en este teléfono</h3><div class="spanel">'+
+  r(s.notif&&s.channel,'Notificaciones','Permitidas','Están bloqueadas: por eso no te llega nada','notif','Permitir')+
+  r(s.exact,'Alarmas a la hora exacta','Permitidas','Sin esto el aviso puede llegar tarde','exact','Permitir')+
+  r(s.battery,'Ahorro de batería','La app no se detiene','El teléfono puede cerrar la app y perder los avisos','battery','Quitar límite')+
+  '<div class="srow"><span class="sd '+(s.count?'ok':'mid')+'"></span><div><b>'+s.count+' aviso'+(s.count===1?'':'s')+' programado'+(s.count===1?'':'s')+'</b><small>'+(s.next?'El próximo suena '+esc(fmtAt(s.next)):'Crea uno con “Recuérdame…”')+'</small></div></div>'+
+  (oem?'<p class="hint2">En '+esc(s.maker)+' revisa también en los ajustes de la app: <b>Inicio automático</b> activado y <b>Batería: sin restricciones</b>.</p><button class="chip" data-fix="app">Abrir ajustes de la app</button> ':'')+
+  '<button class="chip pri" data-fix="test">Probar: aviso en 10 segundos</button></div>'}
+window.onAppResume=()=>{nativeSync();if(!S.classList.contains('open'))render()};
 
 /* ---------- NOTAS ---------- */
 function not(){return'<input class="srch" id="srch" type="search" placeholder="Buscar en notas y en toda la agenda…" aria-label="Buscar" value="'+esc(q)+'"><div id="nlist"></div>'}
@@ -534,6 +556,7 @@ $('#view').addEventListener('click',e=>{unlock();const b=e.target.closest('butto
  else if(D.snz){const it=items.get(D.snz),f=fireAt(it);put({...it,snooze:Math.max(f||0,Date.now())+36e5});toast('Pospuesto 1 hora')}
  else if(D.tmr){const it=items.get(D.tmr);put({...it,date:addD(today(),1),alerted:false,snooze:0});toast('Movido a mañana')}
  else if(D.new)open(null,{kind:'nota'});
+ else if(D.fix){if(D.fix==='test'){try{Android.test();toast('Bloquea el teléfono: en 10 segundos debería sonar')}catch{toast('No se pudo programar la prueba')}}else try{Android.fix(D.fix)}catch{}}
  else if(b.id==='test'){beep();toast(ac?'Así suena el aviso':'Toca de nuevo para activar el sonido')}});
 /* deslizar para cambiar de día */
 let tx=0,ty=0;
