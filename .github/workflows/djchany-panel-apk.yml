@@ -96,8 +96,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch -q origin djchany-build && git checkout -q -B djchany-build origin/djchany-build || git checkout -q --orphan djchany-build
-          git rm -rq --cached . 2>/dev/null || true
-          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           mkdir -p unsigned && cp "$RUNNER_TEMP/unsigned.apk" unsigned/djchany-panel-unsigned.apk
           git add unsigned && git commit -qm "APK sin firma ${GITHUB_SHA::7}" && git push -q origin djchany-build
 
