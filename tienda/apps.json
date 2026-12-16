@@ -99,6 +99,22 @@
       "tamano": "29.6 MB",
       "sha256": "e9fd1e4aded30b5c6bfa44ef4ea60026e9c76978a9ce1e90ca03f0e83f1d122b",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/bixplus.png?v=1797436349214"
+    },
+    {
+      "id": "youtube-premium-tv",
+      "nombre": "YouTube premium tv",
+      "version": "2.0.3",
+      "descripcion": "",
+      "categoria": "Streaming",
+      "plataforma": "tv",
+      "paquete": "",
+      "destacada": false,
+      "actualizado": "2026-12-16",
+      "archivo": "YouTube-premium-tv.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/YouTube-premium-tv.apk?v=42cc027cc5b3",
+      "tamano": "76.6 MB",
+      "sha256": "42cc027cc5b39312e7f09792dc7bc0301c3d00ed2c6e44ee5520c40d49722144",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/youtube-premium-tv.jpg?v=1797443523062"
     }
   ],
   "soporte": {
