@@ -1,0 +1,71 @@
+# Boxi Bot 5
+
+Asistente de WhatsApp de Smartboxconnect. Responde solo a tus clientes con un menú,
+palabras clave y submenús, y te avisa cuando alguien quiere hablar con una persona.
+
+## Cómo está ordenado
+
+```
+BoxiBot/
+├── gradle/libs.versions.toml   ← TODAS las versiones y dependencias, en un solo lugar
+├── core/
+│   ├── engine/   Motor de respuestas. Kotlin puro, sin Android.
+│   │   ├── model/BotConfig.kt      Configuración (horario, textos, a quién no responde)
+│   │   ├── model/BotOption.kt      Una respuesta o sub-opción
+│   │   ├── Matcher.kt              Decide qué responder a un mensaje
+│   │   ├── ReplyPlanner.kt         Suma silencios, submenús y «no repetir el menú»
+│   │   ├── CodeDetector.kt         Reconoce códigos de activación y MAC
+│   │   ├── EchoGuard.kt            Evita que Boxi se responda a sí mismo
+│   │   ├── ConfigCheck.kt          Avisa de números o palabras clave repetidas
+│   │   └── Defaults.kt             Textos de fábrica
+│   └── data/     Guardado en el teléfono
+│       ├── ConfigRepository.kt     Configuración (y copiar/pegar respaldo)
+│       ├── ConfigJson.kt           Formato JSON, compatible con Boxi 4.x
+│       ├── ChatStateStore.kt       Estado de cada cliente (callado, submenú…)
+│       └── ActivityLog.kt          «Lo último que hizo Boxi»
+└── app/
+    ├── service/  Lo que corre en segundo plano
+    │   ├── WhatsAppListener.kt     Lee notificaciones de WhatsApp y responde
+    │   ├── ChatWatcherService.kt   Sabe qué chat abres para callarse con ese cliente
+    │   ├── ReplySender.kt          Envía con el botón «Responder» de la notificación
+    │   ├── OwnerAlerts.kt          Avisos para ti
+    │   └── WhatsAppChat.kt         Cómo leer una notificación de WhatsApp
+    └── ui/       Pantallas
+        ├── home/       Inicio: estado, clientes que esperan, historial
+        ├── answers/    Respuestas: lista, editor de cada respuesta, textos fijos
+        ├── test/       Probar: chat de prueba con las mismas reglas reales
+        └── settings/   Ajustes: horario, bloqueados, avisos, respaldo, permisos
+```
+
+Las dependencias van en una sola dirección: `app → data → engine`.
+El motor no sabe nada de Android, por eso se puede probar en el computador.
+
+## Dónde cambiar cada cosa
+
+| Quiero…                                   | Dónde                                         |
+|-------------------------------------------|-----------------------------------------------|
+| Agregar o cambiar una respuesta           | En la app: pestaña **Respuestas** (sin código) |
+| Cambiar los textos de fábrica             | `core/engine/.../Defaults.kt`                 |
+| Cambiar cómo se elige la respuesta        | `core/engine/.../Matcher.kt`                  |
+| Cambiar cuándo Boxi se calla              | `core/engine/.../ReplyPlanner.kt`             |
+| Actualizar una librería                   | `gradle/libs.versions.toml`                   |
+| Cambiar colores                           | `app/src/main/res/values/colors.xml`          |
+
+## Compilar
+
+**AndroidIDE (en el teléfono):** abre la carpeta `BoxiBot` y toca *Build → Assemble debug*.
+La APK queda en `app/build/outputs/apk/debug/`.
+
+**Computador:** `./gradlew assembleDebug`
+Pruebas del motor: `./gradlew :core:engine:test`
+
+Requisitos: JDK 17. Android 8.0 o superior en el teléfono.
+
+## Pasar la configuración del Boxi Bot 4.x
+
+1. En el Boxi anterior: *Editar respuestas → Respaldo → Copiar configuración*.
+2. En Boxi 5: *Ajustes → Respaldo → Pegar configuración copiada*.
+3. Desinstala o apaga el Boxi anterior: si los dos están activos, el cliente recibe dos respuestas.
+
+Los datos de la agenda que vengan en la configuración copiada se guardan sin cambios,
+aunque esta versión todavía no tiene la agenda de visitas.

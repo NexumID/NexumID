@@ -1,0 +1,218 @@
+package cl.smartboxconnect.boxi.service
+
+import android.app.Notification
+import android.app.PendingIntent
+import android.content.ComponentName
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.Parcelable
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import cl.smartboxconnect.boxi.Boxi
+import cl.smartboxconnect.boxi.engine.MatchResult
+import cl.smartboxconnect.boxi.engine.Plan
+import cl.smartboxconnect.boxi.engine.ReplyKind
+import cl.smartboxconnect.boxi.engine.ReplyPlanner
+import cl.smartboxconnect.boxi.engine.model.BotConfig
+
+/**
+ * Lee las notificaciones de WhatsApp y responde con el botón «Responder».
+ * La decisión de qué contestar la toma [ReplyPlanner]; aquí solo se lee el
+ * mensaje, se espera un momento y se envía.
+ */
+class WhatsAppListener : NotificationListenerService() {
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val seen = LinkedHashSet<String>()
+    private val lastBotAction = HashMap<String, Long>()
+    private val pending = HashMap<String, Runnable>()
+    private val pendingPause = HashMap<String, Runnable>()
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        try {
+            handle(sbn)
+        } catch (e: Exception) {
+            Boxi.log.add("Boxi", "", "Error: ${e.javaClass.simpleName}")
+        }
+    }
+
+    override fun onListenerDisconnected() {
+        try {
+            requestRebind(ComponentName(this, WhatsAppListener::class.java))
+        } catch (_: Exception) {
+        }
+    }
+
+    // ───────────── Mensaje nuevo ─────────────
+
+    private fun handle(sbn: StatusBarNotification) {
+        if (!WhatsAppChat.isWhatsApp(sbn)) return
+        val cfg = Boxi.config.get()
+        if (!cfg.enabled) return
+
+        val n = sbn.notification
+        if ((n.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
+        if (n.category == Notification.CATEGORY_CALL || n.category == "missed_call") return
+        if (WhatsAppChat.isSpecial(sbn, n)) return
+        if (WhatsAppChat.isGroup(sbn, n) && !cfg.groups) return
+
+        val extras = n.extras
+        val name = WhatsAppChat.contactOf(extras) ?: return
+        if (cfg.skips(name)) return
+
+        ReplySender.remember(name, n)
+        pendingPause.remove(name)?.let { handler.removeCallbacks(it) }
+
+        // El último mensaje del chat
+        var postTime = sbn.postTime
+        val text: String
+        val messages = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+        val last = messages?.lastOrNull() as? Bundle
+        if (messages != null && last != null) {
+            if (cfg.pauseWhenIOpen) noticeYourMessages(cfg, name, extras, messages)
+            if (WhatsAppChat.isMine(extras, last)) return
+            text = last.getCharSequence("text")?.toString() ?: return
+            last.getLong("time", 0).takeIf { it > 0 }?.let { postTime = it }
+        } else {
+            text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: return
+        }
+        if (text.isBlank()) return
+        val now = System.currentTimeMillis()
+        if (now - postTime > MAX_AGE_MS) return
+
+        // WhatsApp repite la misma notificación varias veces: se responde una sola.
+        val key = "${WhatsAppChat.shortcutId(n) ?: name}|$postTime|$text"
+        if (!seen.add(key)) return
+        while (seen.size > 300) seen.remove(seen.first())
+
+        when (val plan = ReplyPlanner.plan(cfg, text, cfg.isOpen(), Boxi.state.stateOf(name), now)) {
+            is Plan.Skip -> Unit
+
+            is Plan.Code -> {
+                pending.remove(name)?.let { handler.removeCallbacks(it) }
+                Boxi.state.pause(name, cfg.pauseHours)
+                Boxi.state.clearSub(name)
+                Boxi.log.add(name, text, plan.result.label + " · Boxi no respondió, te toca a ti")
+                if (cfg.alertMe) OwnerAlerts.show(this, "📩 $name te mandó un código", text, name, n.contentIntent)
+            }
+
+            is Plan.Send -> {
+                if (plan.closeSub) Boxi.state.clearSub(name)
+                val action = ReplySender.replyAction(n) ?: return
+                lastBotAction[name] = now
+                pending.remove(name)?.let { handler.removeCallbacks(it) }
+                val job = Runnable { deliver(name, plan.result, text, action, n.contentIntent) }
+                pending[name] = job
+                // Una pausa corta: si abres el chat justo ahora, Boxi no se mete.
+                handler.postDelayed(job, REPLY_DELAY_MS)
+            }
+        }
+    }
+
+    private fun deliver(name: String, r: MatchResult, text: String, action: Notification.Action, chat: PendingIntent?) {
+        pending.remove(name)
+        val cfg = Boxi.config.get()
+        val state = Boxi.state
+        if (r.kind != ReplyKind.HUMAN && state.isPaused(name)) {
+            Boxi.log.add(name, text, "Abriste el chat antes de que Boxi respondiera · no respondió")
+            return
+        }
+        Boxi.echo.rememberSent(r.reply)
+        val ok = ReplySender.send(this, action, r.reply)
+        lastBotAction[name] = System.currentTimeMillis()
+        if (!ok) {
+            Boxi.log.add(name, text, "No se pudo responder")
+            return
+        }
+
+        if (r.kind == ReplyKind.MENU || r.kind == ReplyKind.MENU_ASKED) state.setLastMenu(name)
+        val sub = r.openSub
+        if (sub != null) state.setSub(name, sub, r.kind == ReplyKind.SUB_AGAIN) else state.clearSub(name)
+
+        val shortLabel = r.label.replace(Regex(" \\(.*\\)$"), "")
+        when {
+            r.kind == ReplyKind.HUMAN -> {
+                state.setHumanAck(name)
+                state.pause(name, cfg.pauseHours)
+                Boxi.log.add(name, text, r.label + " · te toca a ti")
+                if (cfg.alertMe) OwnerAlerts.show(this, "🙋 $name quiere hablar con una persona", text, name, chat)
+            }
+            r.quiet -> {
+                state.pause(name, FOREVER_HOURS)
+                Boxi.log.add(name, text, r.label + " · Boxi no le vuelve a responder")
+                if (cfg.alertMe) OwnerAlerts.show(this, "🙋 $name: $shortLabel", text, name, chat)
+            }
+            r.handoff -> {
+                state.pause(name, cfg.pauseHours)
+                Boxi.log.add(name, text, r.label + " · te toca a ti")
+                if (cfg.alertMe) OwnerAlerts.show(this, "🙋 $name: $shortLabel", text, name, chat)
+            }
+            else -> Boxi.log.add(name, text, r.label)
+        }
+    }
+
+    // ───────────── Tú le escribiste al cliente ─────────────
+
+    /** Si en el chat hay mensajes tuyos recientes (no de Boxi), Boxi se calla con ese cliente. */
+    private fun noticeYourMessages(cfg: BotConfig, name: String, extras: Bundle, messages: Array<Parcelable>) {
+        var latest = 0L
+        for (m in messages) {
+            if (m !is Bundle || !WhatsAppChat.isMine(extras, m)) continue
+            val t = m.getCharSequence("text")?.toString() ?: continue
+            if (Boxi.echo.isBoxiText(cfg, t)) continue
+            latest = maxOf(latest, m.getLong("time", 0))
+        }
+        if (latest == 0L) return
+        val until = latest + cfg.pauseHours * HOUR_MS
+        if (until <= System.currentTimeMillis()) return
+        val wasPaused = Boxi.state.isPaused(name)
+        Boxi.state.pauseUntil(name, until)
+        if (!wasPaused && !cfg.isBlocked(name)) Boxi.log.add(name, "", "Le escribiste tú · Boxi se calla ${cfg.pauseHours} h")
+    }
+
+    // ───────────── Abriste el chat ─────────────
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: NotificationListenerService.RankingMap, reason: Int) {
+        try {
+            if (!WhatsAppChat.isWhatsApp(sbn)) return
+            val n = sbn.notification
+            if ((n.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
+            // Tocaste la notificación (1) o WhatsApp la quitó porque abriste el chat (8, 9).
+            if (reason != NotificationListenerService.REASON_CLICK && reason != NotificationListenerService.REASON_APP_CANCEL &&
+                reason != NotificationListenerService.REASON_APP_CANCEL_ALL) return
+            val cfg = Boxi.config.get()
+            if (!cfg.enabled || !cfg.pauseWhenIOpen) return
+            if (WhatsAppChat.isSpecial(sbn, n)) return
+            if (WhatsAppChat.isGroup(sbn, n) && !cfg.groups) return
+            val name = WhatsAppChat.contactOf(n.extras) ?: return
+            if (cfg.skips(name) || Boxi.state.isPaused(name)) return
+            // Si Boxi acaba de responder, WhatsApp borra la notificación por eso, no porque la abriste.
+            lastBotAction[name]?.let { if (System.currentTimeMillis() - it < 30_000) return }
+
+            val hours = cfg.pauseHours
+            val job = Runnable {
+                pendingPause.remove(name)
+                if (Boxi.state.isPaused(name)) return@Runnable
+                Boxi.state.pause(name, hours)
+                Boxi.log.add(name, "", "Abriste el chat · Boxi se calla $hours h")
+                OwnerAlerts.cancel(this, name)
+            }
+            pendingPause.remove(name)?.let { handler.removeCallbacks(it) }
+            if (reason == NotificationListenerService.REASON_CLICK) {
+                job.run()
+            } else {
+                pendingPause[name] = job
+                handler.postDelayed(job, 4_000)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private companion object {
+        const val REPLY_DELAY_MS = 1_500L
+        const val MAX_AGE_MS = 3 * 60_000L
+        const val HOUR_MS = 3_600_000L
+        const val FOREVER_HOURS = 24 * 365
+    }
+}

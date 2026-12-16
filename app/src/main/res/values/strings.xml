@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Boxi Bot</string>
+    <string name="nav_home">Inicio</string>
+    <string name="nav_answers">Respuestas</string>
+    <string name="nav_test">Probar</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="watcher_label">Boxi Bot: saber qué chat abro</string>
+    <string name="watcher_description">Boxi solo mira el nombre del chat que abres en WhatsApp para dejar de responderle a ese cliente mientras lo atiendes. No lee tus mensajes ni otras apps.</string>
+</resources>

@@ -1,0 +1,41 @@
+# ─────────────────────────────────────────────────────────────
+#  Todas las versiones y dependencias del proyecto en un solo lugar.
+#  Para actualizar una librería, cambia solo su número aquí.
+# ─────────────────────────────────────────────────────────────
+
+[versions]
+agp = "8.2.2"
+kotlin = "1.9.22"
+
+compileSdk = "34"
+targetSdk = "34"
+minSdk = "26"
+
+androidxCore = "1.12.0"
+appcompat = "1.6.1"
+activity = "1.8.2"
+fragment = "1.6.2"
+
+material = "1.11.0"
+
+junit = "4.13.2"
+
+[libraries]
+androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
+androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
+androidx-activity-ktx = { module = "androidx.activity:activity-ktx", version.ref = "activity" }
+androidx-fragment-ktx = { module = "androidx.fragment:fragment-ktx", version.ref = "fragment" }
+
+material = { module = "com.google.android.material:material", version.ref = "material" }
+
+junit = { module = "junit:junit", version.ref = "junit" }
+
+[bundles]
+# Lo que necesita cualquier pantalla
+ui = ["androidx-core-ktx", "androidx-appcompat", "androidx-activity-ktx", "androidx-fragment-ktx", "material"]
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

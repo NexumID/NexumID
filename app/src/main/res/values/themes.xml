@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.Boxi" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/boxi_blue</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorPrimaryContainer">@color/boxi_blue_dark</item>
+        <item name="colorOnPrimaryContainer">@color/boxi_blue_soft</item>
+        <item name="colorSecondary">@color/boxi_green</item>
+        <item name="colorSecondaryContainer">@color/boxi_blue_dark</item>
+        <item name="colorOnSecondaryContainer">@color/boxi_text</item>
+        <item name="colorError">@color/boxi_red</item>
+        <item name="android:colorBackground">@color/boxi_bg</item>
+        <item name="colorSurface">@color/boxi_surface</item>
+        <item name="colorSurfaceContainer">@color/boxi_surface</item>
+        <item name="colorSurfaceVariant">@color/boxi_surface_high</item>
+        <item name="colorOnSurface">@color/boxi_text</item>
+        <item name="colorOnSurfaceVariant">@color/boxi_text_muted</item>
+        <item name="colorOutline">@color/boxi_outline</item>
+        <item name="android:statusBarColor">@color/boxi_bg</item>
+        <item name="android:navigationBarColor">@color/boxi_surface</item>
+        <item name="materialCardViewStyle">@style/Boxi.Card</item>
+    </style>
+
+    <!-- Tarjeta de sección -->
+    <style name="Boxi.Card" parent="Widget.Material3.CardView.Filled">
+        <item name="cardBackgroundColor">@color/boxi_surface</item>
+        <item name="cardCornerRadius">18dp</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="strokeColor">@color/boxi_outline</item>
+    </style>
+
+    <!-- Títulos y textos -->
+    <style name="Boxi.Title" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textColor">@color/boxi_text</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Boxi.Help" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textColor">@color/boxi_text_muted</item>
+    </style>
+
+    <style name="Boxi.Body" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textColor">@color/boxi_text</item>
+    </style>
+
+    <!-- Campos de texto -->
+    <style name="Boxi.Field" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">12dp</item>
+        <item name="boxCornerRadiusTopEnd">12dp</item>
+        <item name="boxCornerRadiusBottomStart">12dp</item>
+        <item name="boxCornerRadiusBottomEnd">12dp</item>
+    </style>
+</resources>
