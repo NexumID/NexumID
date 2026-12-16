@@ -94,6 +94,8 @@ class HomeFragment : Fragment() {
         binding.statusHelp.text = when {
             !cfg.enabled -> "Enciéndelo para que conteste a tus clientes."
             missing -> "Dale permiso para leer las notificaciones."
+            cfg.pauseWhenIOpen && !Setup.watcherOn(ctx) ->
+                "⚠️ No sabe qué chats abres: si atiendes a alguien, Boxi podría responderle igual."
             cfg.isOpen() -> "Horario de atención: ${cfg.hoursText()}"
             else -> "Fuera de horario (${cfg.hoursText()}). Boxi responde igual y avisa."
         }
@@ -139,7 +141,8 @@ class HomeFragment : Fragment() {
             }
             Setup.Step.CHAT_WATCHER -> {
                 binding.setupTitle.text = "Paso 2: que Boxi sepa qué chat abres"
-                binding.setupText.text = "Así, cuando abres el chat de un cliente para atenderlo, Boxi deja de responderle. " +
+                binding.setupText.text = "Sin esto, Boxi solo se calla si abres el chat desde la notificación. " +
+                    "Actívalo para que deje de responderle a un cliente apenas entras a su chat o le escribes. " +
                     "Solo mira el nombre del chat: no lee tus mensajes ni otras apps.\n\n" +
                     "Toca el botón → «Apps instaladas» → «Boxi Bot: saber qué chat abro» → actívalo."
                 binding.setupPrimary.text = "Activar"
@@ -148,7 +151,7 @@ class HomeFragment : Fragment() {
                 }
                 binding.setupSecondary.isVisible = true
                 binding.setupSecondary.text = "Ahora no"
-                binding.setupSecondary.setOnClickListener { Setup.mark(ctx, "watcher_skip"); render() }
+                binding.setupSecondary.setOnClickListener { Setup.skipWatcherForToday(ctx); render() }
             }
             Setup.Step.NOTIFY -> {
                 binding.setupTitle.text = "Paso 3: avisos para ti"

@@ -19,7 +19,7 @@ object ConfigJson {
     private val KNOWN = setOf(
         "version", "enabled", "groups", "intro", "outro", "footer", "options", "humanWords", "humanReply",
         "alertMe", "openAt", "closeAt", "sundays", "onlyUnsaved", "blocked", "pauseHours", "menuCooldownMin",
-        "pauseWhenIOpen", "codesToMe", "thanksOn", "thanks", "afterAttendedHours",
+        "pauseWhenIOpen", "openChatHours", "codesToMe", "thanksOn", "thanks", "afterAttendedHours",
         "agendaOn", "agendaCode", "agendaTitle", "agendaKeywords",
     )
 
@@ -42,6 +42,7 @@ object ConfigJson {
         o.put("pauseHours", c.pauseHours)
         o.put("menuCooldownMin", c.menuCooldownMin)
         o.put("pauseWhenIOpen", c.pauseWhenIOpen)
+        o.put("openChatHours", c.openChatHours)
         o.put("codesToMe", c.codesToMe)
         o.put("thanksOn", c.thanksOn)
         o.put("thanks", c.thanks)
@@ -75,6 +76,7 @@ object ConfigJson {
             pauseHours = o.optInt("pauseHours", 3),
             menuCooldownMin = o.optInt("menuCooldownMin", 10),
             pauseWhenIOpen = o.optBoolean("pauseWhenIOpen", true),
+            openChatHours = o.optInt("openChatHours", 3),
             codesToMe = o.optBoolean("codesToMe", true),
             thanksOn = o.optBoolean("thanksOn", true),
             thanks = o.optString("thanks", d.thanks),

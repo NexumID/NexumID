@@ -201,11 +201,11 @@ class WhatsAppListener : NotificationListenerService() {
             latest = maxOf(latest, m.getLong("time", 0))
         }
         if (latest == 0L) return
-        val until = latest + cfg.pauseHours * HOUR_MS
+        val until = latest + cfg.openChatHours * HOUR_MS
         if (until <= System.currentTimeMillis()) return
         val wasPaused = Boxi.state.isPaused(name)
         Boxi.state.pauseUntil(name, until)
-        if (!wasPaused && !cfg.isBlocked(name)) Boxi.log.add(name, "", "Le escribiste tú · Boxi se calla ${cfg.pauseHours} h")
+        if (!wasPaused && !cfg.isBlocked(name)) Boxi.log.add(name, "", "Le escribiste tú · Boxi se calla ${cfg.openChatHours} h")
     }
 
     // ───────────── Abriste el chat ─────────────
@@ -227,7 +227,7 @@ class WhatsAppListener : NotificationListenerService() {
             // Si Boxi acaba de responder, WhatsApp borra la notificación por eso, no porque la abriste.
             lastBotAction[name]?.let { if (System.currentTimeMillis() - it < 30_000) return }
 
-            val hours = cfg.pauseHours
+            val hours = cfg.openChatHours
             val job = Runnable {
                 pendingPause.remove(name)
                 if (Boxi.state.isPaused(name)) return@Runnable

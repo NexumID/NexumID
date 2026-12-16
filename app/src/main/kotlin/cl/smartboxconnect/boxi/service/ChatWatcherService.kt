@@ -4,24 +4,29 @@ import android.accessibilityservice.AccessibilityService
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import cl.smartboxconnect.boxi.Boxi
+import cl.smartboxconnect.boxi.engine.model.BotConfig
 
 /**
  * Mira solo el NOMBRE del chat que tienes abierto en WhatsApp (no lee mensajes ni otras apps).
- * Cuando abres el chat de un cliente, o le escribes, Boxi se calla con él unas horas.
+ *
+ * Boxi se calla [BotConfig.openChatHours] horas con un cliente cuando:
+ *  - abres su chat,
+ *  - escribes en la caja de texto de su chat, o
+ *  - tocas «Enviar».
  */
 class ChatWatcherService : AccessibilityService() {
 
     private var lastCheck = 0L
     private var lastName: String? = null
     private var lastPause = 0L
-    private var lastSendLog = 0L
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val pkg = event.packageName?.toString() ?: return
         if (pkg !in WhatsAppChat.PACKAGES) return
         try {
             when (event.eventType) {
-                AccessibilityEvent.TYPE_VIEW_CLICKED -> onClick(event, pkg)
+                AccessibilityEvent.TYPE_VIEW_CLICKED,
+                AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> onTyping(event, pkg)
                 AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
                 AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> onScreenChanged(pkg)
             }
@@ -31,56 +36,62 @@ class ChatWatcherService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
-    /** Abriste un chat. */
+    /** Abriste un chat (o sigues en él). */
     private fun onScreenChanged(pkg: String) {
         val now = System.currentTimeMillis()
         if (now - lastCheck < 1_500) return
         lastCheck = now
-        val cfg = Boxi.config.get()
-        if (!cfg.enabled || !cfg.pauseWhenIOpen) return
         val name = openChatName(rootInActiveWindow ?: return, pkg) ?: return
-        if (cfg.skips(name)) return
-        if (name == lastName && now - lastPause < 60_000) return
-        lastName = name
-        lastPause = now
-        if (Boxi.state.isPaused(name)) return
-        Boxi.state.pause(name, cfg.pauseHours)
-        Boxi.log.add(name, "", "Abriste el chat · Boxi se calla ${cfg.pauseHours} h")
-        OwnerAlerts.cancel(this, name)
+        silence(name, "Abriste el chat")
     }
 
-    /** Tocaste «Enviar» en un chat: le escribiste tú. */
-    private fun onClick(event: AccessibilityEvent, pkg: String) {
-        val id = event.source?.viewIdResourceName ?: return
-        if (id != "$pkg:id/send") return
-        val cfg = Boxi.config.get()
-        if (!cfg.enabled || !cfg.pauseWhenIOpen) return
+    /** Escribiste en la caja de texto o tocaste «Enviar» dentro de un chat. */
+    private fun onTyping(event: AccessibilityEvent, pkg: String) {
+        val source = event.source
+        val id = source?.viewIdResourceName.orEmpty()
+        val desc = source?.contentDescription?.toString().orEmpty().lowercase()
+        val isSend = id.endsWith(":id/send") || desc == "enviar" || desc == "send"
+        val isEntry = event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED &&
+            (id.endsWith(":id/entry") || source?.isEditable == true)
+        if (!isSend && !isEntry) return
         val name = openChatName(rootInActiveWindow ?: return, pkg) ?: return
-        if (cfg.skips(name)) return
-        Boxi.state.pause(name, cfg.pauseHours)
+        silence(name, "Le escribiste tú")
+    }
+
+    /**
+     * Calla a Boxi con este cliente. Si ya estaba callado, alarga el silencio a
+     * [BotConfig.openChatHours] desde ahora (sin acortar uno más largo, como «Ya lo atendí» pendiente).
+     */
+    private fun silence(name: String, why: String) {
+        val cfg = Boxi.config.get()
+        if (!cfg.enabled || !cfg.pauseWhenIOpen || cfg.skips(name)) return
         val now = System.currentTimeMillis()
-        if (now - lastSendLog > 600_000 || name != lastName) {
-            lastSendLog = now
-            lastName = name
-            Boxi.log.add(name, "", "Le escribiste tú · Boxi se calla ${cfg.pauseHours} h")
+        // Mientras sigues en el mismo chat, se renueva como máximo una vez por minuto.
+        if (name == lastName && now - lastPause < 60_000) return
+        val wasPaused = Boxi.state.isPaused(name)
+        lastName = name
+        lastPause = now
+        Boxi.state.pause(name, cfg.openChatHours)
+        if (!wasPaused) {
+            Boxi.log.add(name, "", "$why · Boxi se calla ${cfg.openChatHours} h")
+            OwnerAlerts.cancel(this, name)
         }
     }
 
     /** Nombre del chat abierto, o null si no estás dentro de un chat. */
     private fun openChatName(root: AccessibilityNodeInfo, pkg: String): String? {
-        // Solo dentro de un chat existe la caja para escribir.
-        if (!has(root, "$pkg:id/entry")) return null
-        for (id in listOf("conversation_contact_name_text", "conversation_title", "conversation_contact_name")) {
+        // El nombre arriba del chat. WhatsApp ha usado estos ids en distintas versiones.
+        for (id in NAME_IDS) {
             firstText(root.findAccessibilityNodeInfosByViewId("$pkg:id/$id"))?.let { return it }
         }
+        // Si no, el primer texto de la barra superior, pero solo si hay caja para escribir (estás en un chat).
+        val inChat = ENTRY_IDS.any { root.findAccessibilityNodeInfosByViewId("$pkg:id/$it").isNotEmpty() }
+        if (!inChat) return null
         for (bar in root.findAccessibilityNodeInfosByViewId("$pkg:id/toolbar")) {
             firstTextInside(bar, 0)?.let { return it }
         }
         return null
     }
-
-    private fun has(root: AccessibilityNodeInfo, id: String) =
-        root.findAccessibilityNodeInfosByViewId(id).isNotEmpty()
 
     private fun firstText(nodes: List<AccessibilityNodeInfo>): String? =
         nodes.firstNotNullOfOrNull { clean(it.text) }
@@ -94,6 +105,13 @@ class ChatWatcherService : AccessibilityService() {
 
     private fun clean(text: CharSequence?): String? {
         val t = text?.toString()?.trim().orEmpty()
-        return if (t.isEmpty() || t == "WhatsApp" || t == "WhatsApp Business") null else t
+        return if (t.isEmpty() || t == "WhatsApp" || t == "WhatsApp Business" || t in STATUS_WORDS) null else t
+    }
+
+    private companion object {
+        val NAME_IDS = listOf("conversation_contact_name", "conversation_contact_name_text", "conversation_title")
+        val ENTRY_IDS = listOf("entry", "conversation_entry", "text_entry")
+        /** Textos de la barra que no son el nombre del cliente. */
+        val STATUS_WORDS = setOf("en línea", "escribiendo…", "escribiendo...", "online", "typing…", "grabando audio…")
     }
 }

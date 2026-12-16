@@ -35,6 +35,8 @@ data class BotConfig(
     var pauseHours: Int = 3,
     var menuCooldownMin: Int = 10,
     var pauseWhenIOpen: Boolean = true,
+    /** Horas que Boxi se calla cuando abres el chat de un cliente o le escribes tú. */
+    var openChatHours: Int = 3,
     var codesToMe: Boolean = true,
 
     // ── Después de atender ──

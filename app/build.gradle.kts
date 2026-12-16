@@ -12,8 +12,8 @@ android {
         applicationId = "cl.smartboxconnect.boxi"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 510
-        versionName = "5.1.0"
+        versionCode = 511
+        versionName = "5.1.1"
     }
 
     buildTypes {

@@ -316,7 +316,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/gap"
                     android:hint="Horas que Boxi se queda callado con ese cliente"
-                    app:helperText="También aplica cuando abres su chat o le escribes tú.">
+                    app:helperText="Cuando pide una persona, manda un código o elige una respuesta «Lo atiendo yo».">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/pauseHours"
@@ -416,6 +416,23 @@
                     android:layout_marginTop="8dp"
                     android:text="Si abro el chat de un cliente o le escribo, Boxi deja de responderle"
                     android:textColor="@color/boxi_text" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Boxi.Field"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/gap"
+                    android:hint="Horas que Boxi se calla al abrir o escribir en un chat"
+                    app:helperText="Se cuenta desde la última vez que abres el chat o le escribes.">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/openChatHours"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="number"
+                        android:maxLength="3" />
+                </com.google.android.material.textfield.TextInputLayout>
+
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/codesToMe"

@@ -74,6 +74,7 @@ class SettingsFragment : Fragment() {
         thanks.setText(c.thanks)
         afterAttendedHours.setText(c.afterAttendedHours.toString())
         pauseWhenIOpen.isChecked = c.pauseWhenIOpen
+        openChatHours.setText(c.openChatHours.toString())
         codesToMe.isChecked = c.codesToMe
         menuCooldown.setText(c.menuCooldownMin.toString())
         agendaOn.isChecked = c.agendaOn
@@ -98,6 +99,7 @@ class SettingsFragment : Fragment() {
         thanks.onTextChanged { v -> change { it.thanks = v } }
         afterAttendedHours.onNumber(0) { v -> change { it.afterAttendedHours = v } }
         pauseWhenIOpen.onToggle { v -> change { it.pauseWhenIOpen = v } }
+        openChatHours.onNumber(1) { v -> change { it.openChatHours = v } }
         codesToMe.onToggle { v -> change { it.codesToMe = v } }
         menuCooldown.onNumber(0) { v -> change { it.menuCooldownMin = v } }
         agendaOn.onToggle { v -> change { it.agendaOn = v } }

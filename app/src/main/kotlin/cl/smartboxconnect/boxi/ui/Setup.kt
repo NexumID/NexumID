@@ -29,12 +29,16 @@ object Setup {
         return when {
             otherBots(c).isNotEmpty() && !p.getBoolean("others_ok", false) -> Step.OLD_APPS
             !hasNotificationAccess(c) -> Step.NOTIFICATION_ACCESS
-            !watcherOn(c) && !p.getBoolean("watcher_skip", false) -> Step.CHAT_WATCHER
+            !watcherOn(c) && System.currentTimeMillis() - p.getLong("watcher_skip_at", 0) > 24 * 3_600_000L -> Step.CHAT_WATCHER
             needsNotifyPermission(c) && !p.getBoolean("notify_asked", false) -> Step.NOTIFY
             !ignoresBattery(c) && !p.getBoolean("battery_asked", false) -> Step.BATTERY
             else -> null
         }
     }
+
+    /** «Ahora no» del paso de accesibilidad: se vuelve a pedir al día siguiente. */
+    fun skipWatcherForToday(c: Context) =
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("watcher_skip_at", System.currentTimeMillis()).apply()
 
     fun mark(c: Context, key: String) =
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(key, true).apply()
