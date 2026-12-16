@@ -86,6 +86,21 @@ jobs:
           name: djchany-panel
           path: out/*.apk
 
+      # Sin secretos: deja el APK sin firma en la rama djchany-build para firmarlo fuera de GitHub.
+      - name: Dejar APK sin firma en rama djchany-build
+        if: env.SIGNED == '0'
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          cp out/*.apk "$RUNNER_TEMP/unsigned.apk"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q origin djchany-build && git checkout -q -B djchany-build origin/djchany-build || git checkout -q --orphan djchany-build
+          git rm -rq --cached . 2>/dev/null || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          mkdir -p unsigned && cp "$RUNNER_TEMP/unsigned.apk" unsigned/djchany-panel-unsigned.apk
+          git add unsigned && git commit -qm "APK sin firma ${GITHUB_SHA::7}" && git push -q origin djchany-build
+
       - name: Release (solo con tag djchany-v*)
         if: startsWith(github.ref, 'refs/tags/djchany-v') && env.SIGNED == '1'
         uses: softprops/action-gh-release@v2
