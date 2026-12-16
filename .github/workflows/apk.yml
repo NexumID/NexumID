@@ -81,6 +81,6 @@ jobs:
           cp out/BoxiBot.apk apk/BoxiBot.apk
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apk/BoxiBot.apk
+          git add -f apk/BoxiBot.apk
           git commit -qm "APK Boxi Bot 5 (compilación ${{ github.run_number }}) [skip ci]"
           git push -q origin HEAD:${{ github.ref_name }}
