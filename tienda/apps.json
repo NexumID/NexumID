@@ -83,6 +83,22 @@
       "tamano": "28.6 MB",
       "sha256": "7b97f4bbcf64b7b8fa98c2a20ef709d14d980fb473692e5dd71d2a390c3620a1",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/bix-plus-sbc.png?v=1797435184138"
+    },
+    {
+      "id": "bixplus",
+      "nombre": "BIXPLUS",
+      "version": "1.59.1",
+      "descripcion": "Aplicación modificada por Smartboxconnect",
+      "categoria": "Streaming",
+      "plataforma": "movil",
+      "paquete": "",
+      "destacada": true,
+      "actualizado": "2026-12-16",
+      "archivo": "BIXPLUS.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/BIXPLUS.apk?v=e9fd1e4aded3",
+      "tamano": "29.6 MB",
+      "sha256": "e9fd1e4aded30b5c6bfa44ef4ea60026e9c76978a9ce1e90ca03f0e83f1d122b",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/bixplus.png?v=1797436349214"
     }
   ],
   "soporte": {
