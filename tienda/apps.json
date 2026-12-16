@@ -67,6 +67,22 @@
       "tamano": "28.5 MB",
       "sha256": "63437b0781339e5ec5a9fb571335f3ce953421745c0f5cb679d1c56af9a01c05",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/chiletv.png?v=1797432735223"
+    },
+    {
+      "id": "bix-plus-sbc",
+      "nombre": "bix plus sbc",
+      "version": "1.48",
+      "descripcion": "Aplicación modificada por Smartboxconnect",
+      "categoria": "Streaming",
+      "plataforma": "tv",
+      "paquete": "",
+      "destacada": false,
+      "actualizado": "2026-12-16",
+      "archivo": "bix-plus-sbc.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/bix-plus-sbc.apk?v=7b97f4bbcf64",
+      "tamano": "28.6 MB",
+      "sha256": "7b97f4bbcf64b7b8fa98c2a20ef709d14d980fb473692e5dd71d2a390c3620a1",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/bix-plus-sbc.png?v=1797435184138"
     }
   ],
   "soporte": {
