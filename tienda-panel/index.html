@@ -99,8 +99,8 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
       <div><label for="ver">Versión</label><input id="ver" placeholder="1.0.0"></div>
       <div><label for="cat">Categoría</label><input id="cat" list="cats" placeholder="TV en vivo"><datalist id="cats"></datalist></div>
       <div><label for="pla">Dónde aparece</label><select id="pla"><option value="todas">TV Box y celular</option><option value="tv">Solo TV Box</option><option value="movil">Solo celular</option></select></div>
-      <div><label for="paq">Paquete (opcional)</label><input id="paq" placeholder="cl.smartboxconnect.tv"></div>
-      <div><label for="vco">versionCode (opcional)</label><input id="vco" inputmode="numeric" placeholder="100"></div>
+      <div><label for="paq">Paquete (se llena solo con el APK)</label><input id="paq" placeholder="cl.smartboxconnect.tv"></div>
+      <div><label for="vco">versionCode (se llena solo)</label><input id="vco" inputmode="numeric" placeholder="100"></div>
       <div><label for="dlc">Código Downloader (opcional)</label><input id="dlc" inputmode="numeric" placeholder="1234567"></div>
     </div>
     <label for="des">Descripción</label>
@@ -436,6 +436,8 @@ async function publicar(){
 
     if (f){
       // Mismo nombre de archivo en cada versión: así el código Downloader sigue sirviendo
+      const mf = await leerManifiesto(f);
+      if (mf && mf.paquete){ if (!app.paquete) app.paquete = mf.paquete; if (!(vc > 0) && mf.versionCode) app.versionCode = mf.versionCode; }
       const archivo = previa?.archivo || (limpio(nombre) || id) + '.apk';
       log(`Subiendo APK (${mb(f.size)})…`);
       partes = await subirApk(f, archivo, prog);
@@ -481,6 +483,73 @@ async function publicar(){
   }catch(e){ log(e.message, 'err'); }
   finally{ $('pub').disabled = false; setTimeout(() => $('bar').style.display = 'none', 1500); }
 }
+// ---------- Leer paquete y versión del APK ----------
+// Lee paquete, versionCode y versionName de un APK en el navegador (sin subirlo ni cargarlo entero).
+async function leerManifiesto(f){
+  try{
+    const cola = Math.min(f.size, 65557);
+    const t = new DataView(await f.slice(f.size - cola).arrayBuffer());
+    let fin = -1;
+    for (let i = t.byteLength - 22; i >= 0; i--) if (t.getUint32(i, true) === 0x06054b50){ fin = i; break; }
+    if (fin < 0) return null;
+    const cdTam = t.getUint32(fin + 12, true), cdIni = t.getUint32(fin + 16, true);
+    const cd = new DataView(await f.slice(cdIni, cdIni + cdTam).arrayBuffer());
+    const td = new TextDecoder();
+    let p = 0, ent = null;
+    while (p + 46 <= cd.byteLength && cd.getUint32(p, true) === 0x02014b50){
+      const metodo = cd.getUint16(p + 10, true), csize = cd.getUint32(p + 20, true);
+      const n = cd.getUint16(p + 28, true), m = cd.getUint16(p + 30, true), k = cd.getUint16(p + 32, true), loc = cd.getUint32(p + 42, true);
+      if (td.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, n)) === 'AndroidManifest.xml'){ ent = {metodo, csize, loc}; break; }
+      p += 46 + n + m + k;
+    }
+    if (!ent) return null;
+    const lh = new DataView(await f.slice(ent.loc, ent.loc + 30).arrayBuffer());
+    const ini = ent.loc + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
+    let datos = await f.slice(ini, ini + ent.csize).arrayBuffer();
+    if (ent.metodo === 8) datos = await new Response(new Blob([datos]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+    return axml(new DataView(datos));
+  }catch(e){ return null; }
+}
+function axml(d){
+  let pos = 8; const str = [], ids = [];
+  while (pos + 8 <= d.byteLength){
+    const tipo = d.getUint16(pos, true), cab = d.getUint16(pos + 2, true), tam = d.getUint32(pos + 4, true);
+    if (tam < 8) break;
+    if (tipo === 0x0001){
+      const n = d.getUint32(pos + 8, true), utf8 = d.getUint32(pos + 16, true) & 0x100, base = pos + d.getUint32(pos + 20, true);
+      for (let i = 0; i < n; i++){
+        let q = base + d.getUint32(pos + 28 + i * 4, true);
+        if (utf8){
+          q += (d.getUint8(q) & 0x80) ? 2 : 1;
+          let l = d.getUint8(q);
+          if (l & 0x80){ l = ((l & 0x7f) << 8) | d.getUint8(q + 1); q += 2; } else q += 1;
+          str.push(new TextDecoder().decode(new Uint8Array(d.buffer, d.byteOffset + q, l)));
+        } else {
+          let l = d.getUint16(q, true); q += 2;
+          if (l & 0x8000){ l = ((l & 0x7fff) << 16) | d.getUint16(q, true); q += 2; }
+          str.push(new TextDecoder('utf-16le').decode(new Uint8Array(d.buffer, d.byteOffset + q, l * 2)));
+        }
+      }
+    } else if (tipo === 0x0180){
+      for (let i = 0; i < (tam - cab) / 4; i++) ids.push(d.getUint32(pos + cab + i * 4, true));
+    } else if (tipo === 0x0102){
+      const ext = pos + cab, nom = d.getUint32(ext + 4, true);
+      if (str[nom] === 'manifest'){
+        const aIni = d.getUint16(ext + 8, true), aTam = d.getUint16(ext + 10, true), n = d.getUint16(ext + 12, true), r = {};
+        for (let i = 0; i < n; i++){
+          const a = ext + aIni + i * aTam, nm = d.getUint32(a + 4, true), raw = d.getUint32(a + 8, true), td = d.getUint8(a + 15), dato = d.getUint32(a + 16, true);
+          let clave = str[nm] || ''; const rid = ids[nm] || 0;
+          if (rid === 0x0101021b) clave = 'versionCode'; else if (rid === 0x0101021c) clave = 'versionName';
+          r[clave] = raw !== 0xFFFFFFFF && raw < str.length ? str[raw] : (td === 3 && dato < str.length ? str[dato] : dato);
+        }
+        return {paquete: r.package || '', versionCode: parseInt(r.versionCode, 10) || 0, versionName: String(r.versionName ?? '')};
+      }
+    }
+    pos += tam;
+  }
+  return null;
+}
+
 // ---------- Editar una app ya publicada ----------
 let edId = null, edUrl = '';
 function abrirEditar(i){
@@ -524,6 +593,8 @@ async function guardarEdicion(){
     let partes = false, regCambio = false;
 
     if (f){
+      const mf = await leerManifiesto(f);
+      if (mf && mf.paquete){ a.paquete = mf.paquete; if (mf.versionCode) a.versionCode = mf.versionCode; }
       const archivo = a.archivo || (limpio(nombre) || a.id) + '.apk';
       L(`Subiendo APK (${mb(f.size)})…`);
       partes = await subirApk(f, archivo, prog);
@@ -809,6 +880,14 @@ $('caps').onchange = () => { const n = $('caps').files.length; $('capsInfo').tex
 $('buscar').oninput = pintarCodigos;
 $('dur').onchange = () => $('fWrap').hidden = $('dur').value !== 'f';
 $('ico').onchange = () => { const f = $('ico').files[0]; if (f){ $('prev').src = URL.createObjectURL(f); $('prev').style.display = 'block'; } };
+$('apk').addEventListener('change', async () => { const f = $('apk').files[0]; if (!f) return;
+  const m = await leerManifiesto(f); if (!m || !m.paquete) return;
+  $('paq').value = m.paquete; if (m.versionCode) $('vco').value = m.versionCode; if (!$('ver').value.trim()) $('ver').value = m.versionName;
+  $('apkInfo').textContent += ` · ${m.paquete} · versión ${m.versionName}`; });
+$('eApk').addEventListener('change', async () => { const f = $('eApk').files[0]; if (!f) return;
+  const m = await leerManifiesto(f); if (!m || !m.paquete) return;
+  $('ePaq').value = m.paquete; if (m.versionCode) $('eVco').value = m.versionCode; if (m.versionName) $('eVer').value = m.versionName;
+  toast(`APK leído: ${m.paquete} · versión ${m.versionName}`); });
 $('apk').onchange = () => { const f = $('apk').files[0]; if (!f) return;
   $('apkInfo').textContent = `${f.name} · ${mb(f.size)}` + (f.size > MAX_APK ? ' — demasiado grande (máximo 200 MB)' : f.size > MAX_REPO ? ' · se sube en partes y GitHub lo publica en Releases' : f.size > CH ? ' · se sube en partes' : '');
   if (!$('nom').value) $('nom').value = f.name.replace(/\.apk$/i,'').replace(/[-_]+/g,' ').replace(/\s*v?\d+(\.\d+)+.*$/i,'').trim();

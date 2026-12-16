@@ -45,10 +45,19 @@ class Descarga(private val ctx: Context) {
             val tmp = File(carpeta, "$nombre.part")
             val destino = File(carpeta, nombre)
             val marca = File(carpeta, "$nombre.id")
+            val marcaLista = File(carpeta, "$nombre.listo")
+            val id = identidad(url, sha256)
+            // ¿Ya está descargado completo y es esta misma versión? Se usa tal cual, sin volver a bajarlo
+            val previo = Instalador.carpetas(ctx).map { File(it, nombre) }.firstOrNull { f ->
+                f.exists() && File(f.parentFile, "$nombre.listo").let { it.exists() && it.readText() == id } && esApk(f) &&
+                    (sha256.isBlank() || huella(f).equals(sha256.trim(), ignoreCase = true))
+            }
+            if (previo != null) {
+                main.post { estado("Ya estaba descargada. Abriendo el instalador…"); listo(previo) }
+                return@Thread
+            }
             // Los TV Box tienen poco espacio: se borra todo menos la descarga a medias de este mismo APK
             carpeta.listFiles()?.filter { it.name != tmp.name && it.name != marca.name }?.forEach { it.delete() }
-            // Solo se retoma una descarga a medias si es de esta misma versión (misma huella)
-            val id = sha256.trim().lowercase().ifBlank { "sin-huella" }
             if (!marca.exists() || marca.readText() != id) tmp.delete()
             marca.writeText(id)
             var enlace = url
@@ -78,6 +87,7 @@ class Descarga(private val ctx: Context) {
                     destino.delete()
                     marca.delete()
                     if (!tmp.renameTo(destino)) throw IOException("No se pudo guardar el archivo")
+                    marcaLista.writeText(id)
                     main.post { listo(destino) }
                     return@Thread
                 } catch (e: Exception) {
@@ -100,6 +110,14 @@ class Descarga(private val ctx: Context) {
                 }
             }
         }.start()
+    }
+
+    /** Identifica la versión del archivo: su huella, o el enlace sin token ni parámetros de caché. */
+    private fun identidad(u: String, sha: String): String {
+        if (sha.isNotBlank()) return sha.trim().lowercase()
+        val k = u.indexOf("&url=")
+        val real = if (u.contains("/v1/descargar?") && k > 0) java.net.URLDecoder.decode(u.substring(k + 5), "UTF-8") else u
+        return real.substringBefore("&r=").substringBefore("?r=")
     }
 
     /** Agrega un parámetro que obliga a pedir el archivo al origen (también dentro del enlace del servidor de la tienda). */
