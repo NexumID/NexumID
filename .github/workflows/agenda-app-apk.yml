@@ -75,6 +75,25 @@ jobs:
           name: MiAgenda
           path: out/MiAgenda.apk
 
+      - name: Guardar el APK en esta rama
+        if: github.ref != 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          BR="${GITHUB_REF#refs/heads/}"
+          cp out/MiAgenda.apk "$RUNNER_TEMP/MiAgenda.apk"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3; do
+            git fetch -q origin "$BR" && git reset -q --hard "origin/$BR"
+            mkdir -p agenda-app/dist
+            cp "$RUNNER_TEMP/MiAgenda.apk" agenda-app/dist/MiAgenda.apk
+            git add agenda-app/dist/MiAgenda.apk
+            git commit -qm "APK Mi agenda 1.0.${{ github.run_number }} [skip ci]" || exit 0
+            git push -q origin "HEAD:$BR" && exit 0
+            sleep 5
+          done
+          exit 1
+
       - name: Publicar en descargas/
         if: github.ref == 'refs/heads/main'
         run: |
