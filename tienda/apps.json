@@ -26,7 +26,7 @@
       "descripcion": "Aplicación modificada por Smartboxconnect, se le agrego vpn para saltar los bloqueos ,se le añadieron canales especiales y una categoría especial con partidos en vivo y más canales",
       "categoria": "Streaming",
       "plataforma": "tv",
-      "paquete": "",
+      "paquete": "com.xuper.boxi_lab4",
       "destacada": false,
       "actualizado": "2026-12-14",
       "novedades": "Se corrigieron errores",
@@ -34,7 +34,8 @@
       "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/Xuper-SBC-Premium-vpn.apk?v=1c9105abd04f",
       "tamano": "74.2 MB",
       "sha256": "1c9105abd04f56fc5866635d51461fa1ee58d00318a0cf6126805c57f0884419",
-      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-sbc-premium-vpn.png?v=1797278180044"
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-sbc-premium-vpn.png?v=1797278180044",
+      "versionCode": 43810
     },
     {
       "id": "xuper-sbc-hibrido",
@@ -43,14 +44,15 @@
       "descripcion": "Aplicación modificada por Smartboxconnect con 3 apartados especiales incorporados por módulos",
       "categoria": "Streaming",
       "plataforma": "tv",
-      "paquete": "",
+      "paquete": "com.xuper.xuper_sbc",
       "destacada": false,
       "actualizado": "2026-12-16",
       "archivo": "Xuper-SBC-Hibrido.apk",
       "url": "https://github.com/NexumID/NexumID/releases/download/apks/Xuper-SBC-Hibrido.apk",
       "tamano": "120.3 MB",
       "sha256": "c067f8df9666519b3ce71d3d08f643931063db4d0b74facd45b3237dd30d5bd8",
-      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-sbc-hibrido.png?v=1797432543645"
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-sbc-hibrido.png?v=1797432543645",
+      "versionCode": 43845
     },
     {
       "id": "chiletv",
@@ -59,14 +61,15 @@
       "descripcion": "Se removieron los anuncios, premium activo.\nModificación realizada por Smartboxconnect",
       "categoria": "Streaming",
       "plataforma": "todas",
-      "paquete": "",
+      "paquete": "com.fralegon.chiletv",
       "destacada": true,
       "actualizado": "2026-12-16",
       "archivo": "ChileTV.apk",
       "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/ChileTV.apk?v=63437b078133",
       "tamano": "28.5 MB",
       "sha256": "63437b0781339e5ec5a9fb571335f3ce953421745c0f5cb679d1c56af9a01c05",
-      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/chiletv.png?v=1797432735223"
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/chiletv.png?v=1797432735223",
+      "versionCode": 201002
     },
     {
       "id": "bix-plus-sbc",
@@ -75,14 +78,15 @@
       "descripcion": "Aplicación modificada por Smartboxconnect",
       "categoria": "Streaming",
       "plataforma": "tv",
-      "paquete": "",
+      "paquete": "com.bixmax.bxp",
       "destacada": false,
       "actualizado": "2026-12-16",
       "archivo": "bix-plus-sbc.apk",
       "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/bix-plus-sbc.apk?v=7b97f4bbcf64",
       "tamano": "28.6 MB",
       "sha256": "7b97f4bbcf64b7b8fa98c2a20ef709d14d980fb473692e5dd71d2a390c3620a1",
-      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/bix-plus-sbc.png?v=1797435184138"
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/bix-plus-sbc.png?v=1797435184138",
+      "versionCode": 20010
     },
     {
       "id": "bixplus",
@@ -91,14 +95,15 @@
       "descripcion": "Aplicación modificada por Smartboxconnect",
       "categoria": "Streaming",
       "plataforma": "movil",
-      "paquete": "",
+      "paquete": "com.bixmax.global",
       "destacada": true,
       "actualizado": "2026-12-16",
       "archivo": "BIXPLUS.apk",
       "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/BIXPLUS.apk?v=e9fd1e4aded3",
       "tamano": "29.6 MB",
       "sha256": "e9fd1e4aded30b5c6bfa44ef4ea60026e9c76978a9ce1e90ca03f0e83f1d122b",
-      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/bixplus.png?v=1797436349214"
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/bixplus.png?v=1797436349214",
+      "versionCode": 10019
     },
     {
       "id": "youtube-premium-tv",
@@ -107,14 +112,15 @@
       "descripcion": "",
       "categoria": "Streaming",
       "plataforma": "tv",
-      "paquete": "",
+      "paquete": "io.gh.reisxd.tizentube.cobalt",
       "destacada": false,
       "actualizado": "2026-12-16",
       "archivo": "YouTube-premium-tv.apk",
       "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/YouTube-premium-tv.apk?v=42cc027cc5b3",
       "tamano": "76.6 MB",
       "sha256": "42cc027cc5b39312e7f09792dc7bc0301c3d00ed2c6e44ee5520c40d49722144",
-      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/youtube-premium-tv.jpg?v=1797443523062"
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/youtube-premium-tv.jpg?v=1797443523062",
+      "versionCode": 203
     }
   ],
   "soporte": {
