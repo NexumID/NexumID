@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Certificados raíz agregados para equipos con Android 7 o con certificados del sistema desactualizados
+  (TV Box que no se actualizan). Sin esto, Android 7 no confía en Let's Encrypt (nexumid.cl en GitHub Pages)
+  ni en algunas entidades que usa Cloudflare. Los certificados del sistema se siguen usando igual.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/digicert_global_g2" />
+            <certificates src="@raw/digicert_global_g3" />
+            <certificates src="@raw/usertrust_rsa" />
+            <certificates src="@raw/usertrust_ecc" />
+            <certificates src="@raw/isrg_root_x1" />
+            <certificates src="@raw/sslcom_rsa" />
+            <certificates src="@raw/sslcom_ecc" />
+            <certificates src="@raw/isrg_root_x2" />
+            <certificates src="@raw/gts_root_r1" />
+            <certificates src="@raw/gts_root_r3" />
+            <certificates src="@raw/gts_root_r4" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

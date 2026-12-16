@@ -16,9 +16,9 @@ class ApkProvider : ContentProvider() {
 
     private fun archivo(uri: Uri): File {
         val nombre = uri.lastPathSegment ?: throw FileNotFoundException()
-        val f = File(Instalador.carpeta(context!!), File(nombre).name)
-        if (!f.exists()) throw FileNotFoundException(nombre)
-        return f
+        val limpio = File(nombre).name
+        return Instalador.carpetas(context!!).map { File(it, limpio) }.firstOrNull { it.exists() }
+            ?: throw FileNotFoundException(limpio)
     }
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? =

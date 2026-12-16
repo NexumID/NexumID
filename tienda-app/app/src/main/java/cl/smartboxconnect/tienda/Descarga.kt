@@ -39,8 +39,9 @@ class Descarga(private val ctx: Context) {
         error: (String) -> Unit
     ) {
         Thread {
-            val carpeta = Instalador.carpeta(ctx)
             val nombre = base.lowercase().replace(Regex("[^a-z0-9._-]+"), "_").take(60).ifBlank { "app" } + ".apk"
+            // Si hay una descarga a medias de este APK se sigue en esa carpeta; si no, la de más espacio
+            val carpeta = Instalador.carpetas(ctx).firstOrNull { File(it, "$nombre.part").exists() } ?: Instalador.carpeta(ctx)
             val tmp = File(carpeta, "$nombre.part")
             val destino = File(carpeta, nombre)
             val marca = File(carpeta, "$nombre.id")
@@ -125,7 +126,7 @@ class Descarga(private val ctx: Context) {
             val inicio = if (parcial) previo else 0L
             val resto = c.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
             val total = if (resto > 0) inicio + resto else -1L
-            if (resto > 0 && Instalador.carpeta(ctx).usableSpace < resto + 5L * 1024 * 1024) {
+            if (resto > 0 && (tmp.parentFile?.usableSpace ?: 0L) < resto + 5L * 1024 * 1024) {
                 throw IOException("No hay espacio suficiente en el equipo. Libera espacio e intenta de nuevo.")
             }
             c.inputStream.use { entrada ->

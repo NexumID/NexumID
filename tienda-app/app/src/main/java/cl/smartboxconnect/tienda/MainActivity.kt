@@ -51,7 +51,11 @@ class MainActivity : Activity() {
     private var whatsapp = ""
     private var soporteMsg = ""
     private var qrSoporte = ""
-    private var apkPendiente: File? = null
+    /** APK que espera el permiso de instalación. Se guarda por si Android cierra la tienda mientras se da el permiso. */
+    private var apkPendiente: File?
+        get() = getSharedPreferences("instalacion", MODE_PRIVATE).getString("pendiente", null)?.let { File(it) }?.takeIf { it.exists() }
+        set(v) { getSharedPreferences("instalacion", MODE_PRIVATE).edit().putString("pendiente", v?.absolutePath).apply() }
+    private var volvioDelInstalador = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -122,10 +126,17 @@ class MainActivity : Activity() {
         if (pendiente != null && Instalador.puedeInstalar(this)) {
             apkPendiente = null
             instalar(pendiente)
-        } else if (esperandoInstalador) {
-            // Volvió del instalador: sigue con la próxima app de "Actualizar todas"
-            esperandoInstalador = false
-            main.postDelayed({ if (!isFinishing) siguienteDeCola() }, 700)
+        } else {
+            if (volvioDelInstalador && pendiente == null) {
+                // Ya pasó por el instalador: se borra el APK para no llenar el equipo
+                volvioDelInstalador = false
+                Instalador.limpiar(this)
+            }
+            if (esperandoInstalador) {
+                // Sigue con la próxima app de "Actualizar todas"
+                esperandoInstalador = false
+                main.postDelayed({ if (!isFinishing) siguienteDeCola() }, 700)
+            }
         }
     }
 
@@ -510,21 +521,31 @@ class MainActivity : Activity() {
     }
 
     private fun instalarOPedirPermiso(apk: File) {
+        Instalador.revisar(this, apk)?.let { problema ->
+            apk.delete(); cola.clear()
+            alerta("No se puede instalar", problema); return
+        }
         if (Instalador.puedeInstalar(this)) {
             instalar(apk); return
         }
         apkPendiente = apk
+        val nombre = if (android.os.Build.VERSION.SDK_INT >= 26) "«Permitir de esta fuente»" else "«Orígenes desconocidos»"
         AlertDialog.Builder(this, R.style.Dialogo)
             .setTitle("Falta un permiso")
-            .setMessage("Para instalar apps, activa \"Permitir de esta fuente\" para ${getString(R.string.app_name)} y vuelve atrás. La instalación seguirá sola.")
-            .setPositiveButton("Abrir ajustes") { _, _ -> Instalador.pedirPermiso(this) }
+            .setMessage("Para instalar apps, Android pide activar $nombre una sola vez.\n\n" +
+                "Presiona «Abrir ajustes», actívalo y vuelve atrás: la instalación seguirá sola.\n\n" +
+                "Si no se abre el ajuste, búscalo así:\n${Instalador.pasosPermiso(this, esTv)}")
+            .setPositiveButton("Abrir ajustes") { _, _ ->
+                if (!Instalador.pedirPermiso(this)) alerta("Abre los ajustes a mano", Instalador.pasosPermiso(this, esTv))
+            }
             .setNegativeButton("Cancelar") { _, _ -> apkPendiente = null; cola.clear() }
-            .show()
+            .show().getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus()
     }
 
     private fun instalar(apk: File) {
         try {
             Instalador.instalar(this, apk)
+            volvioDelInstalador = true
             esperandoInstalador = cola.isNotEmpty()
         } catch (e: Exception) {
             cola.clear()
