@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout android:background="@color/bg" android:layout_width="fill_parent" android:layout_height="fill_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <ImageView android:layout_width="fill_parent" android:layout_height="fill_parent" android:src="@drawable/brand_bg" android:scaleType="centerCrop" android:alpha="0.5" android:importantForAccessibility="no" />
+    <View android:background="@color/scrim" android:layout_width="fill_parent" android:layout_height="fill_parent" />
+    <ScrollView android:layout_width="fill_parent" android:layout_height="fill_parent" android:fillViewport="true">
+        <LinearLayout android:gravity="center" android:orientation="vertical" android:padding="20.0dip" android:layout_width="fill_parent" android:layout_height="wrap_content">
+            <LinearLayout android:gravity="center_horizontal" android:orientation="vertical" android:background="@drawable/bg_panel" android:padding="24.0dip" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minWidth="320.0dip">
+                <ImageView android:layout_width="wrap_content" android:layout_height="56.0dip" android:src="@drawable/brand_title" android:adjustViewBounds="true" android:importantForAccessibility="no" />
+                <TextView android:textSize="20.0sp" android:textStyle="bold" android:textColor="@color/text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="14.0dip" android:text="Activar este equipo" />
+                <TextView android:textSize="13.0sp" android:textColor="@color/text_dim" android:gravity="center" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4.0dip" android:text="Envía este código a tu proveedor para que cargue tu lista:" />
+                <TextView android:textSize="30.0sp" android:textStyle="bold" android:textColor="@color/gold" android:id="@id/tvCode" android:background="@drawable/bg_input" android:paddingTop="10.0dip" android:paddingBottom="10.0dip" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="14.0dip" android:textIsSelectable="true" android:fontFamily="monospace" android:paddingStart="22.0dip" android:paddingEnd="22.0dip" android:letterSpacing="0.08" />
+                <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16.0dip">
+                    <ProgressBar android:id="@id/pbWait" android:layout_width="22.0dip" android:layout_height="22.0dip" android:indeterminateTint="@color/cyan" />
+                    <TextView android:textSize="14.0sp" android:textColor="@color/cyan" android:id="@id/tvStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Esperando la activación…" android:layout_marginStart="10.0dip" />
+                </LinearLayout>
+                <Button android:id="@id/btnShare" android:layout_width="fill_parent" android:layout_marginTop="18.0dip" android:text="📤  Enviar código por WhatsApp" style="@style/Btn" />
+                <Button android:id="@id/btnManual" android:layout_width="fill_parent" android:layout_marginTop="10.0dip" android:text="Ingresar mis datos a mano" style="@style/Btn" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>

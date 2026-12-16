@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout android:background="@color/bg" android:layout_width="fill_parent" android:layout_height="fill_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <ImageView android:id="@id/ivBackdrop" android:layout_width="fill_parent" android:layout_height="fill_parent" android:scaleType="centerCrop" android:alpha="0.55" android:importantForAccessibility="no" />
+    <View android:background="@drawable/bg_scrim" android:layout_width="fill_parent" android:layout_height="fill_parent" />
+    <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="fill_parent" android:paddingStart="40.0dip" android:paddingEnd="40.0dip">
+        <ImageView android:id="@id/ivPoster" android:background="@drawable/bg_black_round" android:layout_width="190.0dip" android:layout_height="285.0dip" android:scaleType="centerCrop" android:importantForAccessibility="no" />
+        <LinearLayout android:orientation="vertical" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_weight="1.0" android:layout_marginStart="30.0dip">
+            <TextView android:textSize="26.0sp" android:textStyle="bold" android:textColor="@color/text" android:ellipsize="end" android:id="@id/tvName" android:layout_width="fill_parent" android:layout_height="wrap_content" android:maxLines="2" />
+            <TextView android:textSize="14.0sp" android:textColor="@color/cyan" android:id="@id/tvMeta" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="6.0dip" />
+            <TextView android:textSize="14.0sp" android:textColor="@color/text" android:ellipsize="end" android:id="@id/tvPlot" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="12.0dip" android:maxLines="6" />
+            <TextView android:textSize="12.0sp" android:textColor="@color/text_dim" android:ellipsize="end" android:id="@id/tvCredits" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="10.0dip" android:maxLines="3" />
+            <LinearLayout android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="20.0dip">
+                <Button android:id="@id/btnPlay" android:layout_width="wrap_content" android:text="▶  Reproducir" style="@style/Btn" />
+                <Button android:id="@id/btnRestart" android:visibility="gone" android:layout_width="wrap_content" android:text="Desde el inicio" android:layout_marginStart="12.0dip" style="@style/Btn" />
+                <Button android:id="@id/btnFav" android:layout_width="wrap_content" android:layout_marginStart="12.0dip" style="@style/Btn" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+    <ProgressBar android:layout_gravity="center" android:id="@id/pbLoading" android:visibility="gone" android:layout_width="40.0dip" android:layout_height="40.0dip" android:indeterminateTint="@color/magenta" />
+</FrameLayout>
