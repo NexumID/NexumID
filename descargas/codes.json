@@ -1,5 +1,15 @@
 [
   {
+    "name": "ChileTV",
+    "file": "ChileTV.apk",
+    "path": "descargas/ChileTV.apk",
+    "url": "https://nexumid.cl/descargas/ChileTV.apk",
+    "raw": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/ChileTV.apk",
+    "size": 29900340,
+    "date": "2026-12-16",
+    "code": ""
+  },
+  {
     "name": "Xuper-SBC-Hibrido",
     "file": "Xuper-SBC-Hibrido.apk",
     "path": "releases/Xuper-SBC-Hibrido.apk",
