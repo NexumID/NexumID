@@ -1,51 +1,11 @@
 [
   {
-    "name": "YouTube-premium-tv",
-    "file": "YouTube-premium-tv.apk",
-    "path": "descargas/YouTube-premium-tv.apk",
-    "url": "https://nexumid.cl/descargas/YouTube-premium-tv.apk",
-    "raw": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/YouTube-premium-tv.apk",
-    "size": 80370320,
-    "date": "2026-12-16",
-    "code": ""
-  },
-  {
-    "name": "BIXPLUS",
-    "file": "BIXPLUS.apk",
-    "path": "descargas/BIXPLUS.apk",
-    "url": "https://nexumid.cl/descargas/BIXPLUS.apk",
-    "raw": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/BIXPLUS.apk",
-    "size": 31036363,
-    "date": "2026-12-16",
-    "code": ""
-  },
-  {
-    "name": "bix-plus-sbc",
-    "file": "bix-plus-sbc.apk",
-    "path": "descargas/bix-plus-sbc.apk",
-    "url": "https://nexumid.cl/descargas/bix-plus-sbc.apk",
-    "raw": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/bix-plus-sbc.apk",
-    "size": 30040287,
-    "date": "2026-12-16",
-    "code": ""
-  },
-  {
-    "name": "ChileTV",
-    "file": "ChileTV.apk",
-    "path": "descargas/ChileTV.apk",
-    "url": "https://nexumid.cl/descargas/ChileTV.apk",
-    "raw": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/ChileTV.apk",
-    "size": 29900340,
-    "date": "2026-12-16",
-    "code": ""
-  },
-  {
-    "name": "Xuper-SBC-Hibrido",
-    "file": "Xuper-SBC-Hibrido.apk",
-    "path": "releases/Xuper-SBC-Hibrido.apk",
-    "url": "https://github.com/NexumID/NexumID/releases/download/apks/Xuper-SBC-Hibrido.apk",
-    "raw": "https://github.com/NexumID/NexumID/releases/download/apks/Xuper-SBC-Hibrido.apk",
-    "size": 126190564,
+    "name": "Xuper-FireTV-LAB1",
+    "file": "Xuper-FireTV-LAB1.apk",
+    "path": "releases/Xuper-FireTV-LAB1.apk",
+    "url": "https://github.com/NexumID/NexumID/releases/download/apks/Xuper-FireTV-LAB1.apk",
+    "raw": "https://github.com/NexumID/NexumID/releases/download/apks/Xuper-FireTV-LAB1.apk",
+    "size": 126024471,
     "date": "2026-12-16",
     "code": ""
   },
@@ -65,8 +25,8 @@
     "path": "descargas/SBC-Tienda.apk",
     "url": "https://nexumid.cl/descargas/SBC-Tienda.apk",
     "raw": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/SBC-Tienda.apk",
-    "size": 3681505,
-    "date": "2026-12-16",
+    "size": 3656089,
+    "date": "2026-12-15",
     "code": ""
   },
   {
