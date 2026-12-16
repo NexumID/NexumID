@@ -30,8 +30,11 @@ jobs:
           du -sh "$RUNNER_TEMP/src"; find "$RUNNER_TEMP/src/sources" -name '*.java' | wc -l
       - name: Cifrar y subir
         run: |
-          set -euo pipefail
-          tar -czf "$RUNNER_TEMP/src.tgz" -C "$RUNNER_TEMP" src --exclude=src/original.apk
+          set -euo pipefail; trap 'echo "::error::fallo en linea $LINENO: $BASH_COMMAND"' ERR
+          rm -f "$RUNNER_TEMP/src/original.apk"
+          ls -la "$RUNNER_TEMP/src" || true
+          tar -czf "$RUNNER_TEMP/src.tgz" -C "$RUNNER_TEMP" src || [ $? -eq 1 ]
+          ls -l "$RUNNER_TEMP/src.tgz"
           openssl rand -hex 32 > "$RUNNER_TEMP/k"
           mkdir -p decompile-out
           openssl enc -aes-256-cbc -pbkdf2 -salt -in "$RUNNER_TEMP/src.tgz" -out decompile-out/src.tgz.enc -pass file:"$RUNNER_TEMP/k"
