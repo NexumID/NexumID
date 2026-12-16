@@ -2,6 +2,7 @@ package cl.smartboxconnect.boxi
 
 import android.app.Application
 import cl.smartboxconnect.boxi.data.ActivityLog
+import cl.smartboxconnect.boxi.data.AgendaRepository
 import cl.smartboxconnect.boxi.data.ChatStateStore
 import cl.smartboxconnect.boxi.data.ConfigRepository
 import cl.smartboxconnect.boxi.engine.EchoGuard
@@ -24,6 +25,8 @@ object Boxi {
         private set
     lateinit var log: ActivityLog
         private set
+    lateinit var agenda: AgendaRepository
+        private set
 
     /** Recuerda lo que Boxi envió para no responderse a sí mismo. */
     val echo = EchoGuard()
@@ -32,5 +35,6 @@ object Boxi {
         config = ConfigRepository(app)
         state = ChatStateStore(app)
         log = ActivityLog(app)
+        agenda = AgendaRepository(app)
     }
 }

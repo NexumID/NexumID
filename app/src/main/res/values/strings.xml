@@ -3,6 +3,7 @@
     <string name="app_name">Boxi Bot</string>
     <string name="nav_home">Inicio</string>
     <string name="nav_answers">Respuestas</string>
+    <string name="nav_agenda">Agenda</string>
     <string name="nav_test">Probar</string>
     <string name="nav_settings">Ajustes</string>
     <string name="watcher_label">Boxi Bot: saber qué chat abro</string>

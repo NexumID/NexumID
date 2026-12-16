@@ -5,12 +5,13 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import cl.smartboxconnect.boxi.R
 import cl.smartboxconnect.boxi.databinding.ActivityMainBinding
+import cl.smartboxconnect.boxi.ui.agenda.AgendaFragment
 import cl.smartboxconnect.boxi.ui.answers.AnswersFragment
 import cl.smartboxconnect.boxi.ui.home.HomeFragment
 import cl.smartboxconnect.boxi.ui.settings.SettingsFragment
 import cl.smartboxconnect.boxi.ui.test.TestFragment
 
-/** Pantalla principal con 4 pestañas: Inicio, Respuestas, Probar y Ajustes. */
+/** Pantalla principal con 5 pestañas: Inicio, Respuestas, Agenda, Probar y Ajustes. */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
@@ -41,6 +42,7 @@ class MainActivity : AppCompatActivity() {
         tx.commit()
         binding.toolbar.title = when (itemId) {
             R.id.nav_answers -> getString(R.string.nav_answers)
+            R.id.nav_agenda -> "Agenda de visitas"
             R.id.nav_test -> "Probar a Boxi"
             R.id.nav_settings -> getString(R.string.nav_settings)
             else -> getString(R.string.app_name)
@@ -49,6 +51,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun create(itemId: Int): Fragment = when (itemId) {
         R.id.nav_answers -> AnswersFragment()
+        R.id.nav_agenda -> AgendaFragment()
         R.id.nav_test -> TestFragment()
         R.id.nav_settings -> SettingsFragment()
         else -> HomeFragment()

@@ -42,6 +42,12 @@ data class BotConfig(
     var thanks: String = "",
     var afterAttendedHours: Int = 1,
 
+    // ── Agenda de visitas a domicilio ──
+    var agendaOn: Boolean = true,
+    var agendaCode: String = "4",
+    var agendaTitle: String = "Agendar visita técnica a domicilio",
+    var agendaKeywords: String = "agendar, agenda, agendar hora, tomar hora, reservar hora, reservar una hora, visita a domicilio, tecnico a domicilio, asistencia a domicilio, visita tecnica",
+
     /** Campos de versiones anteriores (agenda, etc.) que esta versión guarda sin tocar. */
     var legacyJson: String = "{}",
 ) {
@@ -70,7 +76,7 @@ data class BotConfig(
     fun menu(): String = buildString {
         append(fill(intro).trim())
         append("\n\nResponde con el número de lo que necesitas:")
-        appendList(options)
+        appendList(options, withAgenda = true)
         val out = fill(outro).trim()
         if (out.isNotEmpty()) append("\n\n").append(out)
     }
@@ -87,12 +93,16 @@ data class BotConfig(
 
     fun subList(option: BotOption): String = buildString { appendList(option.subs) }
 
-    private fun StringBuilder.appendList(list: List<BotOption>) {
+    private fun StringBuilder.appendList(list: List<BotOption>, withAgenda: Boolean = false) {
         for (o in list) {
             val c = o.code.trim()
             if (!Text.isDigits(c)) continue
             val t = o.title.trim().ifEmpty { "Opción $c" }
             append("\n*").append(c).append("* · ").append(t)
+        }
+        val ac = agendaCode.trim()
+        if (withAgenda && agendaOn && Text.isDigits(ac)) {
+            append("\n*").append(ac).append("* · ").append(agendaTitle.trim().ifEmpty { "Agendar visita" })
         }
         val hc = humanCode()
         if (hc.isNotEmpty()) append("\n*").append(hc).append("* · Hablar con una persona")

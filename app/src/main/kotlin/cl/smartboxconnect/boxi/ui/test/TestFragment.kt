@@ -13,9 +13,12 @@ import cl.smartboxconnect.boxi.R
 import cl.smartboxconnect.boxi.databinding.FragmentTestBinding
 import cl.smartboxconnect.boxi.databinding.ItemBubbleBinding
 import cl.smartboxconnect.boxi.engine.ContactState
+import cl.smartboxconnect.boxi.engine.EchoGuard
 import cl.smartboxconnect.boxi.engine.Plan
 import cl.smartboxconnect.boxi.engine.ReplyKind
 import cl.smartboxconnect.boxi.engine.ReplyPlanner
+import cl.smartboxconnect.boxi.engine.agenda.Agenda
+import cl.smartboxconnect.boxi.engine.agenda.AgendaBot
 
 /**
  * Chat de prueba: usa exactamente el mismo [ReplyPlanner] que el servicio de WhatsApp,
@@ -27,6 +30,9 @@ class TestFragment : Fragment() {
     private val binding get() = _binding!!
 
     private var sim = ContactState()
+
+    /** Copia de la agenda solo para la prueba: lo que se agende aquí no se guarda. */
+    private var testAgenda: Agenda? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View {
         _binding = FragmentTestBinding.inflate(inflater, container, false)
@@ -48,6 +54,7 @@ class TestFragment : Fragment() {
 
     private fun reset() {
         sim = ContactState()
+        testAgenda = null
         val hint = binding.hint
         binding.chat.removeAllViews()
         binding.chat.addView(hint)
@@ -64,6 +71,25 @@ class TestFragment : Fragment() {
         val cfg = Boxi.config.get()
         val now = System.currentTimeMillis()
         val open = !binding.closedSwitch.isChecked
+
+        if (cfg.agendaOn && !EchoGuard.isOwnReply(cfg, text)) {
+            val agenda = testAgenda ?: Boxi.agenda.get().also { testAgenda = it }
+            val ar = AgendaBot.handle(cfg, agenda, TEST_CONTACT, text, sim.silenced, now, sim.openSub)
+            if (ar != null) {
+                sim = sim.copy(openSub = null, subAskedAgain = false)
+                var note = "Regla: ${ar.log} (prueba, no se guarda nada)"
+                if (ar.alert != null) note += "\nTe llegaría un aviso: ${ar.alert}"
+                if (ar.handoff) {
+                    sim = sim.copy(silenced = true)
+                    note += "\nBoxi se calla ${cfg.pauseHours} h con este cliente."
+                }
+                if (ar.text == null) bubble(null, fromClient = false, note = "🔇 Boxi no responde · ${ar.log}")
+                else bubble(ar.text, fromClient = false, note = note)
+                binding.scroll.post { binding.scroll.fullScroll(View.FOCUS_DOWN) }
+                return
+            }
+        }
+
         when (val plan = ReplyPlanner.plan(cfg, text, open, sim, now)) {
             is Plan.Skip -> {
                 val why = when {
@@ -103,6 +129,10 @@ class TestFragment : Fragment() {
             }
         }
         binding.scroll.post { binding.scroll.fullScroll(View.FOCUS_DOWN) }
+    }
+
+    private companion object {
+        const val TEST_CONTACT = "Cliente de prueba"
     }
 
     private fun bubble(text: String?, fromClient: Boolean, note: String?) {

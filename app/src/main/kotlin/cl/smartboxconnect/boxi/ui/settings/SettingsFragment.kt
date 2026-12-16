@@ -76,6 +76,10 @@ class SettingsFragment : Fragment() {
         pauseWhenIOpen.isChecked = c.pauseWhenIOpen
         codesToMe.isChecked = c.codesToMe
         menuCooldown.setText(c.menuCooldownMin.toString())
+        agendaOn.isChecked = c.agendaOn
+        agendaCode.setText(c.agendaCode)
+        agendaTitle.setText(c.agendaTitle)
+        agendaKeywords.setText(c.agendaKeywords)
         hoursPreview.text = "Clientes verán: «${c.hoursText()}»"
         renderBlocked()
     }
@@ -96,6 +100,10 @@ class SettingsFragment : Fragment() {
         pauseWhenIOpen.onToggle { v -> change { it.pauseWhenIOpen = v } }
         codesToMe.onToggle { v -> change { it.codesToMe = v } }
         menuCooldown.onNumber(0) { v -> change { it.menuCooldownMin = v } }
+        agendaOn.onToggle { v -> change { it.agendaOn = v } }
+        agendaCode.onTextChanged { v -> change { it.agendaCode = v.trim() } }
+        agendaTitle.onTextChanged { v -> change { it.agendaTitle = v } }
+        agendaKeywords.onTextChanged { v -> change { it.agendaKeywords = v } }
 
         blockAdd.setOnClickListener {
             val name = blockName.text?.toString().orEmpty().trim()

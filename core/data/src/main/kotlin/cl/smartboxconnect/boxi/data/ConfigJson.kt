@@ -20,6 +20,7 @@ object ConfigJson {
         "version", "enabled", "groups", "intro", "outro", "footer", "options", "humanWords", "humanReply",
         "alertMe", "openAt", "closeAt", "sundays", "onlyUnsaved", "blocked", "pauseHours", "menuCooldownMin",
         "pauseWhenIOpen", "codesToMe", "thanksOn", "thanks", "afterAttendedHours",
+        "agendaOn", "agendaCode", "agendaTitle", "agendaKeywords",
     )
 
     fun toJson(c: BotConfig): String {
@@ -45,6 +46,10 @@ object ConfigJson {
         o.put("thanksOn", c.thanksOn)
         o.put("thanks", c.thanks)
         o.put("afterAttendedHours", c.afterAttendedHours)
+        o.put("agendaOn", c.agendaOn)
+        o.put("agendaCode", c.agendaCode)
+        o.put("agendaTitle", c.agendaTitle)
+        o.put("agendaKeywords", c.agendaKeywords)
         o.put("options", JSONArray().apply { c.options.forEach { put(optionToJson(it, true)) } })
         return o.toString()
     }
@@ -74,6 +79,10 @@ object ConfigJson {
             thanksOn = o.optBoolean("thanksOn", true),
             thanks = o.optString("thanks", d.thanks),
             afterAttendedHours = o.optInt("afterAttendedHours", 1),
+            agendaOn = o.optBoolean("agendaOn", d.agendaOn),
+            agendaCode = o.optString("agendaCode", d.agendaCode),
+            agendaTitle = o.optString("agendaTitle", d.agendaTitle),
+            agendaKeywords = o.optString("agendaKeywords", d.agendaKeywords),
         )
         o.optJSONArray("blocked")?.let { arr -> for (i in 0 until arr.length()) c.block(arr.optString(i)) }
         for (i in 0 until options.length()) c.options.add(optionFromJson(options.getJSONObject(i), true))

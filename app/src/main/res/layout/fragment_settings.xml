@@ -197,6 +197,92 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- Agenda -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/gap">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/card_padding">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="📅  Agenda de visitas"
+                    android:textAppearance="@style/Boxi.Title" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Los clientes eligen una hora libre por WhatsApp y dejan dirección, ubicación y qué revisar. Las horas se cargan en la pestaña Agenda."
+                    android:textAppearance="@style/Boxi.Help" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/agendaOn"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Ofrecer «Agendar visita» en el menú"
+                    android:textColor="@color/boxi_text" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        style="@style/Boxi.Field"
+                        android:layout_width="96dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/gap"
+                        android:hint="Número">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/agendaCode"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="number"
+                            android:maxLength="3" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        style="@style/Boxi.Field"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/gap"
+                        android:layout_marginTop="@dimen/gap"
+                        android:layout_weight="1"
+                        android:hint="Nombre en el menú">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/agendaTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="textCapSentences" />
+                    </com.google.android.material.textfield.TextInputLayout>
+                </LinearLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Boxi.Field"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/gap"
+                    android:hint="Palabras que lo activan"
+                    app:helperText="Separadas por comas. Ej: agendar, visita técnica, técnico a domicilio">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/agendaKeywords"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textMultiLine" />
+                </com.google.android.material.textfield.TextInputLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <!-- 🙋  Cuando piden una persona -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"

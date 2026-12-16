@@ -17,10 +17,12 @@ BoxiBot/
 │   │   ├── CodeDetector.kt         Reconoce códigos de activación y MAC
 │   │   ├── EchoGuard.kt            Evita que Boxi se responda a sí mismo
 │   │   ├── ConfigCheck.kt          Avisa de números o palabras clave repetidas
-│   │   └── Defaults.kt             Textos de fábrica
+│   │   ├── Defaults.kt             Textos de fábrica
+│   │   └── agenda/                 Agenda de visitas: horas, visitas y la conversación de agendar
 │   └── data/     Guardado en el teléfono
 │       ├── ConfigRepository.kt     Configuración (y copiar/pegar respaldo)
 │       ├── ConfigJson.kt           Formato JSON, compatible con Boxi 4.x
+│       ├── AgendaRepository.kt     Horas, visitas y lista de espera
 │       ├── ChatStateStore.kt       Estado de cada cliente (callado, submenú…)
 │       └── ActivityLog.kt          «Lo último que hizo Boxi»
 └── app/
@@ -33,6 +35,7 @@ BoxiBot/
     └── ui/       Pantallas
         ├── home/       Inicio: estado, clientes que esperan, historial
         ├── answers/    Respuestas: lista, editor de cada respuesta, textos fijos
+        ├── agenda/     Agenda: pedidos por confirmar, visitas, horas, lista de espera
         ├── test/       Probar: chat de prueba con las mismas reglas reales
         └── settings/   Ajustes: horario, bloqueados, avisos, respaldo, permisos
 ```
@@ -67,5 +70,12 @@ Requisitos: JDK 17. Android 8.0 o superior en el teléfono.
 2. En Boxi 5: *Ajustes → Respaldo → Pegar configuración copiada*.
 3. Desinstala o apaga el Boxi anterior: si los dos están activos, el cliente recibe dos respuestas.
 
-Los datos de la agenda que vengan en la configuración copiada se guardan sin cambios,
-aunque esta versión todavía no tiene la agenda de visitas.
+Las horas y visitas del Boxi anterior no se copian: cárgalas de nuevo en la pestaña Agenda.
+
+## Agenda de visitas (versión simple)
+
+1. En **Agenda → Hora** cargas las horas en que puedes ir a domicilio (con cupos si van 2 técnicos).
+2. El cliente escribe el número de la agenda (o «agendar», «visita técnica») y elige una hora libre.
+3. Boxi le guarda esa hora 15 minutos mientras deja dirección, ubicación y qué hay que revisar.
+4. Te llega un aviso. En **Agenda → Por confirmar** tocas *Confirmar* y Boxi le avisa al cliente.
+5. El cliente puede escribir CANCELAR o CAMBIAR HORA (hasta el día anterior). Si la visita es hoy, te avisa a ti.

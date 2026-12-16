@@ -10,10 +10,13 @@ import android.os.Parcelable
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import cl.smartboxconnect.boxi.Boxi
+import cl.smartboxconnect.boxi.engine.EchoGuard
 import cl.smartboxconnect.boxi.engine.MatchResult
 import cl.smartboxconnect.boxi.engine.Plan
 import cl.smartboxconnect.boxi.engine.ReplyKind
 import cl.smartboxconnect.boxi.engine.ReplyPlanner
+import cl.smartboxconnect.boxi.engine.agenda.AgendaBot
+import cl.smartboxconnect.boxi.engine.agenda.AgendaReply
 import cl.smartboxconnect.boxi.engine.model.BotConfig
 
 /**
@@ -86,7 +89,18 @@ class WhatsAppListener : NotificationListenerService() {
         if (!seen.add(key)) return
         while (seen.size > 300) seen.remove(seen.first())
 
-        when (val plan = ReplyPlanner.plan(cfg, text, cfg.isOpen(), Boxi.state.stateOf(name), now)) {
+        val state = Boxi.state.stateOf(name)
+
+        // Agenda de visitas: si el mensaje es de agendar (o el cliente está agendando), responde ella.
+        if (cfg.agendaOn && !EchoGuard.isOwnReply(cfg, text)) {
+            val ar = Boxi.agenda.update { AgendaBot.handle(cfg, it, name, text, state.silenced, now, state.openSub) }
+            if (ar != null) {
+                handleAgenda(cfg, name, text, ar, n)
+                return
+            }
+        }
+
+        when (val plan = ReplyPlanner.plan(cfg, text, cfg.isOpen(), state, now)) {
             is Plan.Skip -> Unit
 
             is Plan.Code -> {
@@ -150,6 +164,29 @@ class WhatsAppListener : NotificationListenerService() {
             }
             else -> Boxi.log.add(name, text, r.label)
         }
+    }
+
+    private fun handleAgenda(cfg: BotConfig, name: String, text: String, ar: AgendaReply, n: Notification) {
+        Boxi.state.clearSub(name)
+        if (ar.handoff) Boxi.state.pause(name, cfg.pauseHours)
+        ar.alert?.let { if (cfg.alertMe) OwnerAlerts.show(this, it, text, name, n.contentIntent) }
+        val reply = ar.text
+        if (reply == null) {
+            Boxi.log.add(name, text, ar.log)
+            return
+        }
+        val action = ReplySender.replyAction(n) ?: return
+        lastBotAction[name] = System.currentTimeMillis()
+        pending.remove(name)?.let { handler.removeCallbacks(it) }
+        val job = Runnable {
+            pending.remove(name)
+            Boxi.echo.rememberSent(reply)
+            val ok = ReplySender.send(this, action, reply)
+            lastBotAction[name] = System.currentTimeMillis()
+            Boxi.log.add(name, text, if (ok) ar.log else "No se pudo responder")
+        }
+        pending[name] = job
+        handler.postDelayed(job, REPLY_DELAY_MS)
     }
 
     // ───────────── Tú le escribiste al cliente ─────────────

@@ -51,6 +51,13 @@ object ConfigCheck {
                 out += Warning("«$kw» en «${o.title}» no se usa: los saludos siempre muestran el menú.")
             }
         }
+        if (cfg.agendaOn && cfg.agendaCode.isNotBlank()) {
+            val ac = cfg.agendaCode.trim()
+            cfg.options.filter { it.code.trim() == ac }.forEach {
+                out += Warning("El número $ac es el de la agenda y también lo usa «${it.title}».")
+            }
+            if (Text.norm(ac) in humanCodes) out += Warning("El número $ac es el de la agenda y también el de hablar con una persona.")
+        }
         if (cfg.options.none { Text.isDigits(it.code.trim()) }) {
             out += Warning("Ninguna respuesta tiene número: el menú sale vacío.")
         }
