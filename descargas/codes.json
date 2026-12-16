@@ -1,15 +1,5 @@
 [
   {
-    "name": "Xuper-SBC-Hibrido-vpn",
-    "file": "Xuper-SBC-Hibrido-vpn.apk",
-    "path": "releases/Xuper-SBC-Hibrido-vpn.apk",
-    "url": "https://github.com/NexumID/NexumID/releases/download/apks/Xuper-SBC-Hibrido-vpn.apk",
-    "raw": "https://github.com/NexumID/NexumID/releases/download/apks/Xuper-SBC-Hibrido-vpn.apk",
-    "size": 126190968,
-    "date": "2026-12-14",
-    "code": "6507878"
-  },
-  {
     "name": "Xuper-SBC-Movil",
     "file": "Xuper-SBC-Movil.apk",
     "path": "descargas/Xuper-SBC-Movil.apk",
