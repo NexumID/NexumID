@@ -1,0 +1,50 @@
+name: Decodificar DJ Chany IPTV (APKTool)
+
+# Una sola vez: decodifica decompile/djchany-iptv-*.apk con APKTool y lo deja en main
+# como clientes/djchany-iptv/ (proyecto editable y recompilable).
+on:
+  push:
+    branches: ['djchany-build']
+    paths: ['.github/workflows/djchany-apktool-decode.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: build
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Decodificar
+        run: |
+          set -euo pipefail; trap 'echo "::error::fallo en linea $LINENO: $BASH_COMMAND"' ERR
+          curl -sSfL -o "$RUNNER_TEMP/apktool.jar" https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar
+          sha256sum "$RUNNER_TEMP/apktool.jar"
+          APK=$(ls build/decompile/djchany-iptv-*.apk | head -1)
+          rm -rf main/clientes/djchany-iptv
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f -o main/clientes/djchany-iptv "$APK"
+          # Prueba que recompila tal cual
+          java -jar "$RUNNER_TEMP/apktool.jar" b -o "$RUNNER_TEMP/test.apk" main/clientes/djchany-iptv
+          ls -l "$RUNNER_TEMP/test.apk"
+          rm -rf main/clientes/djchany-iptv/build
+          du -sh main/clientes/djchany-iptv
+      - name: Subir a main
+        working-directory: main
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add clientes/djchany-iptv
+          git commit -qm "DJ Chany IPTV: proyecto APKTool decodificado desde 1.4.0"
+          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep 5; done
+          exit 1
