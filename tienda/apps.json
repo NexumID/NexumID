@@ -51,6 +51,22 @@
       "tamano": "66.2 MB",
       "sha256": "ab6085aaa2f6efd7524dd9531fc6948595e436b82d792f97dc86102dddf606d3",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-sbc-movil.png?v=1797281254123"
+    },
+    {
+      "id": "xuper-sbc-hibrido",
+      "nombre": "Xuper SBC Hibrido",
+      "version": "4.35.1",
+      "descripcion": "Aplicación modificada por Smartboxconnect con 3 apartados especiales incorporados por módulos",
+      "categoria": "Streaming",
+      "plataforma": "tv",
+      "paquete": "",
+      "destacada": false,
+      "actualizado": "2026-12-16",
+      "archivo": "Xuper-SBC-Hibrido.apk",
+      "url": "https://github.com/NexumID/NexumID/releases/download/apks/Xuper-SBC-Hibrido.apk",
+      "tamano": "120.3 MB",
+      "sha256": "c067f8df9666519b3ce71d3d08f643931063db4d0b74facd45b3237dd30d5bd8",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-sbc-hibrido.png?v=1797432543645"
     }
   ],
   "soporte": {
