@@ -51,6 +51,22 @@
       "tamano": "120.3 MB",
       "sha256": "c067f8df9666519b3ce71d3d08f643931063db4d0b74facd45b3237dd30d5bd8",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-sbc-hibrido.png?v=1797432543645"
+    },
+    {
+      "id": "chiletv",
+      "nombre": "ChileTV",
+      "version": "20.10.00",
+      "descripcion": "Se removieron los anuncios, premium activo.\nModificación realizada por Smartboxconnect",
+      "categoria": "Streaming",
+      "plataforma": "todas",
+      "paquete": "",
+      "destacada": true,
+      "actualizado": "2026-12-16",
+      "archivo": "ChileTV.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/ChileTV.apk?v=63437b078133",
+      "tamano": "28.5 MB",
+      "sha256": "63437b0781339e5ec5a9fb571335f3ce953421745c0f5cb679d1c56af9a01c05",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/chiletv.png?v=1797432735223"
     }
   ],
   "soporte": {
