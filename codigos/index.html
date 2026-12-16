@@ -76,7 +76,7 @@ label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 <main class="wrap">
   <div id="drop" tabindex="0" role="button" aria-label="Subir APK">
     <h2>Suelta tus <b>.apk</b> aquí</h2>
-    <p>o toca para elegirlos · hasta 150 MB por archivo</p>
+    <p>o toca para elegirlos · hasta 200 MB por archivo</p>
     <input type="file" id="file" accept=".apk,application/vnd.android.package-archive" multiple hidden>
   </div>
   <div id="queue"></div>
@@ -177,7 +177,7 @@ async function upload(files){
     const set=(m,w,c)=>{st.textContent=m;st.className='st '+(c||'');if(w!=null)bar.style.width=w+'%'};
     try{
       if(!/\.apk$/i.test(f.name))throw new Error('No es .apk');
-      if(f.size>150*1048576)throw new Error('Pesa más de 150 MB');
+      if(f.size>200*1048576)throw new Error('Pesa más de 200 MB');
       const fname=clean(f.name),rel=f.size>95*1048576,p=rel?'releases/'+fname:pathOf(fname);
       let existed=false,big=f.size>CH;
       if(!big){
