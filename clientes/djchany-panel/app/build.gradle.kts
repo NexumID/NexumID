@@ -12,8 +12,8 @@ android {
         minSdk = 24
         targetSdk = 34
         // 1.1.1 publicada = versionCode 4. Cada update debe subir este número.
-        versionCode = 6
-        versionName = "1.2.0"
+        versionCode = 7
+        versionName = "1.2.1"
     }
 
     // La llave sale de los secretos de GitHub (ver .github/workflows/build.yml).

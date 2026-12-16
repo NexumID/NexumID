@@ -19,6 +19,10 @@
 .method public constructor <init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V
     .locals 1
 
+    invoke-static {p2}, Lcom/djchany/iptv/NetFix;->fix(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object p2
+
     .line 1
     const-string v0, "name"
 

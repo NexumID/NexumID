@@ -183,8 +183,10 @@ function serverBase(input) {
   let s = (input || "").trim();
   if (!s) return null;
   if (!/^https?:\/\//i.test(s)) s = "http://" + s;
-  try { const u = new URL(s); return `${u.protocol}//${u.host}`; } catch (e) { return null; }
+  try { const u = new URL(s); return `${proto(u)}//${u.host}`; } catch (e) { return null; }
 }
+// https en un puerto que no es 443/8443 casi siempre es un Xtream HTTP plano → usar http
+function proto(u) { return (u.protocol === "https:" && u.port && u.port !== "443" && u.port !== "8443") ? "http:" : u.protocol; }
 function parseM3u(input) {
   let s = (input || "").trim();
   if (!/username=/i.test(s)) return null;
@@ -193,7 +195,7 @@ function parseM3u(input) {
     const u = new URL(s);
     const user = u.searchParams.get("username"), pass = u.searchParams.get("password");
     if (!user || !pass) return null;
-    return { server: `${u.protocol}//${u.host}`, user, pass };
+    return { server: `${proto(u)}//${u.host}`, user, pass };
   } catch (e) { return null; }
 }
 
