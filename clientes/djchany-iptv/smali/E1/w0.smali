@@ -91,7 +91,7 @@
     .line 10
     .line 11
     .line 12
-    const-string v2, "https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/djchany-iptv.json"
+    const-string v2, "https://raw.githubusercontent.com/NexumID/NexumID/main/djchany/updates/djchany-iptv.json"
 
     .line 13
     .line 14

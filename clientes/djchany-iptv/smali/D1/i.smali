@@ -200,7 +200,7 @@
     move-result-object p1
 
     .line 68
-    const-string v2, "https://api.github.com/repos/gerardogalazveliz26-cloud/djchany-activaciones/contents/"
+    const-string v2, "https://api.github.com/repos/NexumID/NexumID/contents/djchany/"
 
     .line 69
     .line 70
@@ -228,7 +228,7 @@
 
     .line 81
     .line 82
-    const-string v6, "https://raw.githubusercontent.com/gerardogalazveliz26-cloud/djchany-activaciones/main/"
+    const-string v6, "https://raw.githubusercontent.com/NexumID/NexumID/main/djchany/"
 
     .line 83
     .line 84

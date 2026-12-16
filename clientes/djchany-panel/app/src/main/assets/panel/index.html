@@ -74,13 +74,13 @@
   <section id="cfg">
     <details id="cfgDetails">
       <summary><span id="cfgDot" class="status-dot"></span><span id="cfgSummary">Conexión con GitHub (configurar una sola vez)</span></summary>
-      <p class="muted">Crea un <b>token de GitHub</b> con acceso solo al repositorio <b>djchany-activaciones</b> y permiso
+      <p class="muted">Crea un <b>token de GitHub</b> con acceso solo al repositorio <b>NexumID/NexumID</b> y permiso
         <b>Contents: Read and write</b>. Se guarda únicamente en este equipo.</p>
-      <p><a href="https://github.com/settings/personal-access-tokens/new?name=DJ+Chany&amp;description=Panel+DJ+Chany+IPTV&amp;target_name=gerardogalazveliz26-cloud&amp;expires_in=90&amp;contents=write" target="_blank" rel="noopener" style="color:var(--gold)">➜ Crear el token en GitHub</a></p>
+      <p><a href="https://github.com/settings/personal-access-tokens/new?name=DJ+Chany&amp;description=Panel+DJ+Chany+IPTV&amp;target_name=NexumID&amp;expires_in=90&amp;contents=write" target="_blank" rel="noopener" style="color:var(--gold)">➜ Crear el token en GitHub</a></p>
       <label for="token">Token de GitHub</label>
       <input id="token" type="password" autocomplete="off" placeholder="github_pat_…">
       <div class="row">
-        <div><label for="repo">Repositorio</label><input id="repo" value="gerardogalazveliz26-cloud/djchany-activaciones"></div>
+        <div><label for="repo">Repositorio</label><input id="repo" value="NexumID/NexumID"></div>
         <div><label for="branch">Rama</label><input id="branch" value="main"></div>
       </div>
       <div class="btns">
@@ -161,7 +161,7 @@ function store(key, value) {
     if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(value));
   } catch (e) { return null; }
 }
-const DEFAULT_REPO = "gerardogalazveliz26-cloud/djchany-activaciones";
+const DEFAULT_REPO = "NexumID/NexumID";
 const cfg = () => ({ token: $("token").value.trim(), repo: $("repo").value.trim(), branch: $("branch").value.trim() || "main" });
 function clients() { return store("djchany_clients") || {}; }
 function saveClients(c) { store("djchany_clients", c); renderClients(); }
@@ -234,7 +234,7 @@ async function gh(method, path, body) {
     let detail = "";
     try { detail = (await r.json()).message || ""; } catch (e) { /* sin cuerpo */ }
     if (r.status === 401) throw new Error("Token inválido o vencido.");
-    if (r.status === 403 || r.status === 404) throw new Error("El token no tiene permiso para guardar. En GitHub edita el token → Permissions → Repository permissions → Contents: «Read and write» (repositorio djchany-activaciones).");
+    if (r.status === 403 || r.status === 404) throw new Error("El token no tiene permiso para guardar. En GitHub edita el token → Permissions → Repository permissions → Contents: «Read and write» (repositorio NexumID/NexumID).");
     throw new Error(`GitHub respondió ${r.status}. ${detail}`);
   }
   return r.status === 204 ? {} : r.json();
@@ -250,7 +250,7 @@ async function putFile(path, text, sha, message) {
 async function deleteFile(path, sha, message) {
   return gh("DELETE", `contents/${path}`, { message, sha, branch: cfg().branch });
 }
-const pathFor = (id) => `activaciones/${id}.json`;
+const pathFor = (id) => `djchany/activaciones/${id}.json`;
 
 // ---------------------------------------------------------------- formulario de listas
 function addListCard(data = {}) {
@@ -435,13 +435,13 @@ $("saveCfg").addEventListener("click", () => busy($("saveCfg"), async () => {
     if (!r.ok) throw new Error(r.status === 401 ? "Token inválido." : (j.message || `Error ${r.status}`));
     if (!j.permissions?.push) throw new Error("El token puede leer pero no escribir. Dale permiso «Contents: Read and write».");
     // Prueba real de escritura: los tokens «fine-grained» pueden no tener permiso aunque la cuenta sí lo tenga.
-    const probe = "activaciones/.conexion";
+    const probe = "djchany/activaciones/.conexion";
     let sha;
     try { sha = (await getFile(probe))?.sha; } catch (e) { /* sin permiso de lectura: lo detecta la escritura */ }
     try {
       await putFile(probe, "Prueba de conexión del panel DJ Chany\n", sha, "Prueba de conexión del panel");
     } catch (e) {
-      throw new Error("El token no puede guardar activaciones. En GitHub edita el token y pon «Contents: Read and write» (Repository permissions) para djchany-activaciones.");
+      throw new Error("El token no puede guardar activaciones. En GitHub edita el token y pon «Contents: Read and write» (Repository permissions) para NexumID/NexumID.");
     }
     show($("cfgMsg"), "ok", "✔ Conectado y con permiso de escritura. Ya puedes activar equipos.");
     updateCfgStatus(true);
@@ -518,9 +518,9 @@ function updateCfgStatus(ok) {
     show($("msg"), "err", "Este navegador no permite cifrar aquí. Abre el panel desde https:// (GitHub Pages) o con Chrome actualizado.");
   }
   const saved = store("djchany_cfg");
-  // Desde la versión 1.1.0 las activaciones de DJ Chany van en su propio repositorio.
+  // Desde la 1.2.0 las activaciones van en NexumID/NexumID (djchany/activaciones/): la cuenta anterior fue suspendida.
   let moved = false;
-  if (saved && (!saved.repo || /\/smart-box-connect$/i.test(saved.repo.trim()))) {
+  if (saved && (!saved.repo || /^gerardogalazveliz26-cloud\//i.test(saved.repo.trim()))) {
     saved.repo = DEFAULT_REPO;
     store("djchany_cfg", saved);
     moved = true;
@@ -536,7 +536,7 @@ function updateCfgStatus(ok) {
   if (moved) {
     $("cfgDetails").open = true;
     updateCfgStatus(false);
-    show($("cfgMsg"), "err", "El panel ahora guarda en el repositorio djchany-activaciones. Si tu token era solo para smart-box-connect, crea uno nuevo para djchany-activaciones y toca «Guardar y probar».");
+    show($("cfgMsg"), "err", "La cuenta anterior de GitHub fue suspendida. El panel ahora guarda en NexumID/NexumID: crea un token nuevo para ese repositorio y toca «Guardar y probar». Luego vuelve a enviar las listas de cada cliente.");
   }
   resetForm();
   renderClients();
