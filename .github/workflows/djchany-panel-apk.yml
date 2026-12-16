@@ -1,0 +1,93 @@
+name: Compilar DJ Chany Panel (cliente)
+
+# Compila clientes/djchany-panel/ (app del cliente DJ Chany) y la firma con SU llave.
+# Secretos: DJCHANY_KEY_ALIAS, DJCHANY_KEYSTORE_PASSWORD, DJCHANY_KEY_PASSWORD, DJCHANY_KEYSTORE_B64.
+# Sin secretos compila igual (para probar), pero el APK sale SIN-FIRMA y no sirve para actualizar.
+# No se publica en descargas/: el APK queda en Artifacts (o en un Release con tag djchany-v*).
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main']
+    paths:
+      - 'clientes/djchany-panel/**'
+      - '.github/workflows/djchany-panel-apk.yml'
+    tags: ['djchany-v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: djchany-panel
+  cancel-in-progress: true
+
+env:
+  # Huella de la llave original de DJ Chany (APK 1.1.1). Si no coincide, falla.
+  EXPECTED_SHA256: 33470C3FB26155CFBA1B9957BBD17299B9F4A922E9A7FDC365B2701E7D16F4A8
+
+defaults:
+  run:
+    working-directory: clientes/djchany-panel
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Restaurar llave de DJ Chany
+        env:
+          KS_B64: ${{ secrets.DJCHANY_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS_B64" ]; then
+            echo "::warning::Faltan los secretos DJCHANY_*: el APK saldrá SIN-FIRMA."
+            echo "SIGNED=0" >> "$GITHUB_ENV"
+          else
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/djchany.jks"
+            echo "DJCHANY_KEYSTORE_FILE=$RUNNER_TEMP/djchany.jks" >> "$GITHUB_ENV"
+            echo "SIGNED=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: Compilar
+        env:
+          DJCHANY_KEY_ALIAS: ${{ secrets.DJCHANY_KEY_ALIAS }}
+          DJCHANY_KEYSTORE_PASSWORD: ${{ secrets.DJCHANY_KEYSTORE_PASSWORD }}
+          DJCHANY_KEY_PASSWORD: ${{ secrets.DJCHANY_KEY_PASSWORD }}
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Verificar firma
+        run: |
+          set -euo pipefail
+          rm -f "$RUNNER_TEMP/djchany.jks"
+          VERSION=$(grep -m1 'versionName' app/build.gradle.kts | cut -d'"' -f2)
+          OUT="$GITHUB_WORKSPACE/out"; mkdir -p "$OUT"
+          if [ "$SIGNED" = "1" ]; then
+            APK=app/build/outputs/apk/release/app-release.apk
+            BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+            GOT=$("$BT/apksigner" verify --print-certs "$APK" | grep -m1 'SHA-256 digest' | awk '{print toupper($NF)}')
+            echo "Firma: $GOT"
+            [ "$GOT" = "$EXPECTED_SHA256" ] || { echo "::error::La firma NO es la de DJ Chany"; exit 1; }
+            cp "$APK" "$OUT/djchany-panel-$VERSION.apk"
+          else
+            cp app/build/outputs/apk/release/app-release-unsigned.apk "$OUT/djchany-panel-$VERSION-SIN-FIRMA.apk"
+          fi
+          ls -l "$OUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: djchany-panel
+          path: out/*.apk
+
+      - name: Release (solo con tag djchany-v*)
+        if: startsWith(github.ref, 'refs/tags/djchany-v') && env.SIGNED == '1'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*.apk

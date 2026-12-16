@@ -1,0 +1,9 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+# La llave del cliente NUNCA va al repo: vive en los secretos de GitHub
+*.jks
+*.keystore
+*secretos*.txt
