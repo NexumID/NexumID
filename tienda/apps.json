@@ -237,6 +237,23 @@
       "tamano": "44.9 MB",
       "sha256": "00ff64969c62766cca1f0f07bcf38795f63a75a4154a9758e5bd573cac42284e",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper.webp?v=1797538439020"
+    },
+    {
+      "id": "vpnsbc",
+      "nombre": "vpnSBC",
+      "version": "1.40.0",
+      "descripcion": "Herramienta simple desarrollada por Smartoxconnect para saltar restricciones",
+      "categoria": "Otras",
+      "plataforma": "todas",
+      "paquete": "com.richmedia.vpnpro",
+      "destacada": false,
+      "actualizado": "2026-12-17",
+      "versionCode": 52,
+      "archivo": "vpnSBC.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/vpnSBC.apk?v=59be6cbb0b07",
+      "tamano": "36.7 MB",
+      "sha256": "59be6cbb0b070a8aa510f8ab4c6ca141503754af197a30d1a8a6985e4e6c7df9",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/vpnsbc.png?v=1797538978176"
     }
   ],
   "soporte": {
