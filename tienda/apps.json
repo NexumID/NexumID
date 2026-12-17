@@ -145,7 +145,7 @@
       "categoria": "Otras",
       "plataforma": "movil",
       "paquete": "app.revanced.android.gms",
-      "destacada": false,
+      "destacada": true,
       "actualizado": "2026-12-16",
       "versionCode": 255070343,
       "archivo": "microG-necesario-para-YouTube-premium-movil.apk",
