@@ -40,6 +40,10 @@ class MainActivity : Activity() {
         private const val SEARCH = "https://duckduckgo.com/?q="
         private const val PREFS = "ghost"
         private const val KEY_LOCKED = "locked"
+        private const val KEY_MODE = "mode"
+        private const val RANDOM = "random"
+        private const val FIXED = "fijo"
+        private const val NORMAL = "normal"
         private const val KEY_PROFILE = "profile"
         private const val KEY_COUNTER = "counter"
         /** Solo se limpia el disco una vez por arranque, antes de que WebView se cargue. */
@@ -53,10 +57,13 @@ class MainActivity : Activity() {
     private lateinit var btnLock: Button
     private val prefs by lazy { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
-    /** true = dispositivo fijo; false = dispositivo nuevo en cada sitio. */
-    private var locked: Boolean
-        get() = prefs.getBoolean(KEY_LOCKED, false)
-        set(v) { prefs.edit().putBoolean(KEY_LOCKED, v).apply() }
+    /** random = dispositivo nuevo por sitio; fijo = mismo disfraz; normal = tu teléfono real. */
+    private var mode: String
+        get() = prefs.getString(KEY_MODE, null)
+            ?: if (prefs.getBoolean(KEY_LOCKED, false)) FIXED else RANDOM
+        set(v) { prefs.edit().putString(KEY_MODE, v).apply() }
+    private val locked get() = mode == FIXED
+    private val normal get() = mode == NORMAL
 
     private var profile: DeviceProfile? = null
     private var scriptHandler: ScriptHandler? = null
@@ -75,7 +82,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         // En modo Random, cada vez que abres la app se borra TODO lo que WebView
         // guardó en disco (caché, GPUCache, Service Workers, IndexedDB, cookies...)
-        if (!diskWiped && !locked) wipeDisk()
+        if (!diskWiped && mode == RANDOM) wipeDisk()
         diskWiped = true
         setContentView(R.layout.activity_main)
 
@@ -106,6 +113,7 @@ class MainActivity : Activity() {
         if (locked) {
             DeviceProfile.fromJson(prefs.getString(KEY_PROFILE, null))?.let { applyProfile(it) }
         }
+        if (normal) applyNormal()
         openSite(intent?.dataString ?: HOME)
     }
 
@@ -146,7 +154,7 @@ class MainActivity : Activity() {
                 if (scheme != "http" && scheme != "https") return true   // bloquea intent://, market://, etc.
                 if (!request.isForMainFrame || request.isRedirect) return false
                 val url = request.url.toString()
-                if (!locked && siteKey(url) != currentSite) {
+                if (mode == RANDOM && siteKey(url) != currentSite) {
                     openSite(url)          // sitio distinto → dispositivo nuevo
                     return true
                 }
@@ -157,7 +165,7 @@ class MainActivity : Activity() {
                 progress.visibility = View.VISIBLE
                 if (!urlBar.hasFocus()) urlBar.setText(url)
                 // Respaldo para WebView antiguos sin inyección temprana
-                if (!docStartSupported) view.evaluateJavascript(spoofJs, null)
+                if (!docStartSupported && spoofJs.isNotEmpty()) view.evaluateJavascript(spoofJs, null)
             }
 
             override fun onPageFinished(view: WebView, url: String) {
@@ -185,7 +193,12 @@ class MainActivity : Activity() {
     /** Abre una URL; si es otro sitio, primero borra todo y crea un dispositivo nuevo. */
     private fun openSite(url: String) {
         val site = siteKey(url)
-        if (profile == null || (!locked && site != currentSite)) {
+        if (normal) {
+            currentSite = site
+            load(url)
+            return
+        }
+        if (profile == null || (mode == RANDOM && site != currentSite)) {
             currentSite = site
             newIdentity { load(url) }
         } else {
@@ -202,8 +215,9 @@ class MainActivity : Activity() {
     }
 
     private fun load(url: String) {
-        val p = profile ?: return
-        web.loadUrl(url, mapOf("Accept-Language" to p.acceptLanguage))
+        val p = profile
+        if (normal || p == null) web.loadUrl(url)
+        else web.loadUrl(url, mapOf("Accept-Language" to p.acceptLanguage))
     }
 
     /** Borra todo rastro y genera una identidad nueva. */
@@ -222,6 +236,12 @@ class MainActivity : Activity() {
             WebViewDatabase.getInstance(this).clearHttpAuthUsernamePassword()
             clearHistoryOnFinish = true
 
+            if (normal) {
+                applyNormal()
+                Toast.makeText(this, "🧹 Sesión desde cero · 📱 tu teléfono real", Toast.LENGTH_LONG).show()
+                onReady()
+                return@removeAllCookies
+            }
             val p = DeviceProfile.random(webViewVersion)
             prefs.edit().putInt(KEY_COUNTER, DeviceProfile.counter).apply()
             applyProfile(p)
@@ -254,41 +274,82 @@ class MainActivity : Activity() {
         updateBadge()
     }
 
+    /** Modo normal: sin disfraz, el navegador se muestra como tu teléfono real. */
+    private fun applyNormal() {
+        profile = null
+        spoofJs = ""
+        scriptHandler?.remove()
+        scriptHandler = null
+        web.settings.userAgentString = null          // vuelve al User-Agent real de WebView
+        updateBadge()
+    }
+
     private fun saveProfile() {
         profile?.let { prefs.edit().putString(KEY_PROFILE, it.toJson()).apply() }
     }
 
-    /** Activa / desactiva el modo fijo. */
+    /** Cambia de modo: Random → Fijo → Normal → Random. */
     private fun toggleLock() {
-        locked = !locked
-        if (locked) {
-            saveProfile()
-            Toast.makeText(this, "Dispositivo fijo: ${profile?.name ?: ""}", Toast.LENGTH_SHORT).show()
-        } else {
-            prefs.edit().remove(KEY_PROFILE).apply()
-            Toast.makeText(this, "Random activado: cambia en cada sitio", Toast.LENGTH_SHORT).show()
-            // Desde ahora, el próximo sitio distinto genera un dispositivo nuevo
-            currentSite = web.url?.let { siteKey(it) } ?: currentSite
+        setMode(when (mode) { RANDOM -> FIXED; FIXED -> NORMAL; else -> RANDOM })
+    }
+
+    private fun setMode(newMode: String) {
+        mode = newMode
+        currentSite = web.url?.let { siteKey(it) } ?: currentSite
+        when (newMode) {
+            FIXED -> {
+                if (profile == null) {
+                    // Viene de Normal: necesita un dispositivo para fijar
+                    newIdentity { load(web.url?.takeIf { it.startsWith("http") } ?: HOME) }
+                } else saveProfile()
+                Toast.makeText(this, "🔒 Dispositivo fijo: ${profile?.name ?: "nuevo"}", Toast.LENGTH_SHORT).show()
+            }
+            NORMAL -> {
+                prefs.edit().remove(KEY_PROFILE).apply()
+                applyNormal()
+                web.reload()
+                Toast.makeText(this, "📱 Modo normal: navegas como tu teléfono real", Toast.LENGTH_SHORT).show()
+            }
+            else -> {
+                prefs.edit().remove(KEY_PROFILE).apply()
+                if (profile == null) newIdentity { load(web.url?.takeIf { it.startsWith("http") } ?: HOME) }
+                Toast.makeText(this, "🎲 Random: cambia en cada sitio", Toast.LENGTH_SHORT).show()
+            }
         }
         updateLockButton()
         updateBadge()
     }
 
     private fun updateLockButton() {
-        btnLock.text = if (locked) "🔒 Fijo" else "🎲 Random"
-        btnLock.setTextColor(if (locked) 0xFF04101F.toInt() else 0xFF00B3FF.toInt())
+        btnLock.text = when (mode) { FIXED -> "🔒 Fijo"; NORMAL -> "📱 Normal"; else -> "🎲 Random" }
+        btnLock.setTextColor(if (mode == RANDOM) 0xFF00B3FF.toInt() else 0xFF04101F.toInt())
         btnLock.backgroundTintList = android.content.res.ColorStateList.valueOf(
-            if (locked) 0xFFFFB300.toInt() else 0xFF1B2A4A.toInt()
+            when (mode) { FIXED -> 0xFFFFB300.toInt(); NORMAL -> 0xFF2ECC71.toInt(); else -> 0xFF1B2A4A.toInt() }
         )
     }
 
     private fun updateBadge() {
+        if (normal) {
+            badge.text = "📱 NORMAL · tu teléfono real, sin disfraz"
+            return
+        }
         val p = profile ?: return
         val mode = if (locked) "🔒 FIJO" else "🎲 RANDOM"
         badge.text = "$mode · #${p.number} · ${p.name} · ${p.osLabel} · 📍 ${p.city}"
     }
 
     private fun showInfo() {
+        if (normal) {
+            AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("📱 Modo normal")
+                .setMessage("Navegas como tu teléfono real: sin modelo, pantalla, GPU ni ubicación falsos. " +
+                    "Las sesiones se mantienen entre sitios.\n\n\"Nuevo\" borra caché, historial, cookies y datos, y abre una sesión desde cero.")
+                .setPositiveButton("Sesión desde cero") { _, _ -> forceNewDevice() }
+                .setNeutralButton("Volver a random") { _, _ -> setMode(RANDOM) }
+                .setNegativeButton("Cerrar", null)
+                .show()
+            return
+        }
         val p = profile ?: return
         val extra = if (docStartSupported) "" else
             "\n\n⚠ Tu WebView es antiguo: la protección se aplica un poco más tarde. Actualiza \"Android System WebView\" en Play Store."
@@ -303,7 +364,7 @@ class MainActivity : Activity() {
                     "Modo random: cada sitio distinto borra todo y crea un dispositivo nuevo."
             )
             .setPositiveButton("Nuevo dispositivo") { _, _ -> forceNewDevice() }
-            .setNeutralButton(if (locked) "Volver a random" else "Fijar este") { _, _ -> toggleLock() }
+            .setNeutralButton(if (locked) "Modo normal" else "Fijar este") { _, _ -> setMode(if (locked) NORMAL else FIXED) }
             .setNegativeButton("Cerrar", null)
             .show()
     }

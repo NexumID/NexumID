@@ -7,7 +7,7 @@ Cada vez que entras a un sitio distinto, el navegador:
    GPU (WebGL), huella de canvas, huella de audio y batería.
 3. Quita el encabezado X-Requested-With y bloquea cookies de terceros.
 
-Botón **🎲 Random / 🔒 Fijo**: en Random cada sitio es un dispositivo nuevo; en Fijo se mantiene el dispositivo actual (con sus sesiones) en todos los sitios, incluso al cerrar la app. Tócalo de nuevo para volver a Random.
+Botón **🎲 Random / 🔒 Fijo**: en Random cada sitio es un dispositivo nuevo; en Fijo se mantiene el dispositivo actual (con sus sesiones) en todos los sitios, incluso al cerrar la app. Un tercer toque pasa a **📱 Normal**: sin disfraz, navegas como tu teléfono real (útil donde no necesitas privacidad). Otro toque vuelve a Random.
 
 Botón **Nuevo**: fuerza otro dispositivo en el sitio actual. Botón **i**: muestra el perfil actual.
 
