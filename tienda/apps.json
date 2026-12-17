@@ -179,7 +179,7 @@
       "categoria": "Otras",
       "plataforma": "movil",
       "paquete": "app.morphe.android.apps.youtube.music",
-      "destacada": false,
+      "destacada": true,
       "actualizado": "2026-12-16",
       "versionCode": 2147483647,
       "archivo": "YouTube-Music.apk",
