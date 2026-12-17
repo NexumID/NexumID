@@ -1,5 +1,7 @@
 package com.nexumid.ghost
 
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.Locale
 import kotlin.random.Random
 
@@ -57,8 +59,34 @@ data class DeviceProfile(
         append("Cookies, caché y almacenamiento: borrados")
     }
 
+    fun toJson(): String = JSONObject().apply {
+        put("number", number); put("name", name); put("model", model)
+        put("androidVersion", androidVersion); put("chromeMajor", chromeMajor); put("chromeFull", chromeFull)
+        put("userAgent", userAgent); put("screenW", screenW); put("screenH", screenH); put("dpr", dpr)
+        put("cores", cores); put("memory", memory); put("languages", JSONArray(languages))
+        put("gpuVendor", gpuVendor); put("gpuRenderer", gpuRenderer)
+        put("canvasSeed", canvasSeed); put("audioSeed", audioSeed)
+        put("battery", battery); put("charging", charging)
+    }.toString()
+
     companion object {
-        private var counter = 0
+        var counter = 0
+
+        fun fromJson(text: String?): DeviceProfile? = try {
+            val o = JSONObject(text ?: return null)
+            val langs = o.getJSONArray("languages")
+            DeviceProfile(
+                number = o.getInt("number"), name = o.getString("name"), model = o.getString("model"),
+                androidVersion = o.getInt("androidVersion"), chromeMajor = o.getInt("chromeMajor"),
+                chromeFull = o.getString("chromeFull"), userAgent = o.getString("userAgent"),
+                screenW = o.getInt("screenW"), screenH = o.getInt("screenH"), dpr = o.getDouble("dpr"),
+                cores = o.getInt("cores"), memory = o.getInt("memory"),
+                languages = List(langs.length()) { langs.getString(it) },
+                gpuVendor = o.getString("gpuVendor"), gpuRenderer = o.getString("gpuRenderer"),
+                canvasSeed = o.getInt("canvasSeed"), audioSeed = o.getInt("audioSeed"),
+                battery = o.getDouble("battery"), charging = o.getBoolean("charging")
+            )
+        } catch (e: Exception) { null }
 
         private val presets = listOf(
             DevicePreset("Galaxy S23 Ultra", "SM-S918B", listOf(13, 14), 384, 824, 3.75, "Qualcomm", "Adreno (TM) 740", 8, listOf(8)),

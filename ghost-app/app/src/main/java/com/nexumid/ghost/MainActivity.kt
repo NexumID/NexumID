@@ -38,12 +38,23 @@ class MainActivity : Activity() {
     companion object {
         private const val HOME = "https://duckduckgo.com/"
         private const val SEARCH = "https://duckduckgo.com/?q="
+        private const val PREFS = "ghost"
+        private const val KEY_LOCKED = "locked"
+        private const val KEY_PROFILE = "profile"
+        private const val KEY_COUNTER = "counter"
     }
 
     private lateinit var web: WebView
     private lateinit var urlBar: EditText
     private lateinit var progress: ProgressBar
     private lateinit var badge: TextView
+    private lateinit var btnLock: Button
+    private val prefs by lazy { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+
+    /** true = dispositivo fijo; false = dispositivo nuevo en cada sitio. */
+    private var locked: Boolean
+        get() = prefs.getBoolean(KEY_LOCKED, false)
+        set(v) { prefs.edit().putBoolean(KEY_LOCKED, v).apply() }
 
     private var profile: DeviceProfile? = null
     private var scriptHandler: ScriptHandler? = null
@@ -66,6 +77,9 @@ class MainActivity : Activity() {
         urlBar = findViewById(R.id.urlBar)
         progress = findViewById(R.id.progress)
         badge = findViewById(R.id.badge)
+        btnLock = findViewById(R.id.btnLock)
+        btnLock.setOnClickListener { toggleLock() }
+        DeviceProfile.counter = prefs.getInt(KEY_COUNTER, 0)
 
         findViewById<Button>(R.id.btnNew).setOnClickListener { forceNewDevice() }
         findViewById<Button>(R.id.btnInfo).setOnClickListener { showInfo() }
@@ -80,6 +94,12 @@ class MainActivity : Activity() {
         }
 
         configureWebView()
+        updateLockButton()
+
+        // Si quedó fijo, se recupera el mismo dispositivo aunque se cierre la app
+        if (locked) {
+            DeviceProfile.fromJson(prefs.getString(KEY_PROFILE, null))?.let { applyProfile(it) }
+        }
         openSite(intent?.dataString ?: HOME)
     }
 
@@ -120,7 +140,7 @@ class MainActivity : Activity() {
                 if (scheme != "http" && scheme != "https") return true   // bloquea intent://, market://, etc.
                 if (!request.isForMainFrame || request.isRedirect) return false
                 val url = request.url.toString()
-                if (siteKey(url) != currentSite) {
+                if (!locked && siteKey(url) != currentSite) {
                     openSite(url)          // sitio distinto → dispositivo nuevo
                     return true
                 }
@@ -159,7 +179,7 @@ class MainActivity : Activity() {
     /** Abre una URL; si es otro sitio, primero borra todo y crea un dispositivo nuevo. */
     private fun openSite(url: String) {
         val site = siteKey(url)
-        if (site != currentSite || profile == null) {
+        if (profile == null || (!locked && site != currentSite)) {
             currentSite = site
             newIdentity { load(url) }
         } else {
@@ -192,20 +212,59 @@ class MainActivity : Activity() {
             clearHistoryOnFinish = true
 
             val p = DeviceProfile.random(webViewVersion)
-            profile = p
-            web.settings.userAgentString = p.userAgent
-            spoofJs = SpoofScript.build(p)
-
-            scriptHandler?.remove()
-            scriptHandler = null
-            if (docStartSupported) {
-                scriptHandler = WebViewCompat.addDocumentStartJavaScript(web, spoofJs, setOf("*"))
-            }
-
-            badge.text = "📱 Dispositivo #${p.number} · ${p.name} · Android ${p.androidVersion}"
+            prefs.edit().putInt(KEY_COUNTER, DeviceProfile.counter).apply()
+            applyProfile(p)
+            if (locked) saveProfile()
             Toast.makeText(this, "Nuevo dispositivo: ${p.name}", Toast.LENGTH_SHORT).show()
             onReady()
         }
+    }
+
+    /** Aplica una identidad (sin borrar datos). */
+    private fun applyProfile(p: DeviceProfile) {
+        profile = p
+        web.settings.userAgentString = p.userAgent
+        spoofJs = SpoofScript.build(p)
+        scriptHandler?.remove()
+        scriptHandler = null
+        if (docStartSupported) {
+            scriptHandler = WebViewCompat.addDocumentStartJavaScript(web, spoofJs, setOf("*"))
+        }
+        updateBadge()
+    }
+
+    private fun saveProfile() {
+        profile?.let { prefs.edit().putString(KEY_PROFILE, it.toJson()).apply() }
+    }
+
+    /** Activa / desactiva el modo fijo. */
+    private fun toggleLock() {
+        locked = !locked
+        if (locked) {
+            saveProfile()
+            Toast.makeText(this, "Dispositivo fijo: ${profile?.name ?: ""}", Toast.LENGTH_SHORT).show()
+        } else {
+            prefs.edit().remove(KEY_PROFILE).apply()
+            Toast.makeText(this, "Random activado: cambia en cada sitio", Toast.LENGTH_SHORT).show()
+            // Desde ahora, el próximo sitio distinto genera un dispositivo nuevo
+            currentSite = web.url?.let { siteKey(it) } ?: currentSite
+        }
+        updateLockButton()
+        updateBadge()
+    }
+
+    private fun updateLockButton() {
+        btnLock.text = if (locked) "🔒 Fijo" else "🎲 Random"
+        btnLock.setTextColor(if (locked) 0xFF04101F.toInt() else 0xFF00B3FF.toInt())
+        btnLock.backgroundTintList = android.content.res.ColorStateList.valueOf(
+            if (locked) 0xFFFFB300.toInt() else 0xFF1B2A4A.toInt()
+        )
+    }
+
+    private fun updateBadge() {
+        val p = profile ?: return
+        val mode = if (locked) "🔒 FIJO" else "🎲 RANDOM"
+        badge.text = "$mode · #${p.number} · ${p.name} · Android ${p.androidVersion}"
     }
 
     private fun showInfo() {
@@ -213,9 +272,15 @@ class MainActivity : Activity() {
         val extra = if (docStartSupported) "" else
             "\n\n⚠ Tu WebView es antiguo: la protección se aplica un poco más tarde. Actualiza \"Android System WebView\" en Play Store."
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("Dispositivo #${p.number}")
-            .setMessage(p.summary() + extra)
+            .setTitle((if (locked) "🔒 Fijo · " else "🎲 Random · ") + "Dispositivo #${p.number}")
+            .setMessage(
+                p.summary() + extra + "\n\n" + if (locked)
+                    "Modo fijo: se mantiene este dispositivo y sus sesiones en todos los sitios, aunque cierres la app. \"Nuevo\" cambia el dispositivo fijo."
+                else
+                    "Modo random: cada sitio distinto borra todo y crea un dispositivo nuevo."
+            )
             .setPositiveButton("Nuevo dispositivo") { _, _ -> forceNewDevice() }
+            .setNeutralButton(if (locked) "Volver a random" else "Fijar este") { _, _ -> toggleLock() }
             .setNegativeButton("Cerrar", null)
             .show()
     }
