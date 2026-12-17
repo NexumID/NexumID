@@ -137,6 +137,23 @@
       "tamano": "34.1 MB",
       "sha256": "1d9f860b8630839ea7eb8ec969d7387f7ad32fc5f278858200144d2e89fcf1b1",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-oficial-requiere-vpn-en-paises-con-restricci.webp?v=1797467120390"
+    },
+    {
+      "id": "microg-necesario-para-youtube-premium-movil",
+      "nombre": "microG (necesario para YouTube premium móvil)",
+      "version": "7.6.2",
+      "descripcion": "Aplicación necesaria para vincular tu cuenta de YouTube y YouTube music premium",
+      "categoria": "Otras",
+      "plataforma": "movil",
+      "paquete": "app.revanced.android.gms",
+      "destacada": false,
+      "actualizado": "2026-12-16",
+      "versionCode": 255070343,
+      "archivo": "microG-necesario-para-YouTube-premium-movil.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/microG-necesario-para-YouTube-premium-movil.apk?v=d48f4f9d4be8",
+      "tamano": "42.0 MB",
+      "sha256": "d48f4f9d4be88a6015204545be62eefa1b3be063f751a5c35b3e6389e3d253c2",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/microg-necesario-para-youtube-premium-movil.png?v=1797475446316"
     }
   ],
   "soporte": {
