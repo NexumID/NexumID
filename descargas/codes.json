@@ -1,21 +1,11 @@
 [
   {
-    "name": "vpnSBC",
-    "file": "vpnSBC.apk",
-    "path": "descargas/vpnSBC.apk",
-    "url": "https://nexumid.cl/descargas/vpnSBC.apk",
-    "raw": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/vpnSBC.apk",
-    "size": 38452138,
-    "date": "2026-12-17",
-    "code": ""
-  },
-  {
-    "name": "Xuper",
-    "file": "Xuper.apk",
-    "path": "descargas/Xuper.apk",
-    "url": "https://nexumid.cl/descargas/Xuper.apk",
-    "raw": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/Xuper.apk",
-    "size": 47050791,
+    "name": "Xuper-SBC-Hibrido-MXQ-LAB1",
+    "file": "Xuper-SBC-Hibrido-MXQ-LAB1.apk",
+    "path": "releases/Xuper-SBC-Hibrido-MXQ-LAB1.apk",
+    "url": "https://github.com/NexumID/NexumID/releases/download/apks/Xuper-SBC-Hibrido-MXQ-LAB1.apk",
+    "raw": "https://github.com/NexumID/NexumID/releases/download/apks/Xuper-SBC-Hibrido-MXQ-LAB1.apk",
+    "size": 126248027,
     "date": "2026-12-17",
     "code": ""
   },
