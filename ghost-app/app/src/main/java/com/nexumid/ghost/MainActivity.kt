@@ -119,7 +119,13 @@ class MainActivity : Activity() {
 
         // Si quedó fijo, se recupera el mismo dispositivo aunque se cierre la app
         if (locked) {
-            DeviceProfile.fromJson(prefs.getString(KEY_PROFILE, null))?.let { applyProfile(it) }
+            // Modo fijo: recupera el dispositivo guardado. Si no se puede leer
+            // (por ejemplo, tras actualizar la app), crea uno SIN borrar las sesiones.
+            val saved = DeviceProfile.fromJson(prefs.getString(KEY_PROFILE, null))
+            if (saved != null) applyProfile(saved) else {
+                applyProfile(DeviceProfile.random(webViewVersion))
+                saveProfile()
+            }
         }
         if (normal) applyNormal()
         openSite(intent?.dataString ?: HOME)
@@ -163,11 +169,10 @@ class MainActivity : Activity() {
                 if (!request.isForMainFrame) return false
                 val url = request.url.toString()
                 if (isGoogleLogin(url)) { openInChromeTab(url); return true }
-                if (request.isRedirect) return false
-                if (mode == RANDOM && siteKey(url) != currentSite) {
-                    openSite(url)          // sitio distinto → dispositivo nuevo
-                    return true
-                }
+                // Los enlaces que tocas dentro de una página (vincular, verificar, pagar,
+                // pestañas nuevas) siguen en la MISMA sesión: no se borra nada.
+                // Solo se crea dispositivo nuevo al escribir un sitio en la barra o tocar "Nuevo".
+                currentSite = siteKey(url)
                 return false
             }
 
@@ -391,7 +396,7 @@ class MainActivity : Activity() {
                 "\n\n" + if (locked)
                     "Modo fijo: se mantiene este dispositivo y sus sesiones en todos los sitios, aunque cierres la app. \"Nuevo\" cambia el dispositivo fijo."
                 else
-                    "Modo random: cada sitio distinto borra todo y crea un dispositivo nuevo."
+                    "Modo random: cada sitio que escribes en la barra borra todo y crea un dispositivo nuevo. Los enlaces que tocas dentro de una página siguen en la misma sesión."
             )
             .setPositiveButton("Nuevo dispositivo") { _, _ -> forceNewDevice() }
             .setNeutralButton(if (locked) "Modo normal" else "Fijar este") { _, _ -> switchMode(if (locked) NORMAL else FIXED) }
