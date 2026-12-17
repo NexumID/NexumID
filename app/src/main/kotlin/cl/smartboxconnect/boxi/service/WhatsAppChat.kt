@@ -15,10 +15,17 @@ object WhatsAppChat {
 
     /** Nombre del chat como sale en WhatsApp, o null si la notificación no es de un chat. */
     fun contactOf(extras: Bundle): String? {
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+        val title = cleanName(extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
         if (title.isEmpty() || title == "WhatsApp" || title == "WhatsApp Business") return null
         return title
     }
+
+    /** Con varios mensajes WhatsApp pone «David Guzman (3 mensajes)»: queda solo el nombre. */
+    private val COUNT_SUFFIX = Regex("\\s*\\(\\d+\\s+(mensajes?|mensajes nuevos|messages?|new messages)\\)\\s*$", RegexOption.IGNORE_CASE)
+    private val INVISIBLE = Regex("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]")
+
+    fun cleanName(raw: String?): String =
+        raw.orEmpty().replace(INVISIBLE, "").replace(COUNT_SUFFIX, "").trim()
 
     private fun chatId(sbn: StatusBarNotification, n: Notification): String = buildString {
         if (Build.VERSION.SDK_INT >= 26) n.shortcutId?.let { append(it).append(' ') }

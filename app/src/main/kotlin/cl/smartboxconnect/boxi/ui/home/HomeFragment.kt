@@ -96,8 +96,19 @@ class HomeFragment : Fragment() {
             missing -> "Dale permiso para leer las notificaciones."
             cfg.pauseWhenIOpen && !Setup.watcherOn(ctx) ->
                 "⚠️ No sabe qué chats abres: si atiendes a alguien, Boxi podría responderle igual."
+            cfg.pauseWhenIOpen -> watcherText()
             cfg.isOpen() -> "Horario de atención: ${cfg.hoursText()}"
             else -> "Fuera de horario (${cfg.hoursText()}). Boxi responde igual y avisa."
+        }
+    }
+
+    /** Qué vio el detector de chats: sirve para comprobar que reconoce los chats que abres. */
+    private fun watcherText(): String {
+        val (seenAt, chat, chatAt) = Boxi.state.watcherStatus()
+        return when {
+            seenAt == 0L -> "Detector de chats activo. Abre un chat de cliente para probarlo."
+            chat == null -> "⚠️ El detector ve WhatsApp, pero todavía no reconoce ningún chat. Abre el chat de un cliente que ya te haya escrito."
+            else -> "Detector de chats ✅ Último chat reconocido: $chat (${dayHourMinute(chatAt)}). Boxi se calla ${Boxi.config.get().openChatHours} h desde que lo abres."
         }
     }
 

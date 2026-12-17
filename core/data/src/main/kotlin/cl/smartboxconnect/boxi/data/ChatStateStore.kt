@@ -87,6 +87,39 @@ class ChatStateStore(context: Context) {
         )
     }
 
+    // ───────────── Clientes conocidos y detector de chats ─────────────
+
+    @Volatile
+    private var knownCache: MutableList<String>? = null
+
+    /** Recuerda a un cliente que escribió (para reconocer su chat cuando lo abres). */
+    fun rememberContact(name: String) = synchronized(this) {
+        val list = known()
+        if (list.firstOrNull() == name) return@synchronized
+        list.removeAll { BotConfig.sameContact(it, name) }
+        list.add(0, name.trim())
+        while (list.size > 300) list.removeAt(list.lastIndex)
+        prefs.edit().putString(KNOWN, org.json.JSONArray(list).toString()).apply()
+    }
+
+    fun knownContacts(): List<String> = synchronized(this) { known().toList() }
+
+    private fun known(): MutableList<String> = knownCache ?: run {
+        val arr = runCatching { org.json.JSONArray(prefs.getString(KNOWN, "[]")) }.getOrElse { org.json.JSONArray() }
+        MutableList(arr.length()) { arr.optString(it) }.also { knownCache = it }
+    }
+
+    /** El detector de chats vio WhatsApp en pantalla (para saber que está funcionando). */
+    fun watcherSaw(chat: String?) {
+        val e = prefs.edit().putLong(WATCH_AT, now())
+        if (chat != null) e.putString(WATCH_CHAT, chat).putLong(WATCH_CHAT_AT, now())
+        e.apply()
+    }
+
+    /** (última vez que vio WhatsApp, último chat que reconoció, cuándo lo reconoció) */
+    fun watcherStatus(): Triple<Long, String?, Long> =
+        Triple(prefs.getLong(WATCH_AT, 0), prefs.getString(WATCH_CHAT, null), prefs.getLong(WATCH_CHAT_AT, 0))
+
     // ───────────── Interno ─────────────
 
     private fun timed(key: String): MutableMap<String, Long> {
@@ -116,5 +149,9 @@ class ChatStateStore(context: Context) {
         const val SUB = "sub:"
         const val MENU = "menu:"
         const val HUMAN = "human:"
+        const val KNOWN = "known_contacts"
+        const val WATCH_AT = "watch_at"
+        const val WATCH_CHAT = "watch_chat"
+        const val WATCH_CHAT_AT = "watch_chat_at"
     }
 }

@@ -1,6 +1,7 @@
 package cl.smartboxconnect.boxi.service
 
 import android.accessibilityservice.AccessibilityService
+import android.graphics.Rect
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import cl.smartboxconnect.boxi.Boxi
@@ -19,6 +20,8 @@ class ChatWatcherService : AccessibilityService() {
     private var lastCheck = 0L
     private var lastName: String? = null
     private var lastPause = 0L
+    private var lastHeartbeat = 0L
+    private var lastSeenChat: String? = null
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val pkg = event.packageName?.toString() ?: return
@@ -41,8 +44,22 @@ class ChatWatcherService : AccessibilityService() {
         val now = System.currentTimeMillis()
         if (now - lastCheck < 1_500) return
         lastCheck = now
-        val name = openChatName(rootInActiveWindow ?: return, pkg) ?: return
+        val name = openChatName(rootInActiveWindow ?: return, pkg)
+        if (name == null) {
+            heartbeat(null)
+            return
+        }
+        heartbeat(name)
         silence(name, "Abriste el chat")
+    }
+
+    /** Anota que el detector está vivo (y qué chat reconoció), como máximo cada 20 s. */
+    private fun heartbeat(chat: String?) {
+        val now = System.currentTimeMillis()
+        if (chat == lastSeenChat && now - lastHeartbeat < 20_000) return
+        lastHeartbeat = now
+        if (chat != null) lastSeenChat = chat
+        Boxi.state.watcherSaw(chat)
     }
 
     /** Escribiste en la caja de texto o tocaste «Enviar» dentro de un chat. */
@@ -84,13 +101,44 @@ class ChatWatcherService : AccessibilityService() {
         for (id in NAME_IDS) {
             firstText(root.findAccessibilityNodeInfosByViewId("$pkg:id/$id"))?.let { return it }
         }
-        // Si no, el primer texto de la barra superior, pero solo si hay caja para escribir (estás en un chat).
-        val inChat = ENTRY_IDS.any { root.findAccessibilityNodeInfosByViewId("$pkg:id/$it").isNotEmpty() }
+        // Solo dentro de un chat hay caja para escribir.
+        val inChat = ENTRY_IDS.any { root.findAccessibilityNodeInfosByViewId("$pkg:id/$it").isNotEmpty() } ||
+            hasEditable(root, 0)
         if (!inChat) return null
+        // Si WhatsApp cambió sus ids: buscar arriba de la pantalla el nombre de un cliente que ya escribió.
+        knownNameAtTop(root)?.let { return it }
         for (bar in root.findAccessibilityNodeInfosByViewId("$pkg:id/toolbar")) {
             firstTextInside(bar, 0)?.let { return it }
         }
         return null
+    }
+
+    private fun hasEditable(node: AccessibilityNodeInfo?, depth: Int): Boolean {
+        if (node == null || depth > 30) return false
+        if (node.isEditable) return true
+        for (i in 0 until node.childCount) if (hasEditable(node.getChild(i), depth + 1)) return true
+        return false
+    }
+
+    /** Textos de la franja superior de la pantalla que coinciden con un cliente conocido. */
+    private fun knownNameAtTop(root: AccessibilityNodeInfo): String? {
+        val known = Boxi.state.knownContacts()
+        if (known.isEmpty()) return null
+        val limit = resources.displayMetrics.heightPixels * TOP_FRACTION
+        val texts = mutableListOf<String>()
+        collectTopTexts(root, 0, limit, texts)
+        for (t in texts) known.firstOrNull { BotConfig.sameContact(it, t) }?.let { return it }
+        return null
+    }
+
+    private fun collectTopTexts(node: AccessibilityNodeInfo?, depth: Int, limit: Float, out: MutableList<String>) {
+        if (node == null || depth > 30 || out.size > 40) return
+        val r = Rect()
+        node.getBoundsInScreen(r)
+        if (r.top > limit) return
+        clean(node.text)?.let { out += it }
+        clean(node.contentDescription)?.let { out += it }
+        for (i in 0 until node.childCount) collectTopTexts(node.getChild(i), depth + 1, limit, out)
     }
 
     private fun firstText(nodes: List<AccessibilityNodeInfo>): String? =
@@ -104,13 +152,15 @@ class ChatWatcherService : AccessibilityService() {
     }
 
     private fun clean(text: CharSequence?): String? {
-        val t = text?.toString()?.trim().orEmpty()
+        val t = WhatsAppChat.cleanName(text?.toString())
         return if (t.isEmpty() || t == "WhatsApp" || t == "WhatsApp Business" || t in STATUS_WORDS) null else t
     }
 
     private companion object {
         val NAME_IDS = listOf("conversation_contact_name", "conversation_contact_name_text", "conversation_title")
         val ENTRY_IDS = listOf("entry", "conversation_entry", "text_entry")
+        /** La barra con el nombre del chat está en el primer 18 % de la pantalla. */
+        const val TOP_FRACTION = 0.18f
         /** Textos de la barra que no son el nombre del cliente. */
         val STATUS_WORDS = setOf("en línea", "escribiendo…", "escribiendo...", "online", "typing…", "grabando audio…")
     }

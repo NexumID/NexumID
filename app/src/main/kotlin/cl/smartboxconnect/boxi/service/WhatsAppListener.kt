@@ -65,6 +65,7 @@ class WhatsAppListener : NotificationListenerService() {
         if (cfg.skips(name)) return
 
         ReplySender.remember(name, n)
+        Boxi.state.rememberContact(name)
         pendingPause.remove(name)?.let { handler.removeCallbacks(it) }
 
         // El último mensaje del chat
