@@ -35,6 +35,9 @@ object SpoofScript {
             put("audioSeed", p.audioSeed)
             put("battery", p.battery)
             put("charging", p.charging)
+            put("lat", p.lat)
+            put("lon", p.lon)
+            put("accuracy", p.accuracy)
         }
         return TEMPLATE.replace("__PROFILE__", json.toString())
     }
@@ -116,6 +119,50 @@ object SpoofScript {
         });
       }, 'getHighEntropyValues');
       U.toJSON = mark(function () { return { brands: brands, mobile: P.mobile, platform: P.uaPlatform }; }, 'toJSON');
+    }
+
+    // --- Ubicación GPS falsa en Chile ---
+    if (window.Geolocation) {
+      var G = Geolocation.prototype;
+      var makePos = function () {
+        var c = {
+          latitude: P.lat + (Math.random() - 0.5) * 0.00004,
+          longitude: P.lon + (Math.random() - 0.5) * 0.00004,
+          accuracy: Math.max(5, P.accuracy + (Math.random() - 0.5) * 6),
+          altitude: null, altitudeAccuracy: null, heading: null, speed: null
+        };
+        c.toJSON = function () { return { latitude: c.latitude, longitude: c.longitude, accuracy: c.accuracy,
+          altitude: null, altitudeAccuracy: null, heading: null, speed: null }; };
+        var pos = { coords: c, timestamp: Date.now() };
+        pos.toJSON = function () { return { coords: c.toJSON(), timestamp: pos.timestamp }; };
+        return pos;
+      };
+      var watches = {}, wid = 0;
+      G.getCurrentPosition = mark(function (ok) {
+        if (typeof ok === 'function') setTimeout(function () { ok(makePos()); }, 300 + Math.random() * 900);
+      }, 'getCurrentPosition');
+      G.watchPosition = mark(function (ok) {
+        var id = ++wid;
+        if (typeof ok === 'function') {
+          var tick = function () { if (watches[id]) ok(makePos()); };
+          watches[id] = setInterval(tick, 5000 + Math.random() * 3000);
+          setTimeout(tick, 400 + Math.random() * 800);
+        }
+        return id;
+      }, 'watchPosition');
+      G.clearWatch = mark(function (id) {
+        if (watches[id]) { clearInterval(watches[id]); delete watches[id]; }
+      }, 'clearWatch');
+    }
+    if (window.Permissions && Permissions.prototype.query) {
+      var oQuery = Permissions.prototype.query;
+      Permissions.prototype.query = mark(function (d) {
+        if (d && d.name === 'geolocation') {
+          return Promise.resolve({ name: 'geolocation', state: 'granted', onchange: null,
+            addEventListener: function () {}, removeEventListener: function () {}, dispatchEvent: function () { return true; } });
+        }
+        return oQuery.apply(this, arguments);
+      }, 'query');
     }
 
     // --- Pantalla ---

@@ -215,7 +215,7 @@ class MainActivity : Activity() {
             prefs.edit().putInt(KEY_COUNTER, DeviceProfile.counter).apply()
             applyProfile(p)
             if (locked) saveProfile()
-            Toast.makeText(this, "Nuevo dispositivo: ${p.name}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Nuevo: ${p.name} en ${p.city}", Toast.LENGTH_SHORT).show()
             onReady()
         }
     }
@@ -264,7 +264,7 @@ class MainActivity : Activity() {
     private fun updateBadge() {
         val p = profile ?: return
         val mode = if (locked) "🔒 FIJO" else "🎲 RANDOM"
-        badge.text = "$mode · #${p.number} · ${p.name} · ${p.osLabel}"
+        badge.text = "$mode · #${p.number} · ${p.name} · ${p.osLabel} · 📍 ${p.city}"
     }
 
     private fun showInfo() {

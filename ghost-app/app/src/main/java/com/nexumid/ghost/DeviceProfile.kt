@@ -55,7 +55,12 @@ data class DeviceProfile(
     val canvasSeed: Int,
     val audioSeed: Int,
     val battery: Double,
-    val charging: Boolean
+    val charging: Boolean,
+    val city: String,
+    val region: String,
+    val lat: Double,
+    val lon: Double,
+    val accuracy: Double
 ) {
     val osLabel: String
         get() = when (kind) {
@@ -81,7 +86,8 @@ data class DeviceProfile(
         appendLine("Idiomas: ${languages.joinToString(", ")}")
         appendLine("Batería: ${(battery * 100).toInt()}%" + if (charging) " (cargando)" else "")
         appendLine("Huella canvas: ${Integer.toHexString(canvasSeed)}")
-        append("Huella audio: ${Integer.toHexString(audioSeed)}")
+        appendLine("Huella audio: ${Integer.toHexString(audioSeed)}")
+        append("Ubicación: $city, $region (" + String.format(Locale.US, "%.5f, %.5f", lat, lon) + ")")
     }
 
     fun toJson(): String = JSONObject().apply {
@@ -95,6 +101,7 @@ data class DeviceProfile(
         put("gpuVendor", gpuVendor); put("gpuRenderer", gpuRenderer)
         put("canvasSeed", canvasSeed); put("audioSeed", audioSeed)
         put("battery", battery); put("charging", charging)
+        put("city", city); put("region", region); put("lat", lat); put("lon", lon); put("accuracy", accuracy)
     }.toString()
 
     companion object {
@@ -120,7 +127,9 @@ data class DeviceProfile(
                 languages = List(langs.length()) { langs.getString(it) },
                 gpuVendor = o.getString("gpuVendor"), gpuRenderer = o.getString("gpuRenderer"),
                 canvasSeed = o.getInt("canvasSeed"), audioSeed = o.getInt("audioSeed"),
-                battery = o.getDouble("battery"), charging = o.getBoolean("charging")
+                battery = o.getDouble("battery"), charging = o.getBoolean("charging"),
+                city = o.getString("city"), region = o.getString("region"),
+                lat = o.getDouble("lat"), lon = o.getDouble("lon"), accuracy = o.getDouble("accuracy")
             )
         } catch (e: Exception) { null }
         }
@@ -271,17 +280,14 @@ data class DeviceProfile(
                 "ANGLE (ARM, Mali-G72 MP3, OpenGL ES 3.2)", listOf(8))
         )
 
+        // Idiomas tal como los configura la gente en Chile
         private val languageSets = listOf(
+            listOf("es-CL", "es"),
             listOf("es-CL", "es", "en"),
+            listOf("es-CL", "es-419", "es", "en"),
             listOf("es-419", "es", "en"),
-            listOf("es-US", "es", "en-US", "en"),
-            listOf("es-AR", "es", "en"),
-            listOf("es-MX", "es"),
-            listOf("es-ES", "es"),
-            listOf("es-CO", "es", "en"),
-            listOf("es-PE", "es"),
-            listOf("en-US", "en", "es"),
-            listOf("pt-BR", "pt", "es", "en")
+            listOf("es-CL", "es", "en-US", "en"),
+            listOf("es-US", "es", "en")
         )
 
         fun random(webViewVersion: String?): DeviceProfile {
@@ -339,6 +345,7 @@ data class DeviceProfile(
             }
             val battery = r.nextInt(15, 100) / 100.0
             val isDesktopPc = preset.kind == Kind.WINDOWS || preset.kind == Kind.LINUX
+            val geo = ChileLocations.random(r)
             counter++
             return DeviceProfile(
                 number = counter, kind = preset.kind, name = preset.name, model = preset.model,
@@ -352,7 +359,10 @@ data class DeviceProfile(
                 canvasSeed = r.nextInt(1, Int.MAX_VALUE), audioSeed = r.nextInt(1, Int.MAX_VALUE),
                 // PC de escritorio: siempre "enchufado" al 100 %
                 battery = if (isDesktopPc && r.nextInt(3) > 0) 1.0 else battery,
-                charging = if (isDesktopPc) true else r.nextBoolean()
+                charging = if (isDesktopPc) true else r.nextBoolean(),
+                city = geo.city, region = geo.region, lat = geo.lat, lon = geo.lon,
+                // PC sin GPS: precisión de Wi-Fi, más gruesa
+                accuracy = if (preset.kind == Kind.PHONE || preset.kind == Kind.TABLET) geo.accuracy else geo.accuracy * 4
             )
         }
     }
