@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono para Android 7 (en Android 8+ se usa drawable-v26/ic_launcher.xml) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#05070D" android:pathData="M54,4a50,50 0,1 1,0 100a50,50 0,1 1,0 -100z" />
+    <path android:strokeColor="#00E5FF" android:strokeWidth="4" android:fillColor="#00000000"
+        android:pathData="M54,26a28,28 0,1 1,0 56a28,28 0,1 1,0 -56z" />
+    <path android:strokeColor="#00E5FF" android:strokeWidth="3" android:fillColor="#00000000"
+        android:pathData="M54,26c-10,8 -10,48 0,56M54,26c10,8 10,48 0,56M28,54h52M32,40h44M32,68h44" />
+</vector>
