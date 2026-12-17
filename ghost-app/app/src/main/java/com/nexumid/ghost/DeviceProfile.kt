@@ -100,8 +100,10 @@ data class DeviceProfile(
     companion object {
         var counter = 0
 
-        fun fromJson(text: String?): DeviceProfile? = try {
-            val o = JSONObject(text ?: return null)
+        fun fromJson(text: String?): DeviceProfile? {
+            if (text.isNullOrEmpty()) return null
+            return try {
+            val o = JSONObject(text)
             val langs = o.getJSONArray("languages")
             DeviceProfile(
                 number = o.getInt("number"), kind = Kind.valueOf(o.getString("kind")),
@@ -121,6 +123,7 @@ data class DeviceProfile(
                 battery = o.getDouble("battery"), charging = o.getBoolean("charging")
             )
         } catch (e: Exception) { null }
+        }
 
         // Atajos para escribir el catálogo corto
         private val A13_14 = listOf("13", "14")
