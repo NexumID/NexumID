@@ -1,5 +1,15 @@
 [
   {
+    "name": "YouTube-Music",
+    "file": "YouTube-Music.apk",
+    "path": "descargas/YouTube-Music.apk",
+    "url": "https://nexumid.cl/descargas/YouTube-Music.apk",
+    "raw": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/YouTube-Music.apk",
+    "size": 76256363,
+    "date": "2026-12-16",
+    "code": ""
+  },
+  {
     "name": "YouTube-Premium",
     "file": "YouTube-Premium.apk",
     "path": "releases/YouTube-Premium.apk",
