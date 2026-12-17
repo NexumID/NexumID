@@ -1,0 +1,212 @@
+package com.nexumid.ghost
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * JavaScript que se inyecta ANTES de que cargue cualquier script del sitio
+ * (en la página y en sus iframes) y reemplaza las señales de huella digital.
+ */
+object SpoofScript {
+
+    fun build(p: DeviceProfile): String {
+        val json = JSONObject().apply {
+            put("userAgent", p.userAgent)
+            put("model", p.model)
+            put("androidVersion", p.androidVersion)
+            put("chromeMajor", p.chromeMajor)
+            put("chromeFull", p.chromeFull)
+            put("screenW", p.screenW)
+            put("screenH", p.screenH)
+            put("dpr", p.dpr)
+            put("cores", p.cores)
+            put("memory", p.memory)
+            put("languages", JSONArray(p.languages))
+            put("gpuVendor", p.gpuVendor)
+            put("gpuRenderer", p.gpuRenderer)
+            put("canvasSeed", p.canvasSeed)
+            put("audioSeed", p.audioSeed)
+            put("battery", p.battery)
+            put("charging", p.charging)
+        }
+        return TEMPLATE.replace("__PROFILE__", json.toString())
+    }
+
+    private val TEMPLATE = """
+(function () {
+  try {
+    if (window.__nxg) return;
+    Object.defineProperty(window, '__nxg', { value: true, enumerable: false });
+    var P = __PROFILE__;
+
+    // --- Que las funciones parchadas se vean "nativas" ---
+    var nativeToString = Function.prototype.toString;
+    var fakes = new WeakMap();
+    var toStr = function toString() {
+      if (fakes.has(this)) return fakes.get(this);
+      return nativeToString.call(this);
+    };
+    fakes.set(toStr, 'function toString() { [native code] }');
+    Function.prototype.toString = toStr;
+    function mark(fn, name) { fakes.set(fn, 'function ' + name + '() { [native code] }'); return fn; }
+
+    function getter(obj, prop, value) {
+      try {
+        var d = Object.getOwnPropertyDescriptor(obj, prop);
+        var g = mark(function () { return value; }, 'get ' + prop);
+        Object.defineProperty(obj, prop, {
+          get: g, set: d ? d.set : undefined,
+          configurable: true, enumerable: d ? d.enumerable : true
+        });
+      } catch (e) {}
+    }
+
+    function rng(seed) {
+      var s = (seed >>> 0) || 1;
+      return function () {
+        s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0;
+        return s / 4294967296;
+      };
+    }
+
+    // --- Navigator ---
+    var N = Navigator.prototype;
+    getter(N, 'userAgent', P.userAgent);
+    getter(N, 'appVersion', P.userAgent.replace(/^Mozilla\//, ''));
+    getter(N, 'platform', 'Linux armv81');
+    getter(N, 'vendor', 'Google Inc.');
+    getter(N, 'hardwareConcurrency', P.cores);
+    getter(N, 'deviceMemory', P.memory);
+    getter(N, 'language', P.languages[0]);
+    getter(N, 'languages', Object.freeze(P.languages.slice()));
+    getter(N, 'maxTouchPoints', 5);
+    getter(N, 'webdriver', false);
+
+    // --- Client hints (aquí va el modelo real del teléfono) ---
+    var brands = [
+      { brand: 'Google Chrome', version: String(P.chromeMajor) },
+      { brand: 'Chromium', version: String(P.chromeMajor) },
+      { brand: 'Not_A Brand', version: '24' }
+    ];
+    if (window.NavigatorUAData) {
+      var U = NavigatorUAData.prototype;
+      getter(U, 'brands', Object.freeze(brands));
+      getter(U, 'mobile', true);
+      getter(U, 'platform', 'Android');
+      var origHEV = U.getHighEntropyValues;
+      U.getHighEntropyValues = mark(function (hints) {
+        return origHEV.call(this, hints).then(function (r) {
+          r.brands = brands; r.mobile = true; r.platform = 'Android';
+          r.platformVersion = P.androidVersion + '.0.0';
+          r.model = P.model;
+          r.uaFullVersion = P.chromeFull;
+          r.architecture = ''; r.bitness = '64'; r.wow64 = false;
+          r.fullVersionList = brands.map(function (b) {
+            return { brand: b.brand, version: b.brand === 'Not_A Brand' ? '24.0.0.0' : P.chromeFull };
+          });
+          return r;
+        });
+      }, 'getHighEntropyValues');
+      U.toJSON = mark(function () { return { brands: brands, mobile: true, platform: 'Android' }; }, 'toJSON');
+    }
+
+    // --- Pantalla ---
+    var S = Screen.prototype;
+    getter(S, 'width', P.screenW);
+    getter(S, 'height', P.screenH);
+    getter(S, 'availWidth', P.screenW);
+    getter(S, 'availHeight', P.screenH);
+    getter(S, 'colorDepth', 24);
+    getter(S, 'pixelDepth', 24);
+    try {
+      Object.defineProperty(window, 'devicePixelRatio', {
+        get: mark(function () { return P.dpr; }, 'get devicePixelRatio'), configurable: true
+      });
+    } catch (e) {}
+
+    // --- Batería ---
+    if (N.getBattery) {
+      var batt = {
+        level: P.battery, charging: P.charging,
+        chargingTime: P.charging ? 1800 : Infinity,
+        dischargingTime: P.charging ? Infinity : 14400,
+        onchargingchange: null, onlevelchange: null,
+        onchargingtimechange: null, ondischargingtimechange: null,
+        addEventListener: function () {}, removeEventListener: function () {}
+      };
+      N.getBattery = mark(function () { return Promise.resolve(batt); }, 'getBattery');
+    }
+
+    // --- Canvas: ruido mínimo e invisible, fijo para este dispositivo ---
+    function noise(d) {
+      var r = rng(P.canvasSeed);
+      for (var i = 0; i < d.length; i += 4) {
+        if (r() < 0.01) { var c = (i >> 2) % 3; d[i + c] = d[i + c] ^ 1; }
+      }
+    }
+    var C = HTMLCanvasElement.prototype;
+    var CR = CanvasRenderingContext2D.prototype;
+    var oToDataURL = C.toDataURL, oToBlob = C.toBlob, oGID = CR.getImageData;
+
+    function noisyCopy(cv) {
+      var w = cv.width, h = cv.height;
+      if (!w || !h || w * h > 4000000) return null;
+      var t = document.createElement('canvas');
+      t.width = w; t.height = h;
+      var tc = t.getContext('2d');
+      tc.drawImage(cv, 0, 0);
+      var img = oGID.call(tc, 0, 0, w, h);
+      noise(img.data);
+      tc.putImageData(img, 0, 0);
+      return t;
+    }
+    C.toDataURL = mark(function () {
+      try { var t = noisyCopy(this); if (t) return oToDataURL.apply(t, arguments); } catch (e) {}
+      return oToDataURL.apply(this, arguments);
+    }, 'toDataURL');
+    C.toBlob = mark(function () {
+      try { var t = noisyCopy(this); if (t) return oToBlob.apply(t, arguments); } catch (e) {}
+      return oToBlob.apply(this, arguments);
+    }, 'toBlob');
+    CR.getImageData = mark(function () {
+      var img = oGID.apply(this, arguments);
+      try { noise(img.data); } catch (e) {}
+      return img;
+    }, 'getImageData');
+
+    // --- WebGL: GPU falsa coherente con el modelo ---
+    [window.WebGLRenderingContext, window.WebGL2RenderingContext].forEach(function (Ctx) {
+      if (!Ctx) return;
+      var proto = Ctx.prototype, oGP = proto.getParameter;
+      proto.getParameter = mark(function (pn) {
+        if (pn === 37445) return P.gpuVendor;
+        if (pn === 37446) return P.gpuRenderer;
+        return oGP.apply(this, arguments);
+      }, 'getParameter');
+    });
+
+    // --- Audio ---
+    if (window.AudioBuffer) {
+      var AB = AudioBuffer.prototype, oGCD = AB.getChannelData, seen = new WeakSet();
+      AB.getChannelData = mark(function () {
+        var data = oGCD.apply(this, arguments);
+        if (!seen.has(data)) {
+          seen.add(data);
+          var r = rng(P.audioSeed);
+          for (var i = 0; i < data.length; i += 100) data[i] += (r() - 0.5) * 1e-7;
+        }
+        return data;
+      }, 'getChannelData');
+    }
+    if (window.AnalyserNode) {
+      var AN = AnalyserNode.prototype, oFFD = AN.getFloatFrequencyData;
+      AN.getFloatFrequencyData = mark(function (arr) {
+        oFFD.apply(this, arguments);
+        var r = rng(P.audioSeed);
+        for (var i = 0; i < arr.length; i++) arr[i] += (r() - 0.5) * 0.1;
+      }, 'getFloatFrequencyData');
+    }
+  } catch (err) {}
+})();
+""".trimIndent()
+}
