@@ -13,7 +13,14 @@ object SpoofScript {
         val json = JSONObject().apply {
             put("userAgent", p.userAgent)
             put("model", p.model)
-            put("androidVersion", p.androidVersion)
+            put("platform", p.platform)
+            put("uaPlatform", p.uaPlatform)
+            put("platformVersion", p.platformVersion)
+            put("mobile", p.mobile)
+            put("arch", p.arch)
+            put("bitness", p.bitness)
+            put("touchPoints", p.touchPoints)
+            put("availH", p.availH)
             put("chromeMajor", p.chromeMajor)
             put("chromeFull", p.chromeFull)
             put("screenW", p.screenW)
@@ -73,13 +80,13 @@ object SpoofScript {
     var N = Navigator.prototype;
     getter(N, 'userAgent', P.userAgent);
     getter(N, 'appVersion', P.userAgent.replace(/^Mozilla\//, ''));
-    getter(N, 'platform', 'Linux armv81');
+    getter(N, 'platform', P.platform);
     getter(N, 'vendor', 'Google Inc.');
     getter(N, 'hardwareConcurrency', P.cores);
     getter(N, 'deviceMemory', P.memory);
     getter(N, 'language', P.languages[0]);
     getter(N, 'languages', Object.freeze(P.languages.slice()));
-    getter(N, 'maxTouchPoints', 5);
+    getter(N, 'maxTouchPoints', P.touchPoints);
     getter(N, 'webdriver', false);
 
     // --- Client hints (aquí va el modelo real del teléfono) ---
@@ -91,23 +98,24 @@ object SpoofScript {
     if (window.NavigatorUAData) {
       var U = NavigatorUAData.prototype;
       getter(U, 'brands', Object.freeze(brands));
-      getter(U, 'mobile', true);
-      getter(U, 'platform', 'Android');
+      getter(U, 'mobile', P.mobile);
+      getter(U, 'platform', P.uaPlatform);
       var origHEV = U.getHighEntropyValues;
       U.getHighEntropyValues = mark(function (hints) {
         return origHEV.call(this, hints).then(function (r) {
-          r.brands = brands; r.mobile = true; r.platform = 'Android';
-          r.platformVersion = P.androidVersion + '.0.0';
+          r.brands = brands; r.mobile = P.mobile; r.platform = P.uaPlatform;
+          r.platformVersion = P.platformVersion;
           r.model = P.model;
           r.uaFullVersion = P.chromeFull;
-          r.architecture = ''; r.bitness = '64'; r.wow64 = false;
+          r.architecture = P.arch; r.bitness = P.bitness; r.wow64 = false;
+          r.formFactors = [P.mobile ? 'Mobile' : (P.touchPoints > 0 ? 'Tablet' : 'Desktop')];
           r.fullVersionList = brands.map(function (b) {
             return { brand: b.brand, version: b.brand === 'Not_A Brand' ? '24.0.0.0' : P.chromeFull };
           });
           return r;
         });
       }, 'getHighEntropyValues');
-      U.toJSON = mark(function () { return { brands: brands, mobile: true, platform: 'Android' }; }, 'toJSON');
+      U.toJSON = mark(function () { return { brands: brands, mobile: P.mobile, platform: P.uaPlatform }; }, 'toJSON');
     }
 
     // --- Pantalla ---
@@ -115,7 +123,7 @@ object SpoofScript {
     getter(S, 'width', P.screenW);
     getter(S, 'height', P.screenH);
     getter(S, 'availWidth', P.screenW);
-    getter(S, 'availHeight', P.screenH);
+    getter(S, 'availHeight', P.availH);
     getter(S, 'colorDepth', 24);
     getter(S, 'pixelDepth', 24);
     try {

@@ -264,7 +264,7 @@ class MainActivity : Activity() {
     private fun updateBadge() {
         val p = profile ?: return
         val mode = if (locked) "🔒 FIJO" else "🎲 RANDOM"
-        badge.text = "$mode · #${p.number} · ${p.name} · Android ${p.androidVersion}"
+        badge.text = "$mode · #${p.number} · ${p.name} · ${p.osLabel}"
     }
 
     private fun showInfo() {

@@ -35,7 +35,8 @@ jobs:
         run: |
           cd ghost-app
           chmod +x gradlew
-          ./gradlew assembleRelease -Pvc=${{ github.run_number }} --stacktrace --no-daemon
+          set -o pipefail
+          ./gradlew assembleRelease -Pvc=${{ github.run_number }} --no-daemon 2>&1 | tee build-log.txt
 
       - name: Firmar
         env:
@@ -76,4 +77,15 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add descargas/NexumID-Ghost.apk
           git commit -m "Publica Nexum Ghost 1.0.${{ github.run_number }}"
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
+
+      - name: Guardar log si falla
+        if: failure()
+        run: |
+          cd ghost-app
+          grep -E "^e: |error:|FAILURE|What went wrong" -A3 build-log.txt > ERROR-BUILD.txt || tail -80 build-log.txt > ERROR-BUILD.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ERROR-BUILD.txt
+          git commit -m "Log de error de compilación ${{ github.run_number }}"
           for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
