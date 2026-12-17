@@ -123,24 +123,6 @@
       "versionCode": 203
     },
     {
-      "id": "vpn-sbc",
-      "nombre": "vpn SBC",
-      "version": "1.40.0",
-      "descripcion": "",
-      "categoria": "Herramientas",
-      "plataforma": "todas",
-      "paquete": "com.richmedia.vpnpro",
-      "destacada": true,
-      "actualizado": "2026-12-16",
-      "novedades": "Vpn para evadir restricciones",
-      "versionCode": 52,
-      "archivo": "vpn-SBC.apk",
-      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/vpn-SBC.apk?v=15df87da146c",
-      "tamano": "36.6 MB",
-      "sha256": "15df87da146c4a9d2c396ce63532527ad6e25fe1f23e49e4d24025fa0fc129aa",
-      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/vpn-sbc.png?v=1797466922651"
-    },
-    {
       "id": "xuper-oficial-requiere-vpn-en-paises-con-restricci",
       "nombre": "xuper oficial(requiere vpn en países con restricción)",
       "version": "4.99.20",
