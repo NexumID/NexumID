@@ -221,6 +221,23 @@
       "tamano": "7.9 MB",
       "sha256": "0de359aadba1cda0fb3f59320f5d826612ce1418b3f89ace75259903c72005bd",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/nexumid-iptv-sbc.png?v=1797506710516"
+    },
+    {
+      "id": "xuper",
+      "nombre": "Xuper",
+      "version": "4.99.3",
+      "descripcion": "Xuper versión limpia con vpn incorporado para evadir restricciones.",
+      "categoria": "Otras",
+      "plataforma": "todas",
+      "paquete": "com.smartboxconnect.tv",
+      "destacada": false,
+      "actualizado": "2026-12-17",
+      "versionCode": 49905,
+      "archivo": "Xuper.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/Xuper.apk?v=00ff64969c62",
+      "tamano": "44.9 MB",
+      "sha256": "00ff64969c62766cca1f0f07bcf38795f63a75a4154a9758e5bd573cac42284e",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper.webp?v=1797538439020"
     }
   ],
   "soporte": {
