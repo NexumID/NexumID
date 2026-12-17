@@ -290,10 +290,10 @@ class MainActivity : Activity() {
 
     /** Cambia de modo: Random → Fijo → Normal → Random. */
     private fun toggleLock() {
-        setMode(when (mode) { RANDOM -> FIXED; FIXED -> NORMAL; else -> RANDOM })
+        switchMode(when (mode) { RANDOM -> FIXED; FIXED -> NORMAL; else -> RANDOM })
     }
 
-    private fun setMode(newMode: String) {
+    private fun switchMode(newMode: String) {
         mode = newMode
         currentSite = web.url?.let { siteKey(it) } ?: currentSite
         when (newMode) {
@@ -345,7 +345,7 @@ class MainActivity : Activity() {
                 .setMessage("Navegas como tu teléfono real: sin modelo, pantalla, GPU ni ubicación falsos. " +
                     "Las sesiones se mantienen entre sitios.\n\n\"Nuevo\" borra caché, historial, cookies y datos, y abre una sesión desde cero.")
                 .setPositiveButton("Sesión desde cero") { _, _ -> forceNewDevice() }
-                .setNeutralButton("Volver a random") { _, _ -> setMode(RANDOM) }
+                .setNeutralButton("Volver a random") { _, _ -> switchMode(RANDOM) }
                 .setNegativeButton("Cerrar", null)
                 .show()
             return
@@ -364,7 +364,7 @@ class MainActivity : Activity() {
                     "Modo random: cada sitio distinto borra todo y crea un dispositivo nuevo."
             )
             .setPositiveButton("Nuevo dispositivo") { _, _ -> forceNewDevice() }
-            .setNeutralButton(if (locked) "Modo normal" else "Fijar este") { _, _ -> setMode(if (locked) NORMAL else FIXED) }
+            .setNeutralButton(if (locked) "Modo normal" else "Fijar este") { _, _ -> switchMode(if (locked) NORMAL else FIXED) }
             .setNegativeButton("Cerrar", null)
             .show()
     }
