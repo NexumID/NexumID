@@ -187,10 +187,12 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Botón "Nuevo": sesión desde cero en la página de inicio. */
     private fun forceNewDevice() {
-        val target = web.url?.takeIf { it.startsWith("http") } ?: HOME
-        currentSite = siteKey(target)
-        newIdentity { load(target) }
+        web.loadUrl("about:blank")              // sale del sitio y suelta su memoria
+        urlBar.setText("")
+        currentSite = siteKey(HOME)
+        newIdentity { load(HOME) }
     }
 
     private fun load(url: String) {
@@ -207,6 +209,8 @@ class MainActivity : Activity() {
             WebStorage.getInstance().deleteAllData()          // localStorage, IndexedDB, etc.
             web.clearCache(true)
             web.clearFormData()
+            web.clearSslPreferences()
+            WebView.clearClientCertPreferences(null)
             GeolocationPermissions.getInstance().clearAll()
             WebViewDatabase.getInstance(this).clearHttpAuthUsernamePassword()
             clearHistoryOnFinish = true
