@@ -42,6 +42,8 @@ class MainActivity : Activity() {
         private const val KEY_LOCKED = "locked"
         private const val KEY_PROFILE = "profile"
         private const val KEY_COUNTER = "counter"
+        /** Solo se limpia el disco una vez por arranque, antes de que WebView se cargue. */
+        private var diskWiped = false
     }
 
     private lateinit var web: WebView
@@ -71,6 +73,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // En modo Random, cada vez que abres la app se borra TODO lo que WebView
+        // guardó en disco (caché, GPUCache, Service Workers, IndexedDB, cookies...)
+        if (!diskWiped && !locked) wipeDisk()
+        diskWiped = true
         setContentView(R.layout.activity_main)
 
         web = findViewById(R.id.web)
@@ -209,6 +215,7 @@ class MainActivity : Activity() {
             WebStorage.getInstance().deleteAllData()          // localStorage, IndexedDB, etc.
             web.clearCache(true)
             web.clearFormData()
+            web.clearMatches()
             web.clearSslPreferences()
             WebView.clearClientCertPreferences(null)
             GeolocationPermissions.getInstance().clearAll()
@@ -219,9 +226,19 @@ class MainActivity : Activity() {
             prefs.edit().putInt(KEY_COUNTER, DeviceProfile.counter).apply()
             applyProfile(p)
             if (locked) saveProfile()
-            Toast.makeText(this, "Nuevo: ${p.name} en ${p.city}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "🧹 Caché, historial, cookies y datos borrados\nNuevo: ${p.name} en ${p.city}", Toast.LENGTH_LONG).show()
             onReady()
         }
+    }
+
+    /** Borra las carpetas internas de WebView. Solo antes de crear el WebView. */
+    private fun wipeDisk() {
+        try {
+            java.io.File(applicationInfo.dataDir, "app_webview").deleteRecursively()
+            java.io.File(applicationInfo.dataDir, "app_textures").deleteRecursively()
+            cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+            codeCacheDir.listFiles()?.forEach { it.deleteRecursively() }
+        } catch (_: Exception) {}
     }
 
     /** Aplica una identidad (sin borrar datos). */
@@ -278,7 +295,9 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle((if (locked) "🔒 Fijo · " else "🎲 Random · ") + "Dispositivo #${p.number}")
             .setMessage(
-                p.summary() + extra + "\n\n" + if (locked)
+                p.summary() + extra +
+                "\n\n🧹 Cada sesión nueva borra: caché, historial, cookies, localStorage, IndexedDB, Service Workers, formularios, contraseñas HTTP, permisos y certificados." +
+                "\n\n" + if (locked)
                     "Modo fijo: se mantiene este dispositivo y sus sesiones en todos los sitios, aunque cierres la app. \"Nuevo\" cambia el dispositivo fijo."
                 else
                     "Modo random: cada sitio distinto borra todo y crea un dispositivo nuevo."
