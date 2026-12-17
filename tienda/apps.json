@@ -126,7 +126,7 @@
       "version": "4.99.20",
       "descripcion": "Versión oficial, requiere vpn en países con restricciones",
       "categoria": "Otras",
-      "plataforma": "movil",
+      "plataforma": "tv",
       "paquete": "com.android.mgstv",
       "actualizado": "2026-12-16",
       "versionCode": 49920,
