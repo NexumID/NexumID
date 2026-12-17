@@ -168,7 +168,12 @@ class MainActivity : Activity() {
                 if (scheme != "http" && scheme != "https") return true   // bloquea intent://, market://, etc.
                 if (!request.isForMainFrame) return false
                 val url = request.url.toString()
-                if (isGoogleLogin(url)) { openInChromeTab(url); return true }
+                if (isGoogleLogin(url)) {
+                    val from = view.url
+                    if (from != null && from.startsWith("http") && !isGoogleLogin(from)) offerSiteInChrome(from)
+                    else openInChromeTab(url)
+                    return true
+                }
                 // Los enlaces que tocas dentro de una página (vincular, verificar, pagar,
                 // pestañas nuevas) siguen en la MISMA sesión: no se borra nada.
                 // Solo se crea dispositivo nuevo al escribir un sitio en la barra o tocar "Nuevo".
@@ -209,8 +214,8 @@ class MainActivity : Activity() {
         Uri.parse(url).host?.lowercase() in GOOGLE_HOSTS
 
     /** Abre Gmail / inicio de sesión de Google en una pestaña segura de Chrome. */
-    private fun openInChromeTab(url: String) {
-        Toast.makeText(this, "Google exige iniciar sesión en Chrome: se abre en una pestaña segura", Toast.LENGTH_LONG).show()
+    private fun openInChromeTab(url: String, quiet: Boolean = false) {
+        if (!quiet) Toast.makeText(this, "Google exige iniciar sesión en Chrome: se abre en una pestaña segura", Toast.LENGTH_LONG).show()
         try {
             CustomTabsIntent.Builder()
                 .setDefaultColorSchemeParams(
@@ -222,6 +227,18 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {}
         }
+    }
+
+    /** Un sitio pidió "Iniciar sesión con Google": se ofrece abrir el sitio completo en Chrome. */
+    private fun offerSiteInChrome(siteUrl: String) {
+        val host = Uri.parse(siteUrl).host ?: siteUrl
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("Iniciar sesión con Google")
+            .setMessage("Google no permite iniciar sesión dentro de esta app.\n\n" +
+                "¿Abrir $host en Chrome? Ahí el botón de Google funciona normal.")
+            .setPositiveButton("Abrir en Chrome") { _, _ -> openInChromeTab(siteUrl, quiet = true) }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     /** Abre una URL; si es otro sitio, primero borra todo y crea un dispositivo nuevo. */
