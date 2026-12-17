@@ -204,6 +204,23 @@
       "tamano": "34.5 MB",
       "sha256": "1ec0db9651cd5a6eb7cbdcb3a424d85170bb03814095f565fb55c521cf245f23",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/telelatino-sbc.png?v=1797496305218"
+    },
+    {
+      "id": "nexumid-iptv-sbc",
+      "nombre": "NexumID IPTV SBC",
+      "version": "2.5.0",
+      "descripcion": "solicita prueba de 3 dias gratis, ddspues el costo es de solo $3.000 mensual oara 2 dispositivos.",
+      "categoria": "Otras",
+      "plataforma": "todas",
+      "paquete": "com.nexumid.iptv.sbc",
+      "destacada": true,
+      "actualizado": "2026-12-17",
+      "versionCode": 27,
+      "archivo": "NexumID-IPTV-SBC.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/NexumID-IPTV-SBC.apk?v=0de359aadba1",
+      "tamano": "7.9 MB",
+      "sha256": "0de359aadba1cda0fb3f59320f5d826612ce1418b3f89ace75259903c72005bd",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/nexumid-iptv-sbc.png?v=1797506710516"
     }
   ],
   "soporte": {
