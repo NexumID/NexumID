@@ -1,5 +1,15 @@
 [
   {
+    "name": "NexumID-IPTV-SBC",
+    "file": "NexumID-IPTV-SBC.apk",
+    "path": "descargas/NexumID-IPTV-SBC.apk",
+    "url": "https://nexumid.cl/descargas/NexumID-IPTV-SBC.apk",
+    "raw": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/NexumID-IPTV-SBC.apk",
+    "size": 8294244,
+    "date": "2026-12-17",
+    "code": ""
+  },
+  {
     "name": "Telelatino-SBC",
     "file": "Telelatino-SBC.apk",
     "path": "descargas/Telelatino-SBC.apk",
