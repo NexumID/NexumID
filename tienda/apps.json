@@ -139,6 +139,23 @@
       "tamano": "36.6 MB",
       "sha256": "15df87da146c4a9d2c396ce63532527ad6e25fe1f23e49e4d24025fa0fc129aa",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/vpn-sbc.png?v=1797466922651"
+    },
+    {
+      "id": "xuper-oficial-requiere-vpn-en-paises-con-restricci",
+      "nombre": "xuper oficial(requiere vpn en países con restricción)",
+      "version": "4.99.20",
+      "descripcion": "Versión oficial, requiere vpn en países con restricciones",
+      "categoria": "Otras",
+      "plataforma": "todas",
+      "paquete": "com.android.mgstv",
+      "destacada": false,
+      "actualizado": "2026-12-16",
+      "versionCode": 49920,
+      "archivo": "xuper-oficialrequiere-vpn-en-paises-con-restriccion.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/xuper-oficialrequiere-vpn-en-paises-con-restriccion.apk?v=1d9f860b8630",
+      "tamano": "34.1 MB",
+      "sha256": "1d9f860b8630839ea7eb8ec969d7387f7ad32fc5f278858200144d2e89fcf1b1",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-oficial-requiere-vpn-en-paises-con-restricci.webp?v=1797467120390"
     }
   ],
   "soporte": {
