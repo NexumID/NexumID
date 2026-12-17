@@ -1,5 +1,15 @@
 [
   {
+    "name": "vpn-SBC",
+    "file": "vpn-SBC.apk",
+    "path": "descargas/vpn-SBC.apk",
+    "url": "https://nexumid.cl/descargas/vpn-SBC.apk",
+    "raw": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/vpn-SBC.apk",
+    "size": 38345646,
+    "date": "2026-12-16",
+    "code": ""
+  },
+  {
     "name": "Xuper-FireTV-LAB1",
     "file": "Xuper-FireTV-LAB1.apk",
     "path": "releases/Xuper-FireTV-LAB1.apk",
