@@ -1,5 +1,15 @@
 [
   {
+    "name": "YouTube-Premium",
+    "file": "YouTube-Premium.apk",
+    "path": "releases/YouTube-Premium.apk",
+    "url": "https://github.com/NexumID/NexumID/releases/download/apks/YouTube-Premium.apk",
+    "raw": "https://github.com/NexumID/NexumID/releases/download/apks/YouTube-Premium.apk",
+    "size": 197365976,
+    "date": "2026-12-16",
+    "code": ""
+  },
+  {
     "name": "microG-necesario-para-YouTube-premium-movil",
     "file": "microG-necesario-para-YouTube-premium-movil.apk",
     "path": "descargas/microG-necesario-para-YouTube-premium-movil.apk",
