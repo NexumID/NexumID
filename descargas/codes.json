@@ -1,5 +1,15 @@
 [
   {
+    "name": "vpnSBC",
+    "file": "vpnSBC.apk",
+    "path": "descargas/vpnSBC.apk",
+    "url": "https://nexumid.cl/descargas/vpnSBC.apk",
+    "raw": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/vpnSBC.apk",
+    "size": 38452138,
+    "date": "2026-12-17",
+    "code": ""
+  },
+  {
     "name": "Xuper",
     "file": "Xuper.apk",
     "path": "descargas/Xuper.apk",
