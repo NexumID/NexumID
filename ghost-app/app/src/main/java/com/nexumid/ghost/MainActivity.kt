@@ -27,6 +27,8 @@ import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.browser.customtabs.CustomTabColorSchemeParams
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.webkit.ScriptHandler
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
@@ -48,6 +50,12 @@ class MainActivity : Activity() {
         private const val KEY_COUNTER = "counter"
         /** Solo se limpia el disco una vez por arranque, antes de que WebView se cargue. */
         private var diskWiped = false
+
+        /** Google no permite iniciar sesión dentro de un WebView: estas van a una pestaña de Chrome. */
+        private val GOOGLE_HOSTS = setOf(
+            "accounts.google.com", "mail.google.com", "gmail.com", "www.gmail.com",
+            "myaccount.google.com", "accounts.youtube.com"
+        )
     }
 
     private lateinit var web: WebView
@@ -152,8 +160,10 @@ class MainActivity : Activity() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val scheme = request.url.scheme?.lowercase()
                 if (scheme != "http" && scheme != "https") return true   // bloquea intent://, market://, etc.
-                if (!request.isForMainFrame || request.isRedirect) return false
+                if (!request.isForMainFrame) return false
                 val url = request.url.toString()
+                if (isGoogleLogin(url)) { openInChromeTab(url); return true }
+                if (request.isRedirect) return false
                 if (mode == RANDOM && siteKey(url) != currentSite) {
                     openSite(url)          // sitio distinto → dispositivo nuevo
                     return true
@@ -190,8 +200,28 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun isGoogleLogin(url: String): Boolean =
+        Uri.parse(url).host?.lowercase() in GOOGLE_HOSTS
+
+    /** Abre Gmail / inicio de sesión de Google en una pestaña segura de Chrome. */
+    private fun openInChromeTab(url: String) {
+        Toast.makeText(this, "Google exige iniciar sesión en Chrome: se abre en una pestaña segura", Toast.LENGTH_LONG).show()
+        try {
+            CustomTabsIntent.Builder()
+                .setDefaultColorSchemeParams(
+                    CustomTabColorSchemeParams.Builder().setToolbarColor(0xFF0D1424.toInt()).build()
+                )
+                .setShowTitle(true)
+                .build()
+                .launchUrl(this, Uri.parse(url))
+        } catch (e: Exception) {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {}
+        }
+    }
+
     /** Abre una URL; si es otro sitio, primero borra todo y crea un dispositivo nuevo. */
     private fun openSite(url: String) {
+        if (isGoogleLogin(url)) { openInChromeTab(url); return }
         val site = siteKey(url)
         if (normal) {
             currentSite = site
