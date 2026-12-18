@@ -154,6 +154,23 @@
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/microg-necesario-para-youtube-premium-movil.png?v=1797475446316"
     },
     {
+      "id": "youtube-premium",
+      "nombre": "YouTube Premium",
+      "version": "21.20.405",
+      "descripcion": "Aplicación modificada por Smartboxconnect (necesita microG para vincular cuenta personal )",
+      "categoria": "Otras",
+      "plataforma": "movil",
+      "paquete": "app.morphe.android.youtube",
+      "destacada": true,
+      "actualizado": "2026-12-16",
+      "versionCode": 2147483647,
+      "archivo": "YouTube-Premium.apk",
+      "url": "https://github.com/NexumID/NexumID/releases/download/apks/YouTube-Premium.apk",
+      "tamano": "188.2 MB",
+      "sha256": "55b8870296b752cfae73965f6b80b0a1145bbe223cee4f56aacd9f7eaaa0824b",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/youtube-premium.jpg?v=1797475698222"
+    },
+    {
       "id": "youtube-music",
       "nombre": "YouTube Music",
       "version": "9.20.53",
@@ -169,24 +186,6 @@
       "tamano": "72.7 MB",
       "sha256": "3d212e0cd926c1cf7bf557cca1155394a57ba80c9340d31dde92b7aafe91fca2",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/youtube-music.jpg?v=1797475837738"
-    },
-    {
-      "id": "telelatino-sbc",
-      "nombre": "Telelatino SBC",
-      "version": "6.0",
-      "descripcion": "Aplicación modificada por Smartboxconnect",
-      "categoria": "Otras",
-      "plataforma": "tv",
-      "paquete": "cl.smartboxconnect.telelatino",
-      "destacada": true,
-      "actualizado": "2026-12-17",
-      "novedades": "-incluye con el cual tu decides si usarlo o no antes de entrar en la aplicación.\n\n-se limpio el apartado visual.",
-      "versionCode": 60000,
-      "archivo": "Telelatino-SBC.apk",
-      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/Telelatino-SBC.apk?v=1ec0db9651cd",
-      "tamano": "34.5 MB",
-      "sha256": "1ec0db9651cd5a6eb7cbdcb3a424d85170bb03814095f565fb55c521cf245f23",
-      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/telelatino-sbc.png?v=1797496305218"
     },
     {
       "id": "nexumid-iptv-sbc",
