@@ -219,6 +219,23 @@
       "tamano": "44.1 MB",
       "sha256": "8ef4773ac8238fc2ef4126b0765561e1969eee6d7e1777f1ebc67e59b1bc7046",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/microg-necesario-para-youtube-premium-y-music-prem.png?v=1797613337107"
+    },
+    {
+      "id": "youtube-music-sbc-mod",
+      "nombre": "YouTube Music SBC MOD",
+      "version": "9.35.54",
+      "descripcion": "Aplicación modificada por Smartboxconnect, requiere microG para vincular tu cuenta personal",
+      "categoria": "Streaming",
+      "plataforma": "movil",
+      "paquete": "app.morphe.android.apps.youtube.music",
+      "destacada": true,
+      "actualizado": "2026-12-18",
+      "versionCode": 2147483647,
+      "archivo": "YouTube-Music-SBC-MOD.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/YouTube-Music-SBC-MOD.apk?v=821f11ba279c",
+      "tamano": "75.5 MB",
+      "sha256": "821f11ba279cade354edd2972e53ffd99d86ce24a998be75e0b2186a00605b8d",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/youtube-music-sbc-mod.jpg?v=1797613828634"
     }
   ],
   "soporte": {
