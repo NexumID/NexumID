@@ -50,8 +50,16 @@ class SoporteWs(
         val s: Socket = if (seguro) {
             val f = SSLSocketFactory.getDefault() as SSLSocketFactory
             val ssl = f.createSocket(plano, host, puerto, true) as SSLSocket
+            // Que el certificado sea de ESTE servidor (Java lo revisa en el saludo TLS)
+            try {
+                val p = ssl.sslParameters
+                p.endpointIdentificationAlgorithm = "HTTPS"
+                ssl.sslParameters = p
+            } catch (_: Exception) {}
             ssl.startHandshake()
-            if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, ssl.session)) {
+            // En Android se revisa además con el verificador del sistema
+            val android = System.getProperty("java.vendor")?.contains("Android", true) == true
+            if (android && !HttpsURLConnection.getDefaultHostnameVerifier().verify(host, ssl.session)) {
                 ssl.close(); throw IOException("Certificado del servidor no válido")
             }
             ssl
