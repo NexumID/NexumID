@@ -202,6 +202,23 @@
       "tamano": "36.7 MB",
       "sha256": "59be6cbb0b070a8aa510f8ab4c6ca141503754af197a30d1a8a6985e4e6c7df9",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/vpnsbc.png?v=1797538978176"
+    },
+    {
+      "id": "xuper-sbc-movil-vpn-a-eleccion",
+      "nombre": "Xuper SBC Movil VPN a eleccion",
+      "version": "5.1.5",
+      "descripcion": "Aplicación modificada por Smartboxconnect.",
+      "categoria": "Otras",
+      "plataforma": "movil",
+      "paquete": "com.msandroid.mobile",
+      "destacada": true,
+      "actualizado": "2026-12-18",
+      "versionCode": 60220,
+      "archivo": "Xuper-SBC-Movil-VPN-a-eleccion.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/Xuper-SBC-Movil-VPN-a-eleccion.apk?v=e3d9e7b5369d",
+      "tamano": "57.3 MB",
+      "sha256": "e3d9e7b5369dcd5a65e964ea6b7a1de709fac7c22222725f254491a7b70a1785",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-sbc-movil-vpn-a-eleccion.png?v=1797605709705"
     }
   ],
   "soporte": {
