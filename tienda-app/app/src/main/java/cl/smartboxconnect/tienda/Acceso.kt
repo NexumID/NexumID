@@ -32,6 +32,8 @@ object Acceso {
     /** Código mostrado al cliente (con guion). */
     fun guardado(ctx: Context): String = prefs(ctx).getString("codigo", "") ?: ""
     fun vence(ctx: Context): String = prefs(ctx).getString("vence", "") ?: ""
+    /** Token de sesión de este equipo (lo usa el soporte remoto para identificar al cliente). */
+    fun tokenActual(ctx: Context): String = token(ctx)
     private fun token(ctx: Context): String = prefs(ctx).getString("token", "") ?: ""
 
     fun salir(ctx: Context) {
