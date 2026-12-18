@@ -1,0 +1,40 @@
+name: Prueba WebSocket del soporte
+
+# Compila el cliente WebSocket de la tienda (SoporteWs.kt) para la JVM y lo prueba contra un servidor local
+# y contra el servidor real sbc-soporte (solo se conecta a una sala inexistente: no crea ni cambia datos).
+on:
+  workflow_dispatch:
+  push:
+    branches: ['soporte-remoto']
+    paths:
+      - 'tienda-app/app/src/main/java/cl/smartboxconnect/tienda/SoporteWs.kt'
+      - '.github/pruebas-soporte/**'
+      - '.github/workflows/prueba-soporte-ws.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Probar
+        working-directory: .github/pruebas-soporte
+        run: |
+          set -euo pipefail
+          which kotlinc || { curl -fsSL -o k.zip https://github.com/JetBrains/kotlin/releases/download/v1.9.22/kotlin-compiler-1.9.22.zip && unzip -q k.zip && export PATH="$PWD/kotlinc/bin:$PATH"; }
+          export PATH="$PWD/kotlinc/bin:$PATH"
+          npm init -y >/dev/null && npm i ws@8 >/dev/null
+          node servidor.mjs & sleep 1
+          kotlinc ../../tienda-app/app/src/main/java/cl/smartboxconnect/tienda/SoporteWs.kt stub/android/util/Base64.kt Prueba.kt \
+            -include-runtime -d prueba.jar 2>&1 | grep -v "^warning" || true
+          java -jar prueba.jar "ws://127.0.0.1:8787/v1/tv?sala=abc&clave=x" \
+            "wss://sbc-soporte.nexumid-familia.workers.dev/v1/tv?sala=$(printf '0%.0s' $(seq 64))&clave=x"
