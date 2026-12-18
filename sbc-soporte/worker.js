@@ -181,9 +181,11 @@ function aSala(req, env, url, ruta) {
   if (req.headers.get('Upgrade') !== 'websocket') return error('Se esperaba un WebSocket', 426);
   const id = url.searchParams.get('sala') || '';
   if (!/^[0-9a-f]{64}$/.test(id)) return error('Sala no válida', 404);
+  let stub;
+  try { stub = sala(env, id); } catch { return error('Sala no válida', 404); } // id inventado
   const destino = new URL('https://sala' + ruta);
   destino.search = url.search;
-  return sala(env, id).fetch(new Request(destino, req));
+  return stub.fetch(new Request(destino, req));
 }
 
 // ---------- Worker ----------
