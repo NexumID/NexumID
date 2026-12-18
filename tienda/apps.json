@@ -154,23 +154,6 @@
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/microg-necesario-para-youtube-premium-movil.png?v=1797475446316"
     },
     {
-      "id": "youtube-music",
-      "nombre": "YouTube Music",
-      "version": "9.20.53",
-      "descripcion": "Aplicación modificada por Smartboxconnect (requiere microG para poder vincular tu cuenta personal )",
-      "categoria": "Otras",
-      "plataforma": "movil",
-      "paquete": "app.morphe.android.apps.youtube.music",
-      "destacada": true,
-      "actualizado": "2026-12-16",
-      "versionCode": 2147483647,
-      "archivo": "YouTube-Music.apk",
-      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/YouTube-Music.apk?v=3d212e0cd926",
-      "tamano": "72.7 MB",
-      "sha256": "3d212e0cd926c1cf7bf557cca1155394a57ba80c9340d31dde92b7aafe91fca2",
-      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/youtube-music.jpg?v=1797475837738"
-    },
-    {
       "id": "nexumid-iptv-sbc",
       "nombre": "NexumID IPTV SBC",
       "version": "2.5.0",
