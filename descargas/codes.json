@@ -1,5 +1,15 @@
 [
   {
+    "name": "YouTube-Premium-Movil",
+    "file": "YouTube-Premium-Movil.apk",
+    "path": "releases/YouTube-Premium-Movil.apk",
+    "url": "https://github.com/NexumID/NexumID/releases/download/apks/YouTube-Premium-Movil.apk",
+    "raw": "https://github.com/NexumID/NexumID/releases/download/apks/YouTube-Premium-Movil.apk",
+    "size": 136578196,
+    "date": "2026-12-18",
+    "code": ""
+  },
+  {
     "name": "SBC-Panel",
     "file": "SBC-Panel.apk",
     "path": "descargas/SBC-Panel.apk",
