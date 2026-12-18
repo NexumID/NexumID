@@ -7,7 +7,7 @@ on:
   push:
     branches: ['soporte-remoto']
     paths:
-      - 'tienda-app/app/src/main/java/cl/smartboxconnect/tienda/SoporteWs.kt'
+      - 'tienda-app/app/src/main/java/cl/smartboxconnect/tienda/compartido/SoporteWs.kt'
       - '.github/pruebas-soporte/**'
       - '.github/workflows/prueba-soporte-ws.yml'
 
@@ -34,7 +34,7 @@ jobs:
           export PATH="$PWD/kotlinc/bin:$PATH"
           npm init -y >/dev/null && npm i ws@8 >/dev/null
           node servidor.mjs & sleep 1
-          kotlinc ../../tienda-app/app/src/main/java/cl/smartboxconnect/tienda/SoporteWs.kt stub/android/util/Base64.kt Prueba.kt \
+          kotlinc ../../tienda-app/app/src/main/java/cl/smartboxconnect/tienda/compartido/SoporteWs.kt stub/android/util/Base64.kt Prueba.kt \
             -include-runtime -d prueba.jar 2>&1 | grep -v "^warning" || true
           java -jar prueba.jar "ws://127.0.0.1:8787/v1/tv?sala=abc&clave=x" \
             "wss://sbc-soporte.nexumid-familia.workers.dev/v1/tv?sala=$(printf '0%.0s' $(seq 64))&clave=x"

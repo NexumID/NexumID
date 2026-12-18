@@ -252,7 +252,7 @@ class SoporteServicio : Service() {
                 bmp = Bitmap.createBitmap(anchoBuffer, img.height, Bitmap.Config.ARGB_8888)
                 reutilizable = bmp
             }
-            bmp!!.copyPixelsFromBuffer(plano.buffer.rewind())
+            bmp.copyPixelsFromBuffer(plano.buffer.rewind())
             val recorte = if (anchoBuffer != img.width) Bitmap.createBitmap(bmp, 0, 0, img.width, img.height) else bmp
             val out = ByteArrayOutputStream(96 * 1024)
             recorte.compress(Bitmap.CompressFormat.JPEG, calidad.jpeg, out)

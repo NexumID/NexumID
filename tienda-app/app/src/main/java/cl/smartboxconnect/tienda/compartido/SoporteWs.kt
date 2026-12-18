@@ -19,6 +19,7 @@ import javax.net.ssl.SSLSocketFactory
 
 /**
  * Cliente WebSocket mínimo (RFC 6455), sin librerías externas.
+ * Lo usan la Tienda SBC y la app SBC Técnico (soporte-tecnico-app lo incluye desde esta carpeta).
  * Soporta wss:// y ws://, mensajes de texto y binarios, ping/pong y cierre.
  *
  * conectar() se bloquea hasta que la conexión termina: hay que llamarlo desde un hilo propio.

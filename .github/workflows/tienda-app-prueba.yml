@@ -84,7 +84,7 @@ jobs:
         run: |
           set -euo pipefail
           TAG=prueba-soporte
-          NOTAS="Tienda SBC PRUEBA (soporte remoto). Solo para pruebas internas: NO es la tienda de los clientes. Compilación ${{ github.run_number }}, firma: $FIRMA."
+          NOTAS="Soporte remoto SBC — PRUEBA INTERNA, no es para clientes. SBC-Tienda-Prueba.apk = tienda de prueba para el TV Box (compilación ${{ github.run_number }}, firma: $FIRMA). SBC-Tecnico.apk = app del técnico para tu celular."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --notes "$NOTAS" --prerelease
           else
