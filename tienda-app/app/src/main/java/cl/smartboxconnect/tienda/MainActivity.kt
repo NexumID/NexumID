@@ -583,6 +583,7 @@ class MainActivity : Activity() {
     private fun revisarActualizacionTienda() {
         if (revisadaActualizacion) return
         revisadaActualizacion = true
+        if (packageName.endsWith(".prueba")) return // la versión de prueba no se reemplaza por la tienda real
         Thread {
             try {
                 val j = org.json.JSONObject(Red.texto(Config.ACTUALIZACION_URL + "?t=" + System.currentTimeMillis() / 60000))
