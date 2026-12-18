@@ -6,7 +6,9 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -36,6 +38,8 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setSupportMultipleWindows(false);
         web.addJavascriptInterface(new Bridge(), "NxApp");
+        // Que Android no cierre la página aunque la app quede detrás (la subida corre en ella)
+        if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, String url) {
@@ -95,7 +99,44 @@ public class MainActivity extends Activity {
         if (web.canGoBack()) web.goBack(); else super.onBackPressed();
     }
 
+    @Override
+    protected void onDestroy() {
+        // Si se cierra la app a mano, la subida se corta: se avisa y se suelta el servicio
+        SubidaService.fin(this, false, "Se cerró el panel antes de terminar");
+        super.onDestroy();
+    }
+
+    void pedirAvisos() {
+        if (Build.VERSION.SDK_INT >= 33
+            && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 8);
+    }
+
     class Bridge {
+        @JavascriptInterface
+        public void fondoInicio(final String texto) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    pedirAvisos();
+                    try { SubidaService.inicio(MainActivity.this, texto); } catch (Exception e) { }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void fondoProgreso(final int p) {
+            runOnUiThread(new Runnable() {
+                public void run() { SubidaService.progreso(p); }
+            });
+        }
+
+        @JavascriptInterface
+        public void fondoFin(final boolean ok, final String texto) {
+            runOnUiThread(new Runnable() {
+                public void run() { SubidaService.fin(MainActivity.this, ok, texto); }
+            });
+        }
+
         @JavascriptInterface
         public void copy(final String text) {
             runOnUiThread(new Runnable() {

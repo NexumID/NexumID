@@ -209,6 +209,13 @@ const KEY = 'sbc-tienda-cfg';
 const RUTA_APPS = 'tienda/apps.json', RUTA_ACC = 'tienda/accesos.json', RUTA_PRIV = 'tienda/accesos-privado.json', RUTA_REG = 'descargas/codes.json';
 const DOMINIO = 'https://nexumid.cl';
 const CH = 15 * 1048576;
+// App Android del panel: mantiene viva la subida aunque cambies de app o apagues la pantalla.
+// En el navegador (o con una app vieja sin estas funciones) no hace nada.
+const fondo = {
+  ini(t){ try{ if (window.NxApp && NxApp.fondoInicio) NxApp.fondoInicio(t); }catch(e){} },
+  prog(p){ try{ if (window.NxApp && NxApp.fondoProgreso) NxApp.fondoProgreso(p); }catch(e){} },
+  fin(ok, t){ try{ if (window.NxApp && NxApp.fondoFin) NxApp.fondoFin(!!ok, t || ''); }catch(e){} }
+};
 let cfg = {owner:'NexumID', repo:'NexumID', branch:'main', token:'', clave:'', admin:''};
 let srvUrl = '', srvLista = [];
 const srv = () => !!(srvUrl && cfg.admin);
@@ -418,8 +425,9 @@ async function publicar(){
   if (!editando && !f) return log('Falta el APK.', 'err');
   if (f && f.size > MAX_APK) return log('El APK pasa los 200 MB, el máximo permitido.', 'err');
   if (f){ const h = new Uint8Array(await f.slice(0, 2).arrayBuffer()); if (h[0] !== 0x50 || h[1] !== 0x4B) return log('Ese archivo no es un APK válido.', 'err'); }
-  const bar = $('bar'), prog = p => { bar.style.display = 'block'; bar.firstChild.style.width = p + '%'; };
+  const bar = $('bar'), prog = p => { bar.style.display = 'block'; bar.firstChild.style.width = p + '%'; fondo.prog(p); };
   $('pub').disabled = true;
+  fondo.ini('Publicando ' + nombre);
   try{
     log('Leyendo catálogo…');
     await cargarApps();
@@ -479,8 +487,9 @@ async function publicar(){
     if (f || dl) await escribirJson(RUTA_REG, reg, 'Actualiza códigos Downloader');
     prog(100);
     log(`Listo ✓ ${nombre} ${version} publicada.` + (partes ? ' GitHub está uniendo el APK: estará disponible en unos 3 minutos.' : ' Aparece en la tienda en 1 a 5 minutos.'), 'ok');
+    fondo.fin(true, `${nombre} ${version} publicada`);
     const msg = $('log').innerHTML; limpiarForm(); $('log').innerHTML = msg; pintarApps();
-  }catch(e){ log(e.message, 'err'); }
+  }catch(e){ fondo.fin(false, e.message); log(e.message, 'err'); }
   finally{ $('pub').disabled = false; setTimeout(() => $('bar').style.display = 'none', 1500); }
 }
 // ---------- Leer paquete y versión del APK ----------
@@ -577,8 +586,9 @@ async function guardarEdicion(){
   if (f){ const h = new Uint8Array(await f.slice(0, 2).arrayBuffer()); if (h[0] !== 0x50 || h[1] !== 0x4B) return L('Ese archivo no es un APK válido.', 'err'); }
   const urlNueva = $('eUrl').value.trim();
   if (!f && urlNueva && !/^https:\/\//.test(urlNueva)) return L('El enlace del APK debe empezar con https://', 'err');
-  const bar = $('eBar'), prog = p => { bar.style.display = 'block'; bar.firstChild.style.width = p + '%'; };
+  const bar = $('eBar'), prog = p => { bar.style.display = 'block'; bar.firstChild.style.width = p + '%'; fondo.prog(p); };
   $('edGuardar').disabled = true;
+  fondo.ini('Guardando ' + nombre);
   try{
     L('Leyendo catálogo…');
     await cargarApps();
@@ -636,10 +646,11 @@ async function guardarEdicion(){
     await escribirJson(RUTA_APPS, cat, `Edita ${nombre} en la tienda`);
     if (regCambio) await escribirJson(RUTA_REG, reg, 'Actualiza códigos Downloader');
     prog(100);
+    fondo.fin(true, nombre + ' guardada');
     pintarApps();
     toast(partes ? 'Guardado ✓ El APK estará listo en unos 3 minutos' : 'Guardado ✓ La tienda lo muestra en 1 a 5 minutos');
     cerrarEditar();
-  }catch(e){ L(e.message, 'err'); }
+  }catch(e){ fondo.fin(false, e.message); L(e.message, 'err'); }
   finally{ $('edGuardar').disabled = false; setTimeout(() => $('eBar').style.display = 'none', 1500); }
 }
 async function moverApp(i, d, b){
