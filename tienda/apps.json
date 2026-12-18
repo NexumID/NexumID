@@ -154,23 +154,6 @@
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/microg-necesario-para-youtube-premium-movil.png?v=1797475446316"
     },
     {
-      "id": "youtube-premium",
-      "nombre": "YouTube Premium",
-      "version": "21.20.405",
-      "descripcion": "Aplicación modificada por Smartboxconnect (necesita microG para vincular cuenta personal )",
-      "categoria": "Otras",
-      "plataforma": "movil",
-      "paquete": "app.morphe.android.youtube",
-      "destacada": true,
-      "actualizado": "2026-12-16",
-      "versionCode": 2147483647,
-      "archivo": "YouTube-Premium.apk",
-      "url": "https://github.com/NexumID/NexumID/releases/download/apks/YouTube-Premium.apk",
-      "tamano": "188.2 MB",
-      "sha256": "55b8870296b752cfae73965f6b80b0a1145bbe223cee4f56aacd9f7eaaa0824b",
-      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/youtube-premium.jpg?v=1797475698222"
-    },
-    {
       "id": "youtube-music",
       "nombre": "YouTube Music",
       "version": "9.20.53",
