@@ -27,6 +27,9 @@ object Soporte {
     @Volatile var aviso = ""
         private set
 
+    /** El cliente fue a Ajustes desde la pantalla de soporte: al activar el control, la tienda vuelve sola. */
+    @Volatile var volverTrasActivar = false
+
     private val main = Handler(Looper.getMainLooper())
     private val oyentes = mutableListOf<() -> Unit>()
 

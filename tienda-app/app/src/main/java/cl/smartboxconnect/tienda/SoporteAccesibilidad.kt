@@ -47,6 +47,19 @@ class SoporteAccesibilidad : AccessibilityService() {
         if (Soporte.fase == Soporte.Fase.CONECTADO) mostrarAviso(true)
         SoporteServicio.controlActivado()
         Soporte.cambiar(Soporte.fase, Soporte.codigo) // la pantalla del cliente se actualiza
+        // Se sale solo de Ajustes y vuelve a la tienda. Si se queda en esa pantalla con «Habilitar» seleccionado,
+        // un OK del técnico (o del cliente) apaga el control sin querer.
+        if (Soporte.fase != Soporte.Fase.INACTIVO || Soporte.volverTrasActivar) {
+            Soporte.volverTrasActivar = false
+            android.os.Handler(mainLooper).postDelayed({
+                try {
+                    startActivity(android.content.Intent(this, SoporteActivity::class.java).addFlags(
+                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                            android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                    SoporteRegistro.evento(this, "Volvió solo a la tienda desde Ajustes")
+                } catch (_: Exception) {}
+            }, 700)
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}

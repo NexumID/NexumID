@@ -107,7 +107,7 @@ class SoporteActivity : Activity() {
                     else "1.  Presiona «Activar».\n" +
                         "2.  En la lista, entra a «${getString(R.string.soporte_acc_nombre)}».\n" +
                         "3.  Actívalo y presiona «Aceptar» o «Permitir».\n" +
-                        "4.  Vuelve con el botón Atrás del control."
+                        "4.  La tienda vuelve sola (si no, presiona Atrás)."
                     boton(principal, "Activar") { abrirAccesibilidad() }
                     boton(secundario, "Seguir sin activar") {
                         AlertDialog.Builder(this, R.style.Dialogo)
@@ -201,6 +201,7 @@ class SoporteActivity : Activity() {
 
     private fun abrirAccesibilidad() {
         try {
+            Soporte.volverTrasActivar = true
             startActivity(SoporteRegistro.sinPreguntar(this, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
         } catch (e: ActivityNotFoundException) {
             AlertDialog.Builder(this, R.style.Dialogo)
