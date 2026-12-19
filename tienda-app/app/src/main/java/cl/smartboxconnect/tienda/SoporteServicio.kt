@@ -139,6 +139,7 @@ class SoporteServicio : Service() {
         }
 
         Thread({ sesion() }, "soporte-conexion").start()
+        Thread({ vigilarControl() }, "soporte-control").start()
         Thread({ enviarImagenes() }, "soporte-envio").start()
         return START_NOT_STICKY
     }
@@ -300,6 +301,16 @@ class SoporteServicio : Service() {
             if (ultimoJpeg != null) hayNueva = true // la pantalla puede estar quieta: se reenvía la última
             ultimaCaptura = 0
             candado.notifyAll()
+        }
+    }
+
+    /** Si la tienda tiene permiso de ADB, mantiene encendido el control remoto durante toda la sesión. */
+    private fun vigilarControl() {
+        if (!Soporte.puedeAutoActivar(this)) return
+        while (funcionando) {
+            if (SoporteAccesibilidad.instancia == null && Soporte.autoActivar(this))
+                SoporteRegistro.evento(this, "Control remoto encendido automáticamente")
+            SystemClock.sleep(if (SoporteAccesibilidad.instancia == null) 4000 else 1500)
         }
     }
 
@@ -552,6 +563,7 @@ class SoporteServicio : Service() {
         d.put("Android", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         d.put("Tienda", Soporte.version(this) + (if (packageName.endsWith(".prueba")) " (PRUEBA)" else ""))
         d.put("Control remoto", SoporteRegistro.estadoControl(this))
+        d.put("Activación automática", if (Soporte.puedeAutoActivar(this)) "Sí (permiso dado por ADB)" else "No")
         try {
             val s = StatFs(Environment.getDataDirectory().path)
             d.put("Almacenamiento libre", "${gb(s.availableBytes)} de ${gb(s.totalBytes)}")

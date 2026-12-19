@@ -92,6 +92,29 @@ object Soporte {
         return lista.split(':').any { ComponentName.unflattenFromString(it) == nuestro }
     }
 
+    /**
+     * Activación automática del control remoto.
+     * Algunos TV (por ejemplo ciertos Google TV) apagan el control apenas se sale de Ajustes. Si el técnico da una vez
+     * por ADB el permiso WRITE_SECURE_SETTINGS, la tienda lo enciende sola y lo vuelve a encender si el equipo lo apaga:
+     *   adb shell pm grant cl.smartboxconnect.tienda android.permission.WRITE_SECURE_SETTINGS
+     */
+    fun puedeAutoActivar(ctx: Context): Boolean =
+        ctx.checkCallingOrSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    fun autoActivar(ctx: Context): Boolean {
+        if (!puedeAutoActivar(ctx)) return false
+        return try {
+            val cr = ctx.contentResolver
+            val nuestro = ComponentName(ctx, SoporteAccesibilidad::class.java)
+            val actual = Settings.Secure.getString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
+            val lista = actual.split(':').filter { it.isNotBlank() }
+            if (lista.none { ComponentName.unflattenFromString(it) == nuestro })
+                Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, (lista + nuestro.flattenToString()).joinToString(":"))
+            Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+            true
+        } catch (e: Exception) { false }
+    }
+
     /** "482913" -> "482 913" (más fácil de dictar). */
     fun formatear(c: String) = if (c.length == 6) c.substring(0, 3) + " " + c.substring(3) else c
 }

@@ -95,10 +95,13 @@ class SoporteActivity : Activity() {
             return foco(principal)
         }
 
+        // Con permiso de ADB la tienda enciende sola el control: el cliente no tiene que entrar a Ajustes
+        if (!Soporte.controlActivo(this)) Soporte.autoActivar(this)
+
         when (Soporte.fase) {
             Soporte.Fase.INACTIVO -> {
                 val aviso = Soporte.aviso
-                if (!Soporte.controlActivo(this) && !soloVer) {
+                if (!Soporte.controlActivo(this) && !soloVer && !Soporte.puedeAutoActivar(this)) {
                     estado.text = (if (aviso.isNotBlank()) "$aviso\n\n" else "") +
                         "Paso 1 de 2 (solo la primera vez): activa el control remoto para que Smart Box Connect pueda manejar tu equipo."
                     pasos.visibility = View.VISIBLE
@@ -174,7 +177,7 @@ class SoporteActivity : Activity() {
     }
 
     private fun sinControl(): String = when {
-        Soporte.controlActivo(this) -> ""
+        Soporte.controlActivo(this) || Soporte.puedeAutoActivar(this) -> ""
         Soporte.controlEnAjustes(this) ->
             "\n\n⚠ El control remoto aparece encendido, pero Android no lo está usando.\nPresiona «Activar control remoto», entra a «${getString(R.string.soporte_acc_nombre)}», APÁGALO y vuelve a ENCENDERLO."
         else ->
@@ -183,7 +186,7 @@ class SoporteActivity : Activity() {
 
     /** En plena sesión: botón para activar el control si falta (el soporte sigue mientras tanto). */
     private fun botonActivarControl() {
-        if (Soporte.controlActivo(this)) return
+        if (Soporte.controlActivo(this) || Soporte.puedeAutoActivar(this)) return
         ayuda.text = "Activar control remoto"
         ayuda.visibility = View.VISIBLE
         ayuda.setOnClickListener { abrirAccesibilidad() }
