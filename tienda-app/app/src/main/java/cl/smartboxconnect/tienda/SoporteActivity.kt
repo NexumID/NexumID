@@ -25,7 +25,11 @@ import android.widget.Toast
  */
 class SoporteActivity : Activity() {
 
-    private companion object { const val PEDIR_PANTALLA = 7301 }
+    companion object {
+        private const val PEDIR_PANTALLA = 7301
+        /** Para el diagnóstico: ¿la pantalla de soporte está al frente? */
+        @Volatile var visible = false
+    }
 
     private lateinit var estado: TextView
     private lateinit var codigo: TextView
@@ -69,11 +73,13 @@ class SoporteActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (esTv) Modo.pantallaCompleta(this)
+        visible = true
         Soporte.escuchar(oyente)
         pintar()
     }
 
     override fun onPause() {
+        visible = false
         Soporte.dejar(oyente)
         super.onPause()
     }
@@ -95,8 +101,6 @@ class SoporteActivity : Activity() {
             return foco(principal)
         }
 
-        // Con permiso de ADB la tienda enciende sola el control: el cliente no tiene que entrar a Ajustes
-        if (!Soporte.controlActivo(this)) Soporte.autoActivar(this)
 
         when (Soporte.fase) {
             Soporte.Fase.INACTIVO -> {

@@ -49,7 +49,7 @@ class SoporteAccesibilidad : AccessibilityService() {
         Soporte.cambiar(Soporte.fase, Soporte.codigo) // la pantalla del cliente se actualiza
         // Se sale solo de Ajustes y vuelve a la tienda. Si se queda en esa pantalla con «Habilitar» seleccionado,
         // un OK del técnico (o del cliente) apaga el control sin querer.
-        if (Soporte.fase != Soporte.Fase.INACTIVO || Soporte.volverTrasActivar) {
+        if (Soporte.volverTrasActivar && !Soporte.puedeAutoActivar(this)) {
             Soporte.volverTrasActivar = false
             android.os.Handler(mainLooper).postDelayed({
                 try {

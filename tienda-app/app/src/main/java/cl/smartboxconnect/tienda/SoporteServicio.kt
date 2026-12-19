@@ -311,8 +311,12 @@ class SoporteServicio : Service() {
         val hilo = HandlerThread("soporte-ajustes").also { it.start() }
         val observador = object : android.database.ContentObserver(Handler(hilo.looper)) {
             override fun onChange(selfChange: Boolean) {
-                if (!funcionando || Soporte.controlEnAjustes(this@SoporteServicio)) return
-                SoporteRegistro.evento(this@SoporteServicio, "El equipo apagó el control en Ajustes: se vuelve a encender")
+                if (!funcionando) return
+                val cr = contentResolver
+                val lista = try { Settings.Secure.getString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "" } catch (_: Exception) { "?" }
+                val general = try { Settings.Secure.getInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, -1) } catch (_: Exception) { -1 }
+                if (lista.contains(packageName)) return
+                SoporteRegistro.evento(this@SoporteServicio, "Apagado en Ajustes (general=$general, lista='${lista.take(60)}', tienda al frente=${SoporteActivity.visible})")
                 Soporte.autoActivar(this@SoporteServicio)
             }
         }
