@@ -351,7 +351,14 @@ class SoporteServicio : Service() {
         }
     }
 
-    private fun enviar(j: JSONObject) { ws?.texto(j.toString()) }
+    /** Una sola cola de envío, en su propio hilo: Android corta la conexión si se usa la red desde el hilo principal. */
+    private val cola = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    private fun enviar(j: JSONObject) {
+        val c = ws ?: return
+        val t = j.toString()
+        try { cola.execute { c.texto(t) } } catch (_: Exception) {}
+    }
 
     private fun res(id: String, ok: Boolean, msg: String = "") {
         if (id.isBlank() && msg.isBlank()) return
@@ -375,6 +382,7 @@ class SoporteServicio : Service() {
                 val si = m.optBoolean("conectado")
                 tecnico = si
                 if (si) {
+                    enviar(hola())
                     pedirImagen()
                     Soporte.cambiar(Soporte.Fase.CONECTADO, Soporte.codigo)
                     avisar("Técnico conectado · Smart Box Connect está manejando tu equipo")

@@ -64,6 +64,7 @@ class MainActivity : Activity() {
     }
 
     private val main = Handler(Looper.getMainLooper())
+    private val cola = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val prefs by lazy { getSharedPreferences("tecnico", Context.MODE_PRIVATE) }
     private var clave = ""
     private var servidor = ""
@@ -658,7 +659,8 @@ class MainActivity : Activity() {
     private fun enviar(j: JSONObject): Boolean {
         val c = ws ?: return false
         if (!c.abierto) return false
-        Thread { c.texto(j.toString()) }.start() // nunca enviar por red desde el hilo principal
+        val t = j.toString()
+        cola.execute { c.texto(t) } // en orden y nunca desde el hilo principal
         return true
     }
 
