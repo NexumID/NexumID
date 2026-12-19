@@ -307,11 +307,25 @@ class SoporteServicio : Service() {
     /** Si la tienda tiene permiso de ADB, mantiene encendido el control remoto durante toda la sesión. */
     private fun vigilarControl() {
         if (!Soporte.puedeAutoActivar(this)) return
+        // Apenas algo del equipo cambia el ajuste de Accesibilidad, se vuelve a encender (sin esperar)
+        val hilo = HandlerThread("soporte-ajustes").also { it.start() }
+        val observador = object : android.database.ContentObserver(Handler(hilo.looper)) {
+            override fun onChange(selfChange: Boolean) {
+                if (!funcionando || Soporte.controlEnAjustes(this@SoporteServicio)) return
+                SoporteRegistro.evento(this@SoporteServicio, "El equipo apagó el control en Ajustes: se vuelve a encender")
+                Soporte.autoActivar(this@SoporteServicio)
+            }
+        }
+        try {
+            contentResolver.registerContentObserver(Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), false, observador)
+        } catch (_: Exception) {}
         while (funcionando) {
             if (SoporteAccesibilidad.instancia == null && Soporte.autoActivar(this))
                 SoporteRegistro.evento(this, "Control remoto encendido automáticamente")
-            SystemClock.sleep(if (SoporteAccesibilidad.instancia == null) 4000 else 1500)
+            SystemClock.sleep(1000)
         }
+        try { contentResolver.unregisterContentObserver(observador) } catch (_: Exception) {}
+        hilo.quitSafely()
     }
 
     // ---------- Conexión ----------
