@@ -1,6 +1,6 @@
 {
   "tienda": "Smart Box Connect",
-  "actualizado": "2026-12-18",
+  "actualizado": "2026-12-19",
   "apps": [
     {
       "id": "sbc-tienda",
@@ -253,6 +253,24 @@
       "tamano": "130.3 MB",
       "sha256": "367b7da3e43224e80fe94306fbf6faa0eceda334165b3093c47a429bf2f3201e",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/youtube-premium-movil.jpg?v=1797636592955"
+    },
+    {
+      "id": "dramabox-mod-sbc",
+      "nombre": "DramaBox MOD SBC",
+      "version": "6.0.2",
+      "descripcion": "Aplicación modificada por Smartboxconnect",
+      "categoria": "mods",
+      "plataforma": "movil",
+      "paquete": "com.storymatrix.drama",
+      "destacada": false,
+      "actualizado": "2026-12-19",
+      "novedades": "Solo para celular, no compatible con TV",
+      "versionCode": 602,
+      "archivo": "DramaBox-MOD-SBC.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/DramaBox-MOD-SBC.apk?v=f5a69ce99ba9",
+      "tamano": "67.3 MB",
+      "sha256": "f5a69ce99ba97f18b5e6f9b2aea50bfc311952799890ef883cf656de34da7587",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/dramabox-mod-sbc.jpg?v=1797681132341"
     }
   ],
   "soporte": {
