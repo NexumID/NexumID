@@ -102,7 +102,9 @@ class SoporteActivity : Activity() {
                     estado.text = (if (aviso.isNotBlank()) "$aviso\n\n" else "") +
                         "Paso 1 de 2 (solo la primera vez): activa el control remoto para que Smart Box Connect pueda manejar tu equipo."
                     pasos.visibility = View.VISIBLE
-                    pasos.text = "1.  Presiona «Activar».\n" +
+                    pasos.text = if (Soporte.controlEnAjustes(this)) "Aparece encendido, pero Android no lo está usando:\n" +
+                        "1.  Presiona «Activar».\n2.  Entra a «${getString(R.string.soporte_acc_nombre)}».\n3.  APÁGALO y vuelve a ENCENDERLO.\n4.  Vuelve con Atrás."
+                    else "1.  Presiona «Activar».\n" +
                         "2.  En la lista, entra a «${getString(R.string.soporte_acc_nombre)}».\n" +
                         "3.  Actívalo y presiona «Aceptar» o «Permitir».\n" +
                         "4.  Vuelve con el botón Atrás del control."
@@ -171,8 +173,13 @@ class SoporteActivity : Activity() {
         }
     }
 
-    private fun sinControl(): String = if (Soporte.controlActivo(this)) "" else
-        "\n\n⚠ El control remoto no está activado: el técnico solo puede ver.\nPresiona «Activar control remoto», entra a «${getString(R.string.soporte_acc_nombre)}», actívalo y vuelve con Atrás."
+    private fun sinControl(): String = when {
+        Soporte.controlActivo(this) -> ""
+        Soporte.controlEnAjustes(this) ->
+            "\n\n⚠ El control remoto aparece encendido, pero Android no lo está usando.\nPresiona «Activar control remoto», entra a «${getString(R.string.soporte_acc_nombre)}», APÁGALO y vuelve a ENCENDERLO."
+        else ->
+            "\n\n⚠ El control remoto no está activado: el técnico solo puede ver.\nPresiona «Activar control remoto», entra a «${getString(R.string.soporte_acc_nombre)}», actívalo y vuelve con Atrás."
+    }
 
     /** En plena sesión: botón para activar el control si falta (el soporte sigue mientras tanto). */
     private fun botonActivarControl() {
@@ -194,7 +201,7 @@ class SoporteActivity : Activity() {
 
     private fun abrirAccesibilidad() {
         try {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            startActivity(SoporteRegistro.sinPreguntar(this, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
         } catch (e: ActivityNotFoundException) {
             AlertDialog.Builder(this, R.style.Dialogo)
                 .setTitle("Ábrelo a mano")

@@ -675,6 +675,10 @@ class MainActivity : Activity() {
             "hola" -> {
                 sinControl = !m.optBoolean("control", true)
                 avisoControl?.visibility = if (sinControl) View.VISIBLE else View.GONE
+                if (sinControl) avisoControl?.text = "⚠ Control remoto: " + m.optString("controlDetalle").ifBlank { "no activado" } +
+                    ". Solo puedes ver. Pídele al cliente que, en la pantalla de Soporte remoto, presione «Activar control remoto» " +
+                    "y apague y vuelva a encender «Soporte remoto SBC»."
+                else aviso("✓ Control remoto activo")
             }
             "res" -> aviso(m.optString("msg"), !m.optBoolean("ok"))
             "aviso" -> aviso(m.optString("msg"))

@@ -41,6 +41,8 @@ class SoporteAccesibilidad : AccessibilityService() {
     private var aviso: View? = null
 
     override fun onServiceConnected() {
+        SoporteRegistro.instalar(this)
+        SoporteRegistro.evento(this, "Control remoto conectado por Android")
         instancia = this
         if (Soporte.fase == Soporte.Fase.CONECTADO) mostrarAviso(true)
         SoporteServicio.controlActivado()
@@ -48,15 +50,17 @@ class SoporteAccesibilidad : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
-    override fun onInterrupt() {}
+    override fun onInterrupt() { SoporteRegistro.evento(this, "Control remoto interrumpido por Android") }
 
     override fun onDestroy() {
+        SoporteRegistro.evento(this, "Control remoto destruido por Android")
         mostrarAviso(false)
         if (instancia === this) instancia = null
         super.onDestroy()
     }
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
+        SoporteRegistro.evento(this, "Control remoto desconectado por Android")
         mostrarAviso(false)
         if (instancia === this) instancia = null
         return super.onUnbind(intent)

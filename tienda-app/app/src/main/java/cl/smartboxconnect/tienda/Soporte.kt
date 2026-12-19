@@ -76,8 +76,11 @@ object Soporte {
         ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""
     } catch (e: Exception) { "" }
 
-    /** ¿Está activado el servicio de Accesibilidad de la tienda (control remoto)? */
-    fun controlActivo(ctx: Context): Boolean {
+    /** ¿Android tiene conectado el control remoto (Accesibilidad)? Es lo único que importa para manejar el equipo. */
+    fun controlActivo(ctx: Context): Boolean = SoporteAccesibilidad.instancia != null
+
+    /** ¿El interruptor de «Soporte remoto SBC» está encendido en Ajustes (aunque Android no lo haya conectado)? */
+    fun controlEnAjustes(ctx: Context): Boolean {
         if (SoporteAccesibilidad.instancia != null) return true
         val nuestro = ComponentName(ctx, SoporteAccesibilidad::class.java)
         val lista = try {

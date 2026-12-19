@@ -409,6 +409,8 @@ function mensaje(txt) {
       break;
     case 'hola':
       $('#sinControl').classList.toggle('oculto', m.control !== false);
+      if (m.control === false) $('#sinControl').textContent = '⚠ Control remoto: ' + (m.controlDetalle || 'no activado') +
+        '. Solo puedes ver. Pídele al cliente que, en la pantalla de Soporte remoto, presione «Activar control remoto» y apague y vuelva a encender «Soporte remoto SBC».';
       break;
     case 'res':
       delete pendientes[m.id];

@@ -111,6 +111,8 @@ class SoporteServicio : Service() {
             return START_NOT_STICKY
         }
         if (activo) return START_NOT_STICKY // ya hay una sesión
+        SoporteRegistro.instalar(this)
+        SoporteRegistro.evento(this, "Sesión iniciada (control: ${SoporteRegistro.estadoControl(this)})")
         val codigo = intent?.getIntExtra(EXTRA_CODIGO, 0) ?: 0
         @Suppress("DEPRECATION")
         val datos: Intent? = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra(EXTRA_DATOS, Intent::class.java)
@@ -320,6 +322,7 @@ class SoporteServicio : Service() {
             }
             val c = SoporteWs(sol.ws,
                 alAbrir = {
+                    SoporteRegistro.evento(this, "Conectado al servidor")
                     espera = 2000L
                     enviar(hola())
                 },
@@ -336,11 +339,13 @@ class SoporteServicio : Service() {
                 }, "soporte-ping").start()
                 c.conectar()
             } catch (e: SoporteWs.Rechazo) {
+                SoporteRegistro.evento(this, "Servidor rechazó la conexión (${e.codigo})")
                 if (e.codigo == 410 || e.codigo == 403 || e.codigo == 404) {
                     main.post { terminar("La sesión de soporte terminó.", avisarServidor = false) }
                     return
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                SoporteRegistro.evento(this, "Conexión cortada: ${e.javaClass.simpleName} ${e.message ?: ""}".take(120))
             }
             if (!funcionando) return
             // Se cortó: el técnico deja de ver hasta que vuelva internet
@@ -370,6 +375,7 @@ class SoporteServicio : Service() {
         .put("android", Build.VERSION.RELEASE)
         .put("ancho", ancho).put("alto", alto)
         .put("control", Soporte.controlActivo(this))
+        .put("controlDetalle", SoporteRegistro.estadoControl(this))
         .put("version", Soporte.version(this))
 
     private fun recibir(texto: String) {
@@ -465,7 +471,7 @@ class SoporteServicio : Service() {
     private fun abrirActividad(i: Intent?): Boolean {
         if (i == null) return false
         val ctx: Context = SoporteAccesibilidad.instancia ?: this
-        return try { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (_: Exception) { false }
+        return try { ctx.startActivity(SoporteRegistro.sinPreguntar(ctx, i).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (_: Exception) { false }
     }
 
     private fun abrirAjuste(v: String): Boolean {
@@ -545,7 +551,7 @@ class SoporteServicio : Service() {
         d.put("Modelo", (Build.MANUFACTURER + " " + Build.MODEL).trim())
         d.put("Android", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         d.put("Tienda", Soporte.version(this) + (if (packageName.endsWith(".prueba")) " (PRUEBA)" else ""))
-        d.put("Control remoto", if (Soporte.controlActivo(this)) "Activado" else "NO activado (solo ver)")
+        d.put("Control remoto", SoporteRegistro.estadoControl(this))
         try {
             val s = StatFs(Environment.getDataDirectory().path)
             d.put("Almacenamiento libre", "${gb(s.availableBytes)} de ${gb(s.totalBytes)}")
@@ -561,6 +567,8 @@ class SoporteServicio : Service() {
         d.put("Hora del equipo", SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.US).format(Date()))
         d.put("Encendido hace", horas(SystemClock.elapsedRealtime()))
         d.put("Instalar apps", if (Instalador.puedeInstalar(this)) "Permitido" else "Falta «Fuentes desconocidas»")
+        d.put("Eventos", SoporteRegistro.lista().joinToString("\n").ifBlank { "—" })
+        SoporteRegistro.ultimoError(this).takeIf { it.isNotBlank() }?.let { d.put("Último error", it) }
         return d
     }
 
@@ -590,6 +598,7 @@ class SoporteServicio : Service() {
     // ---------- Fin ----------
 
     private fun terminar(msg: String, avisarServidor: Boolean) {
+        if (funcionando) SoporteRegistro.evento(this, "Sesión terminada" + if (msg.isNotBlank()) ": $msg".take(80) else "")
         if (!activo && !funcionando) { Soporte.cambiar(Soporte.Fase.INACTIVO, msg = msg); return }
         funcionando = false
         tecnico = false
