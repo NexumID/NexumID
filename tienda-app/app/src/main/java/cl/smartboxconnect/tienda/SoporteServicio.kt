@@ -473,9 +473,14 @@ class SoporteServicio : Service() {
                 res(id, ok, if (ok) "Ficha abierta: ahí puedes borrar caché o forzar el cierre" else "No se pudo abrir la ficha")
             }
             "desinstalar" -> main.post {
-                @Suppress("DEPRECATION")
-                val ok = abrirActividad(Intent(Intent.ACTION_DELETE, Uri.parse("package:" + m.optString("paquete"))))
-                res(id, ok, if (ok) "Confirma la desinstalación en la pantalla del TV" else "No se pudo pedir la desinstalación")
+                // Primero se sale al inicio: desinstalar una app que está abierta puede colgar algunos TV
+                val acc = SoporteAccesibilidad.instancia
+                val espera = if (acc != null && acc.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)) 1200L else 0L
+                main.postDelayed({
+                    @Suppress("DEPRECATION")
+                    val ok = abrirActividad(Intent(Intent.ACTION_DELETE, Uri.parse("package:" + m.optString("paquete"))))
+                    res(id, ok, if (ok) "Confirma la desinstalación en la pantalla del TV" else "No se pudo pedir la desinstalación")
+                }, espera)
             }
             "instalar" -> main.post { instalar(m, id) }
             "apps" -> Thread { enviar(JSONObject().put("t", "apps").put("id", id).put("lista", apps())) }.start()
