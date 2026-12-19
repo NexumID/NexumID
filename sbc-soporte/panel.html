@@ -141,6 +141,10 @@
     <button id="volver">Volver</button>
     <button class="peligro" id="terminar">Terminar</button>
   </div>
+  <div id="sinControl" class="oculto" style="background:var(--aviso);color:#1a1200;font-weight:600;padding:8px 14px;font-size:14px">
+    ⚠ El control remoto no está activado en el TV: solo puedes ver. Pídele al cliente que, en la pantalla de Soporte remoto,
+    presione «Activar control remoto» y active «Soporte remoto SBC».
+  </div>
   <div class="cuerpo">
     <div class="pantalla" id="caja">
       <img id="imagen" alt="" class="oculto" draggable="false">
@@ -343,6 +347,7 @@ async function conectar(codigo) {
   $('#sDetalle').textContent = [j.modelo, j.android ? 'Android ' + j.android : '', j.version ? 'Tienda ' + j.version : ''].filter(Boolean).join(' · ');
   $('#sCodigo').textContent = 'Código ' + j.codigo;
   $('#imagen').classList.add('oculto');
+  $('#sinControl').classList.add('oculto');
   $('#datos').innerHTML = '<div class="suave">Sin datos todavía.</div>';
   $('#appsEquipo').innerHTML = '<div class="suave">Presiona «Actualizar» para ver las apps del cliente.</div>';
   ver('sesion');
@@ -400,9 +405,10 @@ function mensaje(txt) {
     case 'estado':
       if (!m.tv) estadoSesion('espera', 'El TV del cliente no está conectado', 'Puede que se haya cortado su internet. Esperando que vuelva…');
       else if ($('#imagen').classList.contains('oculto')) estadoSesion('espera', 'Cliente conectado', 'Esperando la primera imagen…');
+      else estadoSesion('ok', ''); // el TV volvió: se quita el aviso
       break;
     case 'hola':
-      if (m.control === false) aviso('El cliente no tiene activada la Accesibilidad: solo puedes ver la pantalla.', true);
+      $('#sinControl').classList.toggle('oculto', m.control !== false);
       break;
     case 'res':
       delete pendientes[m.id];

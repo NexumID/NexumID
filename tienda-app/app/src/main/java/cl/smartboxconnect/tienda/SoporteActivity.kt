@@ -64,7 +64,6 @@ class SoporteActivity : Activity() {
         } else {
             for (b in listOf(principal, secundario, ayuda)) Modo.efectoFoco(b, 1.06f)
         }
-        ayuda.setOnClickListener { ayudaRestringido() }
     }
 
     override fun onResume() {
@@ -116,7 +115,11 @@ class SoporteActivity : Activity() {
                             .setNegativeButton("Mejor lo activo", null)
                             .show().getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus()
                     }
-                    if (Build.VERSION.SDK_INT >= 33) ayuda.visibility = View.VISIBLE
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        ayuda.text = "¿No te deja activarlo?"
+                        ayuda.visibility = View.VISIBLE
+                        ayuda.setOnClickListener { ayudaRestringido() }
+                    }
                 } else {
                     val listo = if (Soporte.controlActivo(this)) "✓ Control remoto activado.\n\n" else ""
                     estado.text = (if (aviso.isNotBlank()) "$aviso\n\n" else "") + listo +
@@ -140,7 +143,9 @@ class SoporteActivity : Activity() {
                 codigo.visibility = View.VISIBLE
                 codigo.text = Soporte.formatear(Soporte.codigo)
                 pasos.visibility = View.VISIBLE
-                pasos.text = "Esperando al técnico…\nPuedes volver a la tienda: el soporte sigue activo mientras veas el aviso en la barra de notificaciones.$extra"
+                pasos.text = "Esperando al técnico…\nPuedes volver a la tienda: el soporte sigue activo mientras veas el aviso en la barra de notificaciones.$extra" +
+                    sinControl()
+                botonActivarControl()
                 if (esTv) {
                     boton(principal, "Cancelar") { cancelar() }
                     boton(secundario, "Volver a la tienda") { finish() }
@@ -151,12 +156,30 @@ class SoporteActivity : Activity() {
                 foco(principal)
             }
             Soporte.Fase.CONECTADO -> {
-                estado.text = "✓ Técnico conectado\n\nSmart Box Connect está manejando tu equipo. Puedes soltar el control y esperar."
+                if (Soporte.controlActivo(this)) {
+                    estado.text = "✓ Técnico conectado\n\nSmart Box Connect está manejando tu equipo. Puedes soltar el control y esperar."
+                } else {
+                    estado.text = "✓ Técnico conectado\n\nSmart Box Connect ve tu pantalla, pero para que pueda manejar tu equipo falta activar el control remoto."
+                    pasos.visibility = View.VISIBLE
+                    pasos.text = sinControl().trim()
+                }
+                botonActivarControl()
                 boton(principal, "Terminar soporte") { cancelar() }
                 boton(secundario, "Volver a la tienda") { finish() }
                 foco(secundario) // así un toque accidental de OK no corta el soporte
             }
         }
+    }
+
+    private fun sinControl(): String = if (Soporte.controlActivo(this)) "" else
+        "\n\n⚠ El control remoto no está activado: el técnico solo puede ver.\nPresiona «Activar control remoto», entra a «${getString(R.string.soporte_acc_nombre)}», actívalo y vuelve con Atrás."
+
+    /** En plena sesión: botón para activar el control si falta (el soporte sigue mientras tanto). */
+    private fun botonActivarControl() {
+        if (Soporte.controlActivo(this)) return
+        ayuda.text = "Activar control remoto"
+        ayuda.visibility = View.VISIBLE
+        ayuda.setOnClickListener { abrirAccesibilidad() }
     }
 
     private fun boton(b: Button, texto: String, accion: () -> Unit) {

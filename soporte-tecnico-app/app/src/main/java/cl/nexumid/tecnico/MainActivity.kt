@@ -93,6 +93,8 @@ class MainActivity : Activity() {
     private var appsEquipo = JSONArray()
     private var ultimaImagen: Bitmap? = null
     private var pestana = "control"
+    private var sinControl = false
+    private var avisoControl: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -372,7 +374,7 @@ class MainActivity : Activity() {
         main.post {
             main.removeCallbacks(refresco)
             sesion = j; finalizada = false; reintentos = 0; ultimaImagen = null
-            appsEquipo = JSONArray(); pestana = "control"
+            appsEquipo = JSONArray(); pestana = "control"; sinControl = false
             armarSesion()
             abrirWs(j.optString("ws"))
         }
@@ -399,6 +401,14 @@ class MainActivity : Activity() {
                 .setPositiveButton("Terminar") { _, _ -> salirSesion(cerrar = true) }.setNegativeButton("No", null).show()
         }, lp(ViewGroup.LayoutParams.WRAP_CONTENT, izq = 6))
         raiz.addView(barra)
+
+        // Aviso fijo si el cliente no activó el control remoto (Accesibilidad)
+        avisoControl = texto("⚠ El control remoto no está activado en el TV: solo puedes ver. Pídele al cliente que en su TV, en la pantalla " +
+            "de Soporte remoto, presione «Activar control remoto» y active «Soporte remoto SBC».", 13f, 0xFF1A1200.toInt(), true).apply {
+            setBackgroundColor(AMARILLO); setPadding(dp(12), dp(8), dp(12), dp(8))
+            visibility = if (sinControl) View.VISIBLE else View.GONE
+        }
+        raiz.addView(avisoControl)
 
         // Pantalla del cliente
         val marco = FrameLayout(this).apply { setBackgroundColor(0xFF020408.toInt()) }
@@ -655,9 +665,15 @@ class MainActivity : Activity() {
     private fun recibir(t: String) {
         val m = try { JSONObject(t) } catch (_: Exception) { return }
         when (m.optString("t")) {
-            "estado" -> if (!m.optBoolean("tv")) estadoSesion(AMARILLO, "El TV del cliente no está conectado.\nPuede que se haya cortado su internet. Esperando…")
-                else if (ultimaImagen == null) estadoSesion(AMARILLO, "Cliente conectado\nEsperando la primera imagen…")
-            "hola" -> if (!m.optBoolean("control", true)) aviso("El cliente no activó el control remoto: solo puedes ver la pantalla.", true)
+            "estado" -> when {
+                !m.optBoolean("tv") -> estadoSesion(AMARILLO, "El TV del cliente no está conectado.\nPuede que se haya cortado su internet. Esperando…")
+                ultimaImagen == null -> estadoSesion(AMARILLO, "Cliente conectado\nEsperando la primera imagen…")
+                else -> estadoSesion(VERDE, null) // el TV volvió: se quita el aviso
+            }
+            "hola" -> {
+                sinControl = !m.optBoolean("control", true)
+                avisoControl?.visibility = if (sinControl) View.VISIBLE else View.GONE
+            }
             "res" -> aviso(m.optString("msg"), !m.optBoolean("ok"))
             "aviso" -> aviso(m.optString("msg"))
             "apps" -> { appsEquipo = m.optJSONArray("lista") ?: JSONArray(); pintarApps() }

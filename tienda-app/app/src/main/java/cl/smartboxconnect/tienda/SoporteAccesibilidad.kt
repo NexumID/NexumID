@@ -43,6 +43,8 @@ class SoporteAccesibilidad : AccessibilityService() {
     override fun onServiceConnected() {
         instancia = this
         if (Soporte.fase == Soporte.Fase.CONECTADO) mostrarAviso(true)
+        SoporteServicio.controlActivado()
+        Soporte.cambiar(Soporte.fase, Soporte.codigo) // la pantalla del cliente se actualiza
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}

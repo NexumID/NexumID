@@ -57,6 +57,10 @@ class SoporteServicio : Service() {
 
         @Volatile var activo = false
             private set
+        @Volatile private var instancia: SoporteServicio? = null
+
+        /** La Accesibilidad se acaba de activar (puede pasar en plena sesión): se avisa al técnico. */
+        fun controlActivado() { instancia?.avisarControl() }
 
         fun iniciar(ctx: Context, resultado: Int, datos: Intent) {
             val i = Intent(ctx, SoporteServicio::class.java).putExtra(EXTRA_CODIGO, resultado).putExtra(EXTRA_DATOS, datos)
@@ -119,6 +123,7 @@ class SoporteServicio : Service() {
         if (Build.VERSION.SDK_INT >= 29) startForeground(AVISO_ID, aviso, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
         else startForeground(AVISO_ID, aviso)
         activo = true
+        instancia = this
         funcionando = true
         Soporte.cambiar(Soporte.Fase.PIDIENDO)
 
@@ -415,10 +420,26 @@ class SoporteServicio : Service() {
 
     // ---------- Órdenes del técnico ----------
 
+    private var ultimoAvisoControl = 0L
+
+    fun avisarControl() {
+        main.post { if (tecnico) mostrarAvisoEnPantalla(true) }
+        Thread {
+            enviar(hola())
+            enviar(JSONObject().put("t", "aviso").put("msg", "✓ El cliente activó el control remoto: ya puedes manejar el equipo."))
+        }.start()
+    }
+
     private fun control(m: JSONObject, id: String) {
         val acc = SoporteAccesibilidad.instancia
         if (acc == null) {
-            enviar(JSONObject().put("t", "aviso").put("msg", "El cliente no tiene activado el control remoto (Accesibilidad): solo puedes ver."))
+            // Sin Accesibilidad: se le recuerda al técnico (como mucho cada 8 s, para no llenarlo de avisos)
+            val ahora = SystemClock.uptimeMillis()
+            if (ahora - ultimoAvisoControl > 8000) {
+                ultimoAvisoControl = ahora
+                enviar(hola())
+                enviar(JSONObject().put("t", "aviso").put("msg", "El control remoto no está activado en el TV: solo puedes ver."))
+            }
             return
         }
         val error: String? = when (m.optString("t")) {
@@ -585,6 +606,7 @@ class SoporteServicio : Service() {
             hilo.quitSafely()
         }
         activo = false
+        if (instancia === this) instancia = null
         Soporte.cambiar(Soporte.Fase.INACTIVO, msg = msg)
         stopForeground(STOP_FOREGROUND_REMOVE) // el soporte solo existe desde Android 7 (API 24)
         stopSelf()
