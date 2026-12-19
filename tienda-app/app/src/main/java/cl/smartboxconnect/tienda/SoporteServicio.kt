@@ -304,6 +304,31 @@ class SoporteServicio : Service() {
         }
     }
 
+    private val reencendidos = ArrayDeque<Long>()
+    @Volatile private var pausaHasta = 0L
+
+    /**
+     * Vuelve a encender el control, con freno: como mucho una vez cada 3 s, y si el equipo lo apaga
+     * más de 8 veces en un minuto se pausa 60 s (encender y apagar sin parar puede colgar algunos TV).
+     */
+    private fun reencender(motivo: String) {
+        val ahora = SystemClock.elapsedRealtime()
+        synchronized(reencendidos) {
+            if (ahora < pausaHasta) return
+            if (reencendidos.isNotEmpty() && ahora - reencendidos.last() < 3000) return
+            while (reencendidos.isNotEmpty() && ahora - reencendidos.first() > 60000) reencendidos.removeFirst()
+            if (reencendidos.size >= 8) {
+                pausaHasta = ahora + 60000
+                reencendidos.clear()
+                SoporteRegistro.evento(this, "Pausa de 60 s: el equipo apaga el control una y otra vez")
+                enviar(JSONObject().put("t", "aviso").put("msg", "El TV apaga el control una y otra vez: se pausa 1 minuto para no colgarlo. Mientras, solo puedes ver."))
+                return
+            }
+            reencendidos.addLast(ahora)
+        }
+        if (Soporte.autoActivar(this)) SoporteRegistro.evento(this, motivo)
+    }
+
     /** Si la tienda tiene permiso de ADB, mantiene encendido el control remoto durante toda la sesión. */
     private fun vigilarControl() {
         if (!Soporte.puedeAutoActivar(this)) return
@@ -317,15 +342,14 @@ class SoporteServicio : Service() {
                 val general = try { Settings.Secure.getInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, -1) } catch (_: Exception) { -1 }
                 if (lista.contains(packageName)) return
                 SoporteRegistro.evento(this@SoporteServicio, "Apagado en Ajustes (general=$general, lista='${lista.take(60)}', tienda al frente=${SoporteActivity.visible})")
-                Soporte.autoActivar(this@SoporteServicio)
+                reencender("Control remoto encendido otra vez")
             }
         }
         try {
             contentResolver.registerContentObserver(Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), false, observador)
         } catch (_: Exception) {}
         while (funcionando) {
-            if (SoporteAccesibilidad.instancia == null && Soporte.autoActivar(this))
-                SoporteRegistro.evento(this, "Control remoto encendido automáticamente")
+            if (SoporteAccesibilidad.instancia == null && !Soporte.controlEnAjustes(this)) reencender("Control remoto encendido automáticamente")
             SystemClock.sleep(1000)
         }
         try { contentResolver.unregisterContentObserver(observador) } catch (_: Exception) {}
