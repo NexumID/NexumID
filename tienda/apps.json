@@ -312,7 +312,7 @@
       "version": "1.7",
       "descripcion": "Se eliminaron anuncios.",
       "categoria": "Otras",
-      "plataforma": "movil",
+      "plataforma": "todas",
       "paquete": "app.aksports.live",
       "destacada": true,
       "actualizado": "2026-12-20",
