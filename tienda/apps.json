@@ -305,6 +305,23 @@
       "tamano": "67.7 MB",
       "sha256": "a6dc2ebf475c789950567673c440f18dd5a3a5c1b1ec3226311bde484b06321b",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/clipbox-sbc.jpg?v=1797737318146"
+    },
+    {
+      "id": "ak47-sports-sbc",
+      "nombre": "AK47 Sports SBC",
+      "version": "1.7",
+      "descripcion": "Se eliminaron anuncios.",
+      "categoria": "Otras",
+      "plataforma": "movil",
+      "paquete": "app.aksports.live",
+      "destacada": true,
+      "actualizado": "2026-12-20",
+      "versionCode": 8,
+      "archivo": "AK47-Sports-SBC.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/AK47-Sports-SBC.apk?v=5bbd87f43763",
+      "tamano": "13.6 MB",
+      "sha256": "5bbd87f43763dc9811d214026a842aaf1c2d87b053f571f444b1f5825c76e443",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/ak47-sports-sbc.jpg?v=1797805557127"
     }
   ],
   "soporte": {
