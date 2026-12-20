@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+ <queries><package android:name="com.newleaf.app.android.victor"/></queries>
+ <application android:label="Inicio SBC · ReelShort" android:icon="@drawable/sbc" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" android:allowBackup="false">
+ <activity android:name=".Bienvenida" android:screenOrientation="portrait" android:exported="true">
+ <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+ </activity>
+ </application>
+</manifest>
