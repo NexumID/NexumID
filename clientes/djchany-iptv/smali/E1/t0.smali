@@ -217,7 +217,21 @@
 
     .line 52
     .line 53
-    const/4 v4, 0x6
+    invoke-virtual {v1}, Landroid/content/Context;->getPackageManager()Landroid/content/pm/PackageManager;
+
+    move-result-object v4
+
+    invoke-virtual {v1}, Landroid/content/Context;->getPackageName()Ljava/lang/String;
+
+    move-result-object v5
+
+    const/4 v6, 0x0
+
+    invoke-virtual {v4, v5, v6}, Landroid/content/pm/PackageManager;->getPackageInfo(Ljava/lang/String;I)Landroid/content/pm/PackageInfo;
+
+    move-result-object v4
+
+    iget v4, v4, Landroid/content/pm/PackageInfo;->versionCode:I
 
     .line 54
     iget v5, p1, LE1/s0;->a:I
@@ -384,7 +398,7 @@
 
     .line 132
     .line 133
-    const-string p1, "Ya tienes la \u00faltima versi\u00f3n (1.4.0)"
+    const-string p1, "Ya tienes la \u00faltima versi\u00f3n"
 
     .line 134
     .line 135

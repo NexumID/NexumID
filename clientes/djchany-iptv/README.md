@@ -11,7 +11,7 @@ Proyecto **APKTool** decodificado el 16-12-2026 desde `djchany-iptv-1.4.0.apk`
 | Splash | `res/raw/splash.mp4` (máx. 12 s, «Saltar» a los 1,2 s; se apaga en Ajustes) |
 | TV | `LEANBACK_LAUNCHER`, banner, sin pantalla táctil obligatoria |
 | Activaciones | `gerardogalazveliz26-cloud/djchany-activaciones` |
-| Auto-update | lee `smart-box-connect/main/updates/djchany-iptv.json` |
+| Auto-update | lee `NexumID/main/djchany/updates/djchany-iptv.json` (compara con el versionCode instalado; `enabled: false` apaga el aviso) |
 
 ## Qué editar
 - Video del splash: reemplaza `res/raw/splash.mp4` (mismo nombre).
