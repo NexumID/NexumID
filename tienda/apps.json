@@ -1,6 +1,6 @@
 {
   "tienda": "Smart Box Connect",
-  "actualizado": "2026-12-19",
+  "actualizado": "2026-12-20",
   "apps": [
     {
       "id": "sbc-tienda",
@@ -288,6 +288,23 @@
       "tamano": "83.3 MB",
       "sha256": "7651b764999e31221ccaa4dd03353e077c6bd7f45b3e58b4af1dd454a8a61cce",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/spotify-mod-sbc.png?v=1797725529213"
+    },
+    {
+      "id": "clipbox-sbc",
+      "nombre": "ClipBox SBC",
+      "version": "1.6.3.2",
+      "descripcion": "aplicacion modificada por smartboxconnect.",
+      "categoria": "Otras",
+      "plataforma": "todas",
+      "paquete": "org.clipbox.player",
+      "destacada": false,
+      "actualizado": "2026-12-20",
+      "versionCode": 1632,
+      "archivo": "ClipBox-SBC.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/ClipBox-SBC.apk?v=a6dc2ebf475c",
+      "tamano": "67.7 MB",
+      "sha256": "a6dc2ebf475c789950567673c440f18dd5a3a5c1b1ec3226311bde484b06321b",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/clipbox-sbc.jpg?v=1797737318146"
     }
   ],
   "soporte": {
