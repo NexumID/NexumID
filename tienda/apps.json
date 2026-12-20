@@ -271,6 +271,23 @@
       "tamano": "67.3 MB",
       "sha256": "f5a69ce99ba97f18b5e6f9b2aea50bfc311952799890ef883cf656de34da7587",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/dramabox-mod-sbc.jpg?v=1797681132341"
+    },
+    {
+      "id": "spotify-mod-sbc",
+      "nombre": "Spotify MOD SBC",
+      "version": "9.2.10.3040",
+      "descripcion": "",
+      "categoria": "Otras",
+      "plataforma": "movil",
+      "paquete": "com.spotify.music",
+      "destacada": true,
+      "actualizado": "2026-12-19",
+      "versionCode": 100010,
+      "archivo": "Spotify-MOD-SBC.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/Spotify-MOD-SBC.apk?v=7651b764999e",
+      "tamano": "83.3 MB",
+      "sha256": "7651b764999e31221ccaa4dd03353e077c6bd7f45b3e58b4af1dd454a8a61cce",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/spotify-mod-sbc.png?v=1797725529213"
     }
   ],
   "soporte": {
