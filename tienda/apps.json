@@ -297,7 +297,7 @@
       "categoria": "Otras",
       "plataforma": "todas",
       "paquete": "org.clipbox.player",
-      "destacada": false,
+      "destacada": true,
       "actualizado": "2026-12-20",
       "versionCode": 1632,
       "archivo": "ClipBox-SBC.apk",
