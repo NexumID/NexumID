@@ -154,7 +154,7 @@ internal class PhoneUi(val a: MainActivity) : BoxiPlayer.Listener {
         live=Repo.channels.filter { it.section=="live" }
         if (adults && adultSection()==null) adults=false
         if (current!=null && source().none { it.url==current?.url }) clearPreview()
-        render(true)
+        render()
         if (page==0) home.refresh()
         if (page==2) profile()
         if (page==1 && current==null && started && !adults) {
@@ -190,6 +190,10 @@ internal class PhoneUi(val a: MainActivity) : BoxiPlayer.Listener {
         player=null
     }
     fun change(i:Int) {
+        if (i==page && i==1 && tv.parent!=null) {
+            list.smoothScrollToPosition(0)
+            return
+        }
         if (page==1 && i!=1) {
             player?.stop()
             overlay.removeCallbacks(hideControls)
@@ -205,7 +209,7 @@ internal class PhoneUi(val a: MainActivity) : BoxiPlayer.Listener {
             0 -> { stage.addView(home.view); home.refresh() }
             1 -> {
                 stage.addView(tv)
-                render(true)
+                render()
                 if (started) current?.let { play(it) }
             }
             2 -> profile()
@@ -214,7 +218,7 @@ internal class PhoneUi(val a: MainActivity) : BoxiPlayer.Listener {
     private fun buildTv() {
         val header=brand()
         button(header,R.drawable.ic_search,"Buscar canal") {
-            Dialogs.input(a,"Buscar canal","Nombre o categoría",query) { query=it; group=""; render(true); list.setSelection(0) }
+            Dialogs.input(a,"Buscar canal","Nombre o categoría",query) { query=it; group=""; render(); list.setSelection(0) }
         }
         tv.addView(header,lp(match,dp(48)))
         val frame=FrameLayout(a).apply { setBackgroundColor(Color.BLACK) }
@@ -253,7 +257,7 @@ internal class PhoneUi(val a: MainActivity) : BoxiPlayer.Listener {
             v.setOnClickListener {
                 if(i==0) resetTv() else {
                     favOnly=true; query=""; group=""
-                    render(true); list.setSelection(0)
+                    render(); list.setSelection(0)
                 }
             }
             band.addView(v,lp(0,match,1f))
@@ -282,38 +286,36 @@ internal class PhoneUi(val a: MainActivity) : BoxiPlayer.Listener {
     private fun source()=if (!adults) live else Repo.channels.filter { it.section==adultSection()?.id }
     private fun resetTv() {
         if (adults) { adults=false; clearPreview() }
-        favOnly=false; group=""; query=""; render(true); list.setSelection(0)
+        favOnly=false; group=""; query=""; render(); list.setSelection(0)
     }
-    private fun render(rebuild:Boolean) {
+    private fun render() {
         val favs=Prefs.favorites()
         val base=source().filter { !favOnly || it.url in favs }
-        if (rebuild) {
-            val groups=base.map { it.group }.distinct().sortedWith(java.text.Collator.getInstance(java.util.Locale("es","CL")))
-            if (group !in groups) group=""
-            listOf(category,favorites).forEachIndexed { i,v ->
-                val active=favOnly==(i==1)
-                v.setTextColor(if(active) blue else Color.WHITE)
-                v.background=GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,if(active) blue else 0x33667788))
-            }
-            category.text=if(adults) "Adultos · Volver" else "Categoría"
-            chips.removeAllViews()
-            val values=listOf("")+groups
-            values.forEach { key ->
-                val title=if(key.isNotEmpty()) key else if(query.isNotBlank()) "×  $query" else "Todos"
-                val chip=label(title,15).apply {
-                    gravity=Gravity.CENTER
-                    setPadding(dp(12),0,dp(12),0)
-                    background=if(group==key) Look.pill(a,blue,9f) else null
-                    setOnClickListener {
-                        group=key; query=""
-                        render(true); list.setSelection(0)
-                    }
-                }
-                chips.addView(chip,lp(wrap,dp(33)).apply { leftMargin=dp(6) })
-            }
-            if(group.isEmpty()) chipBar.scrollTo(0,0)
+        val groups=base.map { it.group }.distinct().sortedWith(java.text.Collator.getInstance(java.util.Locale("es","CL")))
+        if (group !in groups) group=""
+        listOf(category,favorites).forEachIndexed { i,v ->
+            val active=favOnly==(i==1)
+            v.setTextColor(if(active) blue else Color.WHITE)
+            v.background=GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,if(active) blue else 0x33667788))
         }
+        category.text=if(adults) "Adultos · Volver" else "Categoría"
+        chips.removeAllViews()
+        val values=listOf("")+groups
+        values.forEach { key ->
+            val title=if(key.isNotEmpty()) key else if(query.isNotBlank()) "×  $query" else "Todos"
+            val chip=label(title,15).apply {
+                gravity=Gravity.CENTER
+                setPadding(dp(12),0,dp(12),0)
+                background=if(group==key) Look.pill(a,blue,9f) else null
+                setOnClickListener {
+                    group=key; query=""
+                    render(); list.setSelection(0)
+                }
+            }
+            chips.addView(chip,lp(wrap,dp(33)).apply { leftMargin=dp(6) })
+        }
+        if(group.isEmpty()) chipBar.scrollTo(0,0)
         display=base.filter { (group.isBlank() || it.group==group) &&
             (query.isBlank() || it.name.contains(query,true) || it.group.contains(query,true)) }
         empty.text=when {
@@ -408,7 +410,7 @@ internal class PhoneUi(val a: MainActivity) : BoxiPlayer.Listener {
     fun favorite(ch:Channel) {
         val added=Prefs.toggleFav(ch.url)
         Dialogs.toast(a,if(added) "Agregado a Favoritos" else "Quitado de Favoritos")
-        render(true)
+        render()
     }
     fun open(c:Class<*>) { a.startActivity(Intent(a,c)) }
     fun full(ch:Channel,items:List<Channel>) {

@@ -146,9 +146,7 @@ internal class PhoneHome(private val ui:PhoneUi) {
                     .putExtra("slug",item.slug).putExtra("title",item.title))
             }
         }
-        val hero=(films.take(2)+series.take(2)+cartoons.take(5)).take(5).map { tile ->
-            if(tile.image.contains("/covers/")) tile.copy(image=tile.image.replace("/covers/","/backdrops/")) else tile
-        }.ifEmpty { listOf(Tile("TV en vivo",""){ui.change(1)}) }
+        val hero=(films.take(2)+series.take(2)+cartoons.take(5)).take(5).ifEmpty { listOf(Tile("TV en vivo",""){ui.change(1)}) }
         banner(body,hero)
         fun shelf(title:String,cards:List<Tile>,wide:Boolean,all:()->Unit) {
             if(cards.isEmpty()) return
@@ -203,9 +201,12 @@ internal class PhoneHome(private val ui:PhoneUi) {
         snap.attachToRecyclerView(pager)
         class Hero(val frame:FrameLayout):RecyclerView.ViewHolder(frame) {
             val image=picture()
+            // La portada queda visible si el proveedor no tiene un fondo panorámico.
+            val wide=ImageView(a).apply { scaleType=ImageView.ScaleType.CENTER_CROP }
             val title=ui.label("",21)
             init {
                 frame.addView(image,FrameLayout.LayoutParams(-1,-1))
+                frame.addView(wide,FrameLayout.LayoutParams(-1,-1))
                 frame.addView(View(a).apply { background=GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                     intArrayOf(0,0,0xe8040b19.toInt())) })
                 frame.addView(title,FrameLayout.LayoutParams(-1,ui.dp(44),Gravity.BOTTOM).apply {
@@ -225,6 +226,9 @@ internal class PhoneHome(private val ui:PhoneUi) {
                 holder.image.load(tile.image.ifBlank { null }) {
                     size(900,500); placeholder(R.drawable.boxi_logo); fallback(R.drawable.boxi_logo); error(R.drawable.boxi_logo)
                 }
+                val backdrop=tile.image.takeIf { it.startsWith("https://cdn.animeav1.com/covers/") }
+                    ?.replace("/covers/","/backdrops/")
+                holder.wide.load(backdrop) { size(900,500) }
                 holder.frame.setOnClickListener { tile.open() }
             }
         }

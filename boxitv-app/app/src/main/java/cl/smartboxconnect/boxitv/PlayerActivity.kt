@@ -62,8 +62,9 @@ class PlayerActivity : AppCompatActivity(), BoxiPlayer.Listener {
 
     private fun playIndex() {
         val ch = current()
-        if (Prefs.mode == "celular") Prefs.remember(ch)
-        Prefs.lastChannelUrl = ch.url
+        if (Prefs.mode != "celular" || Repo.config.secciones.any { it.id == ch.section && !it.adulto }) {
+            Prefs.lastChannelUrl = ch.url
+        }
         msg.visibility = View.GONE
         player.play(ch)
         showOsd()
@@ -119,7 +120,10 @@ class PlayerActivity : AppCompatActivity(), BoxiPlayer.Listener {
     }
 
     override fun onLoading(loading: Boolean) { }
-    override fun onPlaying() { msg.visibility = View.GONE }
+    override fun onPlaying() {
+        msg.visibility = View.GONE
+        if (Prefs.mode == "celular") Prefs.remember(current())
+    }
     override fun onFailed(message: String) {
         msg.text = message + if (Look.isTv(this)) "\n\n▲ ▼ para cambiar de canal" else ""
         msg.visibility = View.VISIBLE
