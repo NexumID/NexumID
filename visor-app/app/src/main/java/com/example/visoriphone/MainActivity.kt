@@ -10,7 +10,7 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 
 // Cambia aquí la dirección por la de tu web
-private const val URL_INICIO = "https://example.com"
+private const val URL_INICIO = "epicplustv.com"
 
 private const val UA_IPHONE =
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) " +
