@@ -6,7 +6,14 @@ import org.json.JSONObject
 /** AnimeAV1 usa datos SvelteKit. Leemos solo las referencias necesarias, sin ejecutar plugin.js. */
 object AnimeCatalog {
     const val BASE = "https://animeav1.com"
-    data class Item(val title: String, val slug: String, val image: String, val episode: Int = 0)
+    data class Item(val title: String, val slug: String, val image: String, val episode: Int = 0, val season: Int? = null)
+
+    fun seasons(items: List<Item>): Map<Int, List<Item>> {
+        if (items.none { it.season != null }) return emptyMap()
+        return items.groupBy { it.season ?: 1 }
+            .toSortedMap(compareBy<Int> { it == 0 }.thenBy { it })
+            .mapValues { (_, episodes) -> episodes.sortedBy { it.episode } }
+    }
     data class Filter(val title: String, val key: String = "", val value: String = "")
     data class Page(val items: List<Item>, val pages: Int, val filters: List<Filter> = emptyList())
 

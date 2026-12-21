@@ -17,8 +17,9 @@ internal object MovieCatalog {
             val title = row.optString("title").trim()
             if (episodes) {
                 val n = row.optInt("number")
-                val label = "T"+row.optInt("season",1)+" · E"+n
-                AnimeCatalog.Item(listOf(label,title).filter { it.isNotBlank() }.joinToString(" · "),ref,cover,n.coerceAtLeast(1))
+                val season = row.optInt("season",1).coerceAtLeast(0)
+                val label = "Episodio $n"
+                AnimeCatalog.Item(listOf(label,title).filter { it.isNotBlank() }.joinToString(" · "),ref,cover,n.coerceAtLeast(1),season)
             } else {
                 if (row.optString("kind")!=kind || title.isBlank()) return@mapNotNull null
                 val poster = row.optString("poster").takeIf { it.startsWith("https://") }.orEmpty()

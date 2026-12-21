@@ -691,27 +691,25 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
 
     private fun explore() {
         val more = sections.filter { candidate -> menu.none { it.id == candidate.id } }
-        val actions = listOf("Categorías", "Favoritos", "Plugins", "Ayuda y redes", "Configuración")
+        val actions = listOf("Categorías", "Favoritos", "Ayuda y redes", "Configuración")
         Dialogs.choose(this, "Explorar", more.map { if (it.adulto) "🔒 " + it.nombre else it.nombre } + actions) { i ->
             when (i - more.size) {
                 0 -> pickGroup()
                 1 -> { group = FAVS; filter(); focusList() }
-                2 -> startActivity(Intent(this, PluginsActivity::class.java))
-                3 -> startActivity(Intent(this, InfoActivity::class.java))
-                4 -> startActivity(Intent(this, SettingsActivity::class.java))
+                2 -> startActivity(Intent(this, InfoActivity::class.java))
+                3 -> startActivity(Intent(this, SettingsActivity::class.java))
                 else -> selectSection(more[i])
             }
         }
     }
 
     private fun profile() {
-        Dialogs.choose(this, Prefs.nickname, listOf("Configuración", "Favoritos", "Historial", "Plugins", "Ayuda y redes")) {
+        Dialogs.choose(this, Prefs.nickname, listOf("Configuración", "Favoritos", "Historial", "Ayuda y redes")) {
             when (it) {
                 0 -> startActivity(Intent(this, SettingsActivity::class.java))
                 1 -> { group = FAVS; filter(); focusList() }
                 2 -> history()
-                3 -> startActivity(Intent(this, PluginsActivity::class.java))
-                4 -> startActivity(Intent(this, InfoActivity::class.java))
+                3 -> startActivity(Intent(this, InfoActivity::class.java))
             }
         }
     }

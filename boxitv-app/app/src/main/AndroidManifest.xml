@@ -40,7 +40,6 @@
             android:screenOrientation="sensorLandscape" />
         <activity android:name=".SettingsActivity" />
         <activity android:name=".InfoActivity" />
-        <activity android:name=".PluginsActivity" />
         <activity android:name=".CatalogActivity" android:exported="false" />
         <activity android:name=".SportsActivity" android:exported="false" />
         <activity

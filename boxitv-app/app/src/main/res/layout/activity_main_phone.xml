@@ -66,7 +66,6 @@
                     android:textSize="9sp" />
             </LinearLayout>
 
-            <ImageView android:id="@+id/btnPlugins" style="@style/TopIcon" android:contentDescription="Plugins" android:src="@drawable/ic_plugin" />
             <ImageView android:id="@+id/btnInfo" style="@style/TopIcon" android:contentDescription="Ayuda" android:src="@drawable/ic_info" />
             <ImageView android:id="@+id/btnSettings" style="@style/TopIcon" android:contentDescription="Ajustes" android:src="@drawable/ic_settings" />
 

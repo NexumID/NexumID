@@ -6,11 +6,11 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** Instrucciones de uso, nuestras redes, donaciones y soporte. Todo el texto se edita desde el panel. */
+/** Instrucciones de uso, nuestras redes, donaciones. Todo el texto se edita desde el panel. */
 class InfoActivity : Screen() {
 
     private lateinit var content: LinearLayout
-    private val tabs = listOf("Cómo se usa", "Nuestras redes", "Donaciones", "Soporte")
+    private val tabs = listOf("Cómo se usa", "Nuestras redes", "Donaciones")
 
     override fun screenTitle() = "Ayuda · Redes · Donaciones"
 
@@ -30,7 +30,7 @@ class InfoActivity : Screen() {
         }
         body.addView(h, LinearLayout.LayoutParams(MATCH, MATCH))
 
-        val icons = listOf(R.drawable.ic_info, R.drawable.ic_tv, R.drawable.ic_heart, R.drawable.ic_settings)
+        val icons = listOf(R.drawable.ic_info, R.drawable.ic_tv, R.drawable.ic_heart)
         tabs.forEachIndexed { i, t ->
             val r = row(left, t, "", if (phone) 0 else icons[i]) { show(i) }
             if (phone) (r.layoutParams as LinearLayout.LayoutParams).apply { width = WRAP; rightMargin = dp(6) }
@@ -51,6 +51,7 @@ class InfoActivity : Screen() {
                     label(content, it.titulo, 17f, Look.accent, true)
                     label(content, it.texto, 16f, Color.WHITE)
                 }
+                label(content, "Boxi TV ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · by Smartboxconnect", 14f)
             }
             1 -> links("Síguenos", cfg.redes, "Aún no hay redes cargadas en el panel.")
             2 -> {
@@ -58,22 +59,7 @@ class InfoActivity : Screen() {
                 if (cfg.textoDonaciones.isNotBlank()) label(content, cfg.textoDonaciones, 16f, Color.WHITE)
                 links(null, cfg.donaciones, "Aún no hay formas de donar cargadas en el panel.")
             }
-            3 -> {
-                label(content, "Soporte técnico", 22f, Color.WHITE, true)
-                if (cfg.soporte.isNotBlank()) {
-                    label(content, "Escríbenos y te ayudamos:", 16f, Color.WHITE)
-                    links(null, listOf(LinkItem("WhatsApp de soporte", whatsapp(cfg.soporte), cfg.soporte)), "")
-                }
-                label(content, "Boxi TV ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · by Smartboxconnect", 14f)
-                label(content, "Boxi TV es un reproductor: no incluye canales. Reproduce las listas que se cargan desde el panel o desde Ajustes.", 14f)
-            }
         }
-    }
-
-    private fun whatsapp(n: String): String {
-        if (n.startsWith("http")) return n
-        val digits = n.filter { it.isDigit() }
-        return "https://wa.me/$digits"
     }
 
     private fun links(title: String?, items: List<LinkItem>, empty: String) {

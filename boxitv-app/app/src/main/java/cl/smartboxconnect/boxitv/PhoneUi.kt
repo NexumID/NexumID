@@ -522,9 +522,8 @@ internal class PhoneUi(val a: MainActivity) : BoxiPlayer.Listener {
                 clearPreview(); adults=true; favOnly=false; group=""; query=""; change(1)
             }
         }
-        option("Ayuda y comentarios",R.drawable.ic_info){ open(InfoActivity::class.java) }
+        option("Ayuda y redes",R.drawable.ic_info){ open(InfoActivity::class.java) }
         option("Audio y subtítulos",R.drawable.ph_captions){ tracks() }
         option("Configuración",R.drawable.ic_settings){ open(SettingsActivity::class.java) }
-        option("Plugins",R.drawable.ic_plugin){ open(PluginsActivity::class.java) }
     }
 }

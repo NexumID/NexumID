@@ -40,7 +40,7 @@ internal object GnulaCatalog {
             val m=episode.find(link) ?: return@mapNotNull null
             val season=m.groupValues[1].toIntOrNull() ?: return@mapNotNull null
             val n=m.groupValues[2].toIntOrNull() ?: return@mapNotNull null
-            Triple(season,n,AnimeCatalog.Item("T$season · Episodio $n",link,cover,n.coerceAtLeast(1)))
+            Triple(season,n,AnimeCatalog.Item("Episodio $n",link,cover,n.coerceAtLeast(1),season))
         }.distinctBy { it.first to it.second }.sortedWith(compareBy({it.first},{it.second}))
         return AnimeCatalog.Page(list.map { it.third },1)
     }

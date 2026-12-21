@@ -180,10 +180,21 @@ class BoxiConfig(
                     plugin.copy(sourceName = plugin.nombre, nombre = "Zona de eventos ${index + 1}", descripcion = detail)
                 }.iterator()
 
+            val counters = mutableMapOf<String, Int>()
             return BoxiConfig(
                 nombreApp = j.optString("nombreApp", "Boxi TV"),
                 listas = listas,
-                plugins = active.map { if (it.isCatalog && it.seccion == "eventos") zones.next() else it },
+                plugins = active.map { p ->
+                    when {
+                        !p.isCatalog -> p
+                        p.seccion == "eventos" -> zones.next()
+                        else -> {
+                            val n = (counters[p.seccion] ?: 0) + 1
+                            counters[p.seccion] = n
+                            p.copy(nombre = "Catálogo $n")
+                        }
+                    }
+                },
                 secciones = (if (j.optJSONArray("secciones") == null) DEFAULT_SECTIONS else secciones).let { list ->
                     if (list.any { it.id == "eventos" }) list
                     else list + Section("eventos", "Eventos deportivos", emptyList(), false)

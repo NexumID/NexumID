@@ -60,6 +60,25 @@ class CatalogActivity : Screen() {
     }
     private var page = 0
     private var pages = 1
+    private lateinit var seasonButton: TextView
+    private var seasons = emptyMap<Int,List<AnimeCatalog.Item>>()
+    private var currentSeason = -1
+    private fun seasonName(n:Int) = if (n==0) "Especiales" else "Temporada $n"
+
+    private fun showSeason(n:Int) {
+        items = seasons[n] ?: return
+        currentSeason = n
+        seasonButton.visibility = View.VISIBLE
+        seasonButton.text = seasonName(n) + if (seasons.size>1) "  ▾" else ""
+        seasonButton.isFocusable = seasons.size>1
+        seasonButton.isClickable = seasons.size>1
+        val count = if (items.size==1) "1 episodio" else "${items.size} episodios"
+        status.text = intent.getStringExtra("title").orEmpty()+" · "+count
+        (grid.adapter as Cards).notifyDataSetChanged()
+        grid.setSelection(0)
+        if (!isPhone()) grid.requestFocus()
+    }
+
     private var items = emptyList<AnimeCatalog.Item>()
     private var job: Job? = null
     private lateinit var grid: GridView
@@ -92,6 +111,11 @@ class CatalogActivity : Screen() {
                 }
             }
         }
+        seasonButton = action("Temporada") {
+            val numbers = seasons.keys.toList()
+            Dialogs.choose(this,"Temporadas",numbers.map { seasonName(it)+"  ·  "+seasons.getValue(it).size },
+                numbers.indexOf(currentSeason)) { showSeason(numbers[it]) }
+        }.apply { visibility = View.GONE }
         retry = action("Reintentar") { loadPage(page + 1) }
         status = label(body, "", 15f, Look.accent)
         grid = GridView(this).apply {
@@ -134,7 +158,7 @@ class CatalogActivity : Screen() {
                     Dialogs.toast(this@CatalogActivity,"Ningún servidor entregó un video compatible.")
                     return@launch
                 }
-                val title = listOfNotNull(intent.getStringExtra("title"),item.title).joinToString(" · ")
+                val title = listOfNotNull(intent.getStringExtra("title"),item.season?.let { seasonName(it) },item.title).joinToString(" · ")
                 fun play(first:Int) {
                     val ordered = listOf(streams[first]) + streams.filterIndexed { i,_ -> i!=first }
                     Repo.queue = ordered.mapIndexed { i,stream ->
@@ -202,6 +226,14 @@ class CatalogActivity : Screen() {
                 val merged = if (reset) result.items else (items + result.items).distinctBy { it.slug }
                 pages = if (!reset && merged.size == items.size) number else result.pages
                 page = number
+                if (slug.isNotEmpty() && sectionId=="series" && reset) {
+                    seasons = AnimeCatalog.seasons(merged)
+                    if (seasons.isNotEmpty()) {
+                        grid.visibility = View.VISIBLE
+                        showSeason(currentSeason.takeIf { it in seasons } ?: seasons.keys.first())
+                        return@launch
+                    }
+                }
                 items = merged
                 status.text = when {
                     items.isEmpty() -> if (slug.isEmpty()) "${selected.title} · Sin resultados" else "Sin episodios disponibles"

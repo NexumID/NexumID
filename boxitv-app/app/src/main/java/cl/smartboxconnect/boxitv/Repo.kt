@@ -126,7 +126,7 @@ object Repo {
         val all = ArrayList<Channel>()
         // Canales sueltos agregados como plugin
         config.plugins.filter { it.tipo == "canal" && it.seccion != "eventos" && it.url.isNotEmpty() }.forEach { p ->
-            all.add(Channel(p.nombre, p.url, p.icono, p.descripcion.ifEmpty { "Plugins" }, "", "", null, null, mediaType = "live").also {
+            all.add(Channel(p.nombre, p.url, p.icono, p.descripcion.ifEmpty { "Otros" }, "", "", null, null, mediaType = "live").also {
                 if (p.seccion.isNotEmpty() && p.seccion != "auto") { it.section = p.seccion; fixed.add(it) }
             })
         }
