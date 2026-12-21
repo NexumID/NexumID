@@ -19,7 +19,19 @@
       "activo": true
     }
   ],
-  "plugins": [],
+  "plugins": [
+    {
+      "id": "pmxx2yq5c",
+      "nombre": "Plugin",
+      "tipo": "m3u",
+      "url": "https://github.com/cuentademo051092/kino-plugin-animeav1",
+      "descripcion": "",
+      "icono": "",
+      "paquete": "",
+      "seccion": "auto",
+      "activo": true
+    }
+  ],
   "secciones": [
     {
       "id": "live",
