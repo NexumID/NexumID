@@ -51,14 +51,12 @@ class CatalogActivity : Screen() {
             else Dialogs.choose(this, "Géneros", genres.map { it.title }, genres.indexOf(selected)) { select(genres[it]) }
         }
     }
-    private var page = 1
+    private var page = 0
     private var pages = 1
     private var items = emptyList<AnimeCatalog.Item>()
     private var job: Job? = null
     private lateinit var grid: GridView
     private lateinit var status: TextView
-    private lateinit var prev: TextView
-    private lateinit var next: TextView
     private lateinit var retry: TextView
 
     override fun screenTitle() = "Anime"
@@ -87,9 +85,7 @@ class CatalogActivity : Screen() {
                 }
             }
         }
-        prev = action("‹ Ant.") { if (page > 1) loadPage(page-1) }
-        next = action("Sig. ›") { if (page < pages) loadPage(page+1) }
-        retry = action("Reintentar") { loadPage(page) }
+        retry = action("Reintentar") { loadPage(page + 1) }
         status = label(body, "", 15f, Look.accent)
         grid = GridView(this).apply {
             numColumns = GridView.AUTO_FIT
@@ -98,6 +94,14 @@ class CatalogActivity : Screen() {
             verticalSpacing = dp(6)
             selector = Look.pill(this@CatalogActivity, Look.alpha(Look.accent, 170), 10f)
             adapter = Cards()
+            setOnScrollListener(object : AbsListView.OnScrollListener {
+                override fun onScrollStateChanged(view: AbsListView, state: Int) = Unit
+                override fun onScroll(view: AbsListView, first: Int, visible: Int, total: Int) {
+                    if (visible > 0 && total > 0 && first + visible + numColumns.coerceAtLeast(1) >= total) {
+                        loadMore()
+                    }
+                }
+            })
             setOnItemClickListener { _, _, pos, _ ->
                 val item = items.getOrNull(pos) ?: return@setOnItemClickListener
                 if (item.episode == 0) {
@@ -113,14 +117,21 @@ class CatalogActivity : Screen() {
         loadPage(1)
     }
 
+    private fun loadMore() {
+        if (page == 0 || page >= pages || job?.isActive == true || retry.visibility == View.VISIBLE) return
+        loadPage(page + 1)
+    }
+
     private fun loadPage(number: Int) {
-        job?.cancel()
-        page = number
-        grid.visibility = View.GONE
-        prev.visibility = View.GONE
-        next.visibility = View.GONE
+        val reset = number == 1
+        if (reset) {
+            job?.cancel()
+            page = 0
+            grid.visibility = View.GONE
+        }
+        val retryHadFocus = retry.hasFocus()
         retry.visibility = View.GONE
-        status.text = "Cargando…"
+        status.text = if (reset) "Cargando…" else "${selected.title} · Cargando más…"
         job = lifecycleScope.launch {
             try {
                 val url = AnimeCatalog.BASE.toHttpUrl().newBuilder().apply {
@@ -142,20 +153,24 @@ class CatalogActivity : Screen() {
                     }
                 }
                 if (result.filters.isNotEmpty()) filters = result.filters
-                pages = result.pages
-                items = result.items
-                if (page > 1) prev.visibility = View.VISIBLE
-                if (page < pages) next.visibility = View.VISIBLE
+                val merged = if (reset) result.items else (items + result.items).distinctBy { it.slug }
+                pages = if (!reset && merged.size == items.size) number else result.pages
+                page = number
+                items = merged
                 status.text = when {
                     items.isEmpty() -> if (slug.isEmpty()) "${selected.title} · Sin resultados" else "Sin episodios disponibles"
                     slug.isNotEmpty() -> intent.getStringExtra("title").orEmpty() + " · Los episodios se abren en la web"
                     selected == latest -> selected.title
-                    else -> listOf(selected.title, query, "Página $page de $pages").filter { it.isNotBlank() }.joinToString(" · ")
+                    else -> listOf(selected.title, query, "${items.size} títulos").filter { it.isNotBlank() }.joinToString(" · ")
                 }
                 (grid.adapter as Cards).notifyDataSetChanged()
-                grid.visibility = View.VISIBLE
-                grid.setSelection(0)
-                if (!isPhone() && items.isNotEmpty()) grid.requestFocus()
+                if (reset) {
+                    grid.visibility = View.VISIBLE
+                    grid.setSelection(0)
+                    if (!isPhone() && items.isNotEmpty()) grid.requestFocus()
+                } else if (retryHadFocus) {
+                    grid.requestFocus()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -168,13 +183,13 @@ class CatalogActivity : Screen() {
                 }
                 status.text = "Anime · $cause"
                 retry.visibility = View.VISIBLE
-                if (page > 1) prev.visibility = View.VISIBLE
-                retry.requestFocus()
+                if (reset) retry.requestFocus()
             }
         }
     }
 
     private inner class Cards : BaseAdapter() {
+        override fun hasStableIds() = true
         override fun getCount() = items.size
         override fun getItem(position: Int) = items[position]
         override fun getItemId(position: Int) = position.toLong()
