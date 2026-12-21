@@ -54,14 +54,29 @@
     },
     {
       "id": "pmxxfyj1j",
-      "nombre": "moviep-yxhel-0.1.15",
-      "tipo": "m3u",
+      "nombre": "Movie+",
+      "tipo": "kino",
       "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/boxitv/plugins/mxxfygnb_moviep-yxhel-0.1.15.kinoplugin",
-      "descripcion": "",
+      "descripcion": "Películas y Series",
       "icono": "",
       "paquete": "",
-      "seccion": "auto",
-      "activo": true
+      "seccion": "peliculas",
+      "activo": true,
+      "proveedor": "moviep-yxhel",
+      "version": "0.1.15"
+    },
+    {
+      "id": "pmxxoarz3",
+      "nombre": "GnulaHD",
+      "tipo": "kino",
+      "url": "https://github.com/xuper-plugin/kino-plugin-gnulahd",
+      "descripcion": "Películas, Series y Anime",
+      "icono": "",
+      "paquete": "",
+      "seccion": "peliculas",
+      "activo": true,
+      "proveedor": "gnulahdx",
+      "version": "0.2.0"
     }
   ],
   "secciones": [
