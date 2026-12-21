@@ -357,6 +357,23 @@
       "tamano": "9.6 MB",
       "sha256": "86d71f134241c8355051622b01c6fadc85a182e9ff205bddc4d642c07a9af5bf",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/epictv-1.png?v=1797820407123"
+    },
+    {
+      "id": "epictv-tele",
+      "nombre": "EpicTV tele",
+      "version": "7.37 tele",
+      "descripcion": "",
+      "categoria": "Otras",
+      "plataforma": "tv",
+      "paquete": "com.streamapp.mirror.tele",
+      "destacada": true,
+      "actualizado": "2026-12-20",
+      "versionCode": 189,
+      "archivo": "EpicTV-tele.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/EpicTV-tele.apk?v=181ed37830c7",
+      "tamano": "17.1 MB",
+      "sha256": "181ed37830c71934d38c30368a6938bc5470225bf24e7a90da33f9c7e27c028a",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/epictv-tele.png?v=1797821218932"
     }
   ],
   "soporte": {
