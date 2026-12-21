@@ -106,7 +106,9 @@ object Repo {
             })
         }
         parts.forEach { all.addAll(it) }
-        val unique = all.distinctBy { it.url }
+        val coll = java.text.Collator.getInstance(java.util.Locale("es", "CL")).apply { strength = java.text.Collator.PRIMARY }
+        // Orden alfabético (sin importar mayúsculas ni tildes) y numeración según ese orden
+        val unique = all.distinctBy { it.url }.sortedWith { a, b -> coll.compare(a.name.trim(), b.name.trim()) }
         classify(unique)
         unique.forEachIndexed { i, ch -> ch.number = i + 1 }
         fixed.clear()
@@ -121,20 +123,32 @@ object Repo {
     private val fixed: MutableSet<Channel> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
     @Volatile private var pendingEpg: List<String> = emptyList()
 
-    /** Asigna cada canal a una sección (Anime, Películas, +18…) según las palabras clave del panel. */
+    /** Quita tildes y pasa a minúsculas para comparar palabras clave. */
+    private fun norm(t: String): String =
+        java.text.Normalizer.normalize(t.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+
+    /**
+     * Asigna cada canal a su sección (Anime, Películas, Series, Deportes, +18…).
+     * Orden: 1) +18 por categoría, nombre o enlace; 2) categoría (group-title); 3) tipo de enlace
+     * (Xtream /movie/ = Películas, /series/ = Series); 4) nombre del canal. Si nada calza: TV en vivo.
+     */
     private fun classify(list: List<Channel>) {
         val secs = config.secciones
-        val adult = secs.filter { it.adulto }
-        val others = secs.filter { !it.adulto && it.id != "live" && it.claves.isNotEmpty() }
+        val adult = secs.filter { it.adulto }.map { s -> s to s.claves.map { norm(it) } }
+        val others = secs.filter { !it.adulto && it.id != "live" && it.claves.isNotEmpty() }.map { s -> s to s.claves.map { norm(it) } }
+        val pelis = secs.firstOrNull { it.id == "peliculas" }?.id
+        val series = secs.firstOrNull { it.id == "series" }?.id
         for (ch in list) {
             if (fixed.contains(ch)) continue
-            val g = ch.group.lowercase()
-            val n = ch.name.lowercase()
-            var sec = "live"
-            val a = adult.firstOrNull { s -> s.claves.any { g.contains(it) || n.contains(it) } }
-            if (a != null) sec = a.id
-            else others.firstOrNull { s -> s.claves.any { g.contains(it) } }?.let { sec = it.id }
-            ch.section = sec
+            val g = norm(ch.group)
+            val n = norm(ch.name)
+            val u = ch.url.lowercase()
+            ch.section = adult.firstOrNull { (_, k) -> k.any { g.contains(it) || n.contains(it) || u.contains(it) } }?.first?.id
+                ?: others.firstOrNull { (_, k) -> k.any { g.contains(it) } }?.first?.id
+                ?: (if (u.contains("/movie/") && pelis != null) pelis else null)
+                ?: (if (u.contains("/series/") && series != null) series else null)
+                ?: others.firstOrNull { (_, k) -> k.any { n.contains(it) } }?.first?.id
+                ?: "live"
         }
     }
 

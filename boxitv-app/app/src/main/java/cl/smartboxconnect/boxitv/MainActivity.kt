@@ -262,7 +262,8 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     }
 
     private fun pickGroup() {
-        val groups = Repo.channels.filter { it.section == section }.map { it.group }.distinct()
+        val coll = java.text.Collator.getInstance(Locale("es", "CL")).apply { strength = java.text.Collator.PRIMARY }
+        val groups = Repo.channels.filter { it.section == section }.map { it.group }.distinct().sortedWith(coll)
         val items = listOf("Todos los canales", "★ Favoritos") + groups
         Dialogs.choose(this, "Categorías", items) { w ->
             group = when (w) { 0 -> ALL; 1 -> FAVS; else -> groups[w - 2] }

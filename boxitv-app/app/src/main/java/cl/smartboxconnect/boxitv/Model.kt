@@ -57,11 +57,11 @@ class BoxiConfig(
     companion object {
         val DEFAULT_SECTIONS = listOf(
             Section("live", "TV en vivo", emptyList(), false),
-            Section("anime", "Anime", listOf("anime"), false),
-            Section("peliculas", "Películas", listOf("pelicula", "película", "movie", "cine", "vod"), false),
-            Section("series", "Series", listOf("serie", "series", "temporada", "season"), false),
-            Section("deportes", "Deportes", listOf("deporte", "sport", "futbol", "fútbol", "football"), false),
-            Section("adultos", "+18", listOf("xxx", "adult", "+18", "adultos", "18+"), true),
+            Section("anime", "Anime", listOf("anime", "animes", "crunchyroll", "otaku"), false),
+            Section("peliculas", "Películas", listOf("pelicula", "peliculas", "movie", "movies", "cine", "vod", "estreno", "film"), false),
+            Section("series", "Series", listOf("serie", "series", "temporada", "season", "tv show", "novela"), false),
+            Section("deportes", "Deportes", listOf("deporte", "deportes", "sport", "sports", "futbol", "football", "espn", "dsports", "directv sports", "tnt sports", "fox sports", "f1", "nba", "ufc", "liga"), false),
+            Section("adultos", "+18", listOf("xxx", "adult", "adulto", "adultos", "+18", "18+", "for adults"), true),
         )
 
         private fun strList(a: JSONArray?): List<String> {
