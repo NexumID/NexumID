@@ -17,7 +17,10 @@ class SportsActivity : Screen() {
         it.id == intent.getStringExtra("id") && it.seccion == "eventos" && it.isCatalog
     } }
     override fun screenTitle() = zone?.nombre ?: "Eventos deportivos"
-    private data class Entry(val name:String, val detail:String, val time:String, val options:List<Channel>, val event:Nuvio.Event?=null)
+    private data class Entry(val name:String, val detail:String, val time:String, val options:List<Channel>, val event:Nuvio.Event?=null, val fixture:SportsProvider.Event?=null)
+    private val extraFeed get()=zone?.provider in listOf("deportv","rblive")
+    private var backup=false
+    private var opening:Job?=null
     private var agenda = emptyList<Entry>()
     private var signals = emptyList<Entry>()
     private var showAgenda = true
@@ -48,16 +51,17 @@ class SportsActivity : Screen() {
             setPadding(dp(12),0,dp(12),0)
             isFocusable = true
             setOnClickListener {
+                opening?.cancel()
                 showAgenda = agendaTab
-                if (!loading && (if (agendaTab) agendaFailed else sourceFailed)) load(p) else render()
+                if (!loading && (if (agendaTab) agendaFailed || backup else sourceFailed)) load(p) else render()
             }
             bar.addView(this,LinearLayout.LayoutParams(0,dp(48),1f).apply { setMargins(dp(3),0,dp(3),0) })
         }
         today = tab("Agenda",R.drawable.ph_clock,true)
         stations = tab("Canales",R.drawable.ph_screen,false)
-        showAgenda = p.provider == "futbol-libre"
+        showAgenda = extraFeed || p.provider == "futbol-libre"
         val hasAgenda = Repo.config.plugins.any { it.seccion == "eventos" && it.provider == "futbol-libre" }
-        if (!hasAgenda) today.visibility = View.GONE
+        if (!hasAgenda && !extraFeed) today.visibility = View.GONE
         status = textView(13f,blue).apply { setPadding(dp(6),dp(10),dp(6),dp(10)) }
         body.addView(status)
         list = ListView(this).apply {
@@ -180,9 +184,20 @@ class SportsActivity : Screen() {
         render()
         val requestAgenda = today.visibility == View.VISIBLE
         lifecycleScope.launch {
+            val primary = try {
+                when(p.provider) {
+                    "deportv" -> withContext(Dispatchers.IO) { SportsFeeds.depSchedule() }
+                    "rblive" -> SportsFeeds.parseRb(RbPage.render(this@SportsActivity,SportsFeeds.RB))
+                    else -> emptyList()
+                }
+            } catch(e:CancellationException) {
+                throw e
+            } catch(e:Exception) { emptyList() }
+            backup = extraFeed && primary.isEmpty()
             val result = withContext(Dispatchers.IO) {
                 val events = runCatching {
-                    if (!requestAgenda) emptyList()
+                    if (primary.isNotEmpty()) primary
+                    else if (!requestAgenda) emptyList()
                     else SportsProvider.parse(Net.text("https://api.wqxag.com/diaries.json"))
                 }
                 val channels = runCatching { SportsProvider.channels(p,events.getOrDefault(emptyList())) }
@@ -191,9 +206,15 @@ class SportsActivity : Screen() {
                 val day = SimpleDateFormat("dd/MM", Locale.getDefault())
                 val localDay = day.format(Date())
                 val agendaRows = events.getOrDefault(emptyList()).map { event ->
-                    val options = event.stations.flatMap { groups[SportsProvider.key(it)].orEmpty() }
-                    val detail = if (options.isEmpty()) "Sin coincidencia · Elegir canal" else options.first().name
-                    Entry(event.title,event.league+" · "+detail,(if (day.format(Date(event.start)) == localDay) "" else day.format(Date(event.start))+"\n")+fmt.format(Date(event.start)),options)
+                    val options = event.stations.flatMap { groups[SportsProvider.key(it)].orEmpty() }.distinctBy { it.url }
+                    val detail = when {
+                        event.pages.isNotEmpty() -> "Ver opciones"
+                        options.isNotEmpty() -> options.first().name
+                        else -> "Elegir canal"
+                    }
+                    val time=if(event.start<=0) "" else
+                        (if(day.format(Date(event.start))==localDay) "" else day.format(Date(event.start))+"\n")+fmt.format(Date(event.start))
+                    Entry(event.title,event.league+" · "+detail,time,options,fixture=event)
                 }
                 val channelRows = groups.values.map { group ->
                     Entry(group.first().name,if (group.size>1) group.size.toString()+" señales" else group.first().group,"",group)
@@ -218,6 +239,8 @@ class SportsActivity : Screen() {
         status.text = when {
             loading -> "Cargando deportes…"
             showAgenda && agendaFailed -> "No se pudo cargar. Elige Agenda para reintentar."
+            showAgenda && backup -> "Agenda de respaldo · Pulsa Agenda para reintentar"
+            showAgenda && extraFeed -> if (zone?.provider=="rblive") "Partidos del proveedor" else "Agenda · Hora local"
             sourceFailed -> "No se cargaron las señales. Elige Canales para reintentar."
             showAgenda -> "Agenda compartida · Hora local"
             entries.isEmpty() -> "Sin señales. Agrega una lista deportiva en el panel."
@@ -229,6 +252,45 @@ class SportsActivity : Screen() {
     }
 
     private fun play(entry: Entry) {
+        val fixture=entry.fixture
+        if (fixture==null || fixture.pages.isEmpty()) return playList(entry)
+        if (opening?.isActive==true) return
+        val choices=fixture.pages.mapIndexed { i,_ -> fixture.stations.getOrNull(i) ?: "Señal ${i+1}" }
+        if (choices.size==1 && signals.isEmpty()) openFeed(entry,fixture.pages.first())
+        else Dialogs.choose(this,entry.name,choices+if(signals.isEmpty()) emptyList() else listOf("Usar mis canales")) { i ->
+            if(i==choices.size) playList(entry) else openFeed(entry,fixture.pages[i])
+        }
+    }
+
+    private fun openFeed(entry:Entry,page:String) {
+        opening=lifecycleScope.launch {
+            val previous=status.text
+            status.text="Buscando señal…"
+            val urls=try {
+                if (zone?.provider=="rblive") {
+                    val data=org.json.JSONArray(RbPage.render(this@SportsActivity,page))
+                    (0 until data.length()).map { data.optString(it) }.filter { KinoResolver.normalizeHost(it)!=null }.distinct()
+                } else withContext(Dispatchers.IO) { SportsFeeds.depVideos(page) }
+            } catch(e:CancellationException) {
+                throw e
+            } catch(e:Exception) { emptyList() }
+            finally { status.text=previous }
+            if(!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@launch
+            if(urls.isEmpty()) {
+                Dialogs.toast(this@SportsActivity,"El evento no entregó una señal directa compatible.")
+                if(signals.isNotEmpty()) playList(entry)
+                return@launch
+            }
+            Repo.queue=urls.mapIndexed { i,url ->
+                Channel(entry.name,url,entry.fixture?.logo.orEmpty(),"Deportes","","",null,null,
+                    section="eventos",number=i+1,mediaType="live")
+            }
+            startActivity(Intent(this@SportsActivity,PlayerActivity::class.java)
+                .putExtra("url",urls.first()).putExtra("transientVideo",true))
+        }
+    }
+
+    private fun playList(entry:Entry) {
         val options = entry.options
         if (options.isEmpty()) {
             if (signals.isEmpty()) Dialogs.toast(this,"Sin canales deportivos disponibles.")
@@ -277,6 +339,7 @@ class SportsActivity : Screen() {
             r.detail.text = e.detail
             r.hour.text = e.time
             if (e.event!=null) r.logo.showChannelIcon(e.name,e.event.logo)
+            else if (e.fixture!=null && e.fixture.logo.isNotEmpty()) r.logo.showChannelIcon(e.name,e.fixture.logo)
             else if (e.options.isNotEmpty()) r.logo.showChannelIcon(e.options.first())
             else r.logo.showChannelIcon(e.detail.substringBefore(" · "),"")
             return r

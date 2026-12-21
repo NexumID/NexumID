@@ -104,6 +104,9 @@ code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:6px}
   <h2>Plugins</h2>
   <p class="help">Desde la APK 1018, las zonas se reproducen en Boxi. Fútbol Libre aporta la agenda. Pulsa <b>Señales</b> para asociar una lista M3U o JSON de Boxi a cada zona. Sin lista propia se usan tus canales deportivos. El catálogo protegido de Epic+ no está incluido. Usa solo enlaces públicos sin credenciales.</p>
   <button class="sm" onclick="addSports('futbol-libre')">+ Fútbol Libre</button>
+  <button class="sm" onclick="addSports('deportv')">+ DeporTV</button>
+  <button class="sm" onclick="addSports('rblive')">+ RBLive</button>
+  <p class="help">DeporTV y RBLive requieren Boxi 1024 o posterior. Admite la agenda pública y video directo cuando esté disponible. Si falla el proveedor se indica la agenda compartida. Usa Señales para asignar una lista M3U o JSON de respaldo a cada zona.</p>
   <button class="sm" onclick="addSports('nuvio-sports')">+ Nuvio Sports</button>
   <button class="sm" onclick="importKino('https://github.com/xuper-plugin/kino-plugin-telelatino')">Registrar TeleLatino</button>
   <p class="help">Puedes pegar varios repositorios de Kino, uno por línea. Nuvio Sports requiere la APK 1023 o posterior. TeleLatino queda pendiente porque necesita la cuenta y el almacén privado de Kino. No pegues contraseñas en el panel.</p>
@@ -374,6 +377,8 @@ function kinoSource(value){
   return {repo,raw:"https://raw.githubusercontent.com/"+repo+"/"+(m[4]||"HEAD")+"/kino-plugin.json"};
 }
 const sportsPlugins={
+  "deportv":{host:"elcanaldeportivo.org",page:"https://elcanaldeportivo.org/",mode:"Agenda y señales compatibles · APK 1024+"},
+  "rblive":{host:"www.rbtvplus18.website",page:"https://www.rbtvplus18.website/es",mode:"En vivo y señales compatibles · APK 1024+"},
   "nuvio-sports":{host:"nuviosports.xyz",page:"https://nuviosports.xyz/",mode:"En vivo, próximos eventos y canales · APK 1023+"},
   "futbol-libre":{host:"futbollibrego.org",page:"https://futbollibrego.org/",mode:"Agenda y señales de Boxi"},
   "epic-tv":{host:"playlatam.site",page:"https://playlatam.site/",mode:"Zona para tus señales · Sin catálogo propio de Epic+"}
@@ -423,7 +428,7 @@ async function importKino(url,existing=null){
     const native=m.id==="animeav1"&&Array.isArray(m.hosts)&&m.hosts.includes("animeav1.com");
     const sports=Object.keys(sportsPlugins).find(id=>src.repo.toLowerCase()==="xuper-plugin/kino-plugin-"+id);
     const adapter=sports&&sportsPlugins[sports];
-    if(sports==="nuvio-sports"&&!m.capabilities.includes("channels"))throw Error("Nuvio no declara canales.");
+    if(["nuvio-sports","deportv","rblive"].includes(sports)&&!["channels","resolve"].every(c=>m.capabilities.includes(c)))throw Error("Faltan canales o reproducción en el manifiesto.");
     if(adapter&&(m.id!==sports||!Array.isArray(m.hosts)||!m.hosts.includes(adapter.host)))
       throw Error("El proveedor cambió su identificador o dominio. Revisa el manifiesto.");
     const section=adapter?"eventos":native?"anime":form.seccion==="auto"?(Array.isArray(m.categories)&&m.categories.includes("anime")?"anime":""):form.seccion;
@@ -471,7 +476,7 @@ function zoneSignals(i){
   renderPlugins();dirty();
 }
 function renderPlugins(){
-  $("plugins").innerHTML=cfg.plugins.length?cfg.plugins.map((p,i)=>`<div class="item">${p.icono?`<img src="${esc(p.icono)}" style="width:40px;height:40px;object-fit:contain">`:""}<div class="grow"><div class="t">${esc(p.nombre)} ${p.pendiente?'<span class="tag">pendiente</span>':p.activo===false?'<span class="tag">pausado</span>':""}</div><div class="s">${esc(p.seccion==="eventos"&&p.tipo==="kino"&&p.proveedor!=="nuvio-sports"?(p.senales?"Lista propia":"Señales de Boxi"):p.descripcion||"")} · ${esc(p.url)}</div></div><span class="tag">${esc(p.tipo)}${p.seccion==="eventos"?" · Eventos deportivos":p.tipo==="kino"?" · "+esc(vodInfo(p)?.sections||p.seccion):""}</span>${p.proveedor!=="nuvio-sports"&&p.seccion==="eventos"&&["kino","web"].includes(p.tipo)?`<button class="sm" onclick="zoneSignals(${i})">Señales</button>`:""}${p.pendiente?"":p.tipo!=="kino"&&kinoSource(p.url)?.repo.toLowerCase().includes("/kino-plugin-")?`<button class="sm" onclick="importKino(cfg.plugins[${i}].url,cfg.plugins[${i}])">Importar Kino</button>`:`<button class="sm" onclick="togglePlugin(${i})">${p.activo===false?"Activar":"Pausar"}</button>`}<button class="sm bad" onclick="removePlugin(${i})">Eliminar</button></div>`).join(""):'<p class="help">Aún no hay plugins.</p>';
+  $("plugins").innerHTML=cfg.plugins.length?cfg.plugins.map((p,i)=>`<div class="item">${p.icono?`<img src="${esc(p.icono)}" style="width:40px;height:40px;object-fit:contain">`:""}<div class="grow"><div class="t">${esc(p.nombre)} ${p.pendiente?'<span class="tag">pendiente</span>':p.activo===false?'<span class="tag">pausado</span>':""}</div><div class="s">${esc(p.seccion==="eventos"&&p.tipo==="kino"&&p.proveedor!=="nuvio-sports"?(p.senales?"Lista propia":(["deportv","rblive"].includes(p.proveedor)?p.descripcion:"Señales de Boxi")):p.descripcion||"")} · ${esc(p.url)}</div></div><span class="tag">${esc(p.tipo)}${p.seccion==="eventos"?" · Eventos deportivos":p.tipo==="kino"?" · "+esc(vodInfo(p)?.sections||p.seccion):""}</span>${p.proveedor!=="nuvio-sports"&&p.seccion==="eventos"&&["kino","web"].includes(p.tipo)?`<button class="sm" onclick="zoneSignals(${i})">Señales</button>`:""}${p.pendiente?"":p.tipo!=="kino"&&kinoSource(p.url)?.repo.toLowerCase().includes("/kino-plugin-")?`<button class="sm" onclick="importKino(cfg.plugins[${i}].url,cfg.plugins[${i}])">Importar Kino</button>`:`<button class="sm" onclick="togglePlugin(${i})">${p.activo===false?"Activar":"Pausar"}</button>`}<button class="sm bad" onclick="removePlugin(${i})">Eliminar</button></div>`).join(""):'<p class="help">Aún no hay plugins.</p>';
 }
 function pluginFrom(url,fallback){return{id:"p"+Date.now().toString(36),nombre:$("pName").value.trim()||fallback||"Plugin",tipo:$("pType").value,url,descripcion:$("pDesc").value.trim(),icono:$("pIcon").value.trim(),paquete:$("pPkg").value.trim(),seccion:$("pSec").value,activo:true}}
 function validPluginTarget(){

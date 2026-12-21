@@ -175,6 +175,7 @@ class BoxiConfig(
                 .mapIndexed { index, plugin ->
                     val detail = when {
                         plugin.provider == "nuvio-sports" -> "En vivo, próximos eventos y canales"
+                        plugin.provider in listOf("deportv","rblive") -> "Agenda y señales deportivas"
                         plugin.signals.isNotBlank() || plugin.tipo in listOf("m3u","json","canal") -> "Señales de la zona"
                         plugin.provider == "futbol-libre" -> "Agenda y canales"
                         else -> "Deportes de tus listas"

@@ -6,7 +6,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 internal object SportsProvider {
-    data class Event(val title: String, val league: String, val start: Long, val stations: List<String>)
+    data class Event(val title: String, val league: String, val start: Long, val stations: List<String>, val pages: List<String> = emptyList(), val logo: String = "")
     private val prefix = Regex("""^(?:[^•]{1,10}•|FIBERLINK\s*-|USA\*\*:|[A-Z]{2,3}[:|]|ARGENTINA -)\s*""")
     private val quality = Regex("""(?:\s*(?:»\d+«|\((?:FHD|HD|SD|UHD)\)|\s+(?:4K|FHD|HD|SD|UHD|1080P|720P)))+$""")
     private val sports = Regex("""SPORT|DEPORTE|\bESPN|\bNBA\b|\bNHL\b|F[ÚU]TBOL|TUDN|GOLF|DAZN|LIGA 1|TENNIS|ESTADIO""")
