@@ -276,7 +276,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
 
         if (all.isEmpty()) {
             filter()
-            if (catalogs.isNotEmpty() || section == "anime") return
+            if (catalogs.isNotEmpty() || section == "anime" || isVodSection(section)) return
             emptyText.visibility = View.VISIBLE
             emptyText.text = "Aún no hay canales.\nAgrega listas desde el panel o en Ajustes → Mis listas."
             return
@@ -301,7 +301,22 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
 
     private val coll = java.text.Collator.getInstance(Locale("es", "CL")).apply { strength = java.text.Collator.PRIMARY }
 
+    private fun isVodSection(id: String) = id == "peliculas" || id == "series"
+    private val allLabel: String get() = when (section) {
+        "peliculas" -> "Todas las películas"
+        "series" -> "Todas las series"
+        else -> if (catalogs.isEmpty()) "Todos los canales" else "Catálogos y canales"
+    }
+
     private fun filter() {
+        val vod = isVodSection(section)
+        if (playing?.let { it.section != section && (vod || isVodSection(it.section)) } == true) {
+            player?.stop()
+            playing = null
+            previewIdle.visibility = View.VISIBLE
+            previewLoading.visibility = View.GONE
+            previewMsg.visibility = View.GONE
+        }
         val inSection = Repo.channels.filter { it.section == section }
         // Categorías de la sección (en TV en vivo: Noticias, Deportes, Chile, etc.) en orden alfabético
         catalogs = Repo.config.plugins.filter { it.tipo == "kino" && it.seccion == section }
@@ -312,12 +327,12 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
             FAVS -> { val f = Prefs.favorites(); inSection.filter { f.contains(it.url) } }
             SEARCH -> {
                 val q = query.lowercase()
-                Repo.channels.filter { (adultUnlocked || !isAdult(it.section)) && (it.name.lowercase().contains(q) || it.group.lowercase().contains(q)) }
+                (if (vod) inSection else Repo.channels).filter { (adultUnlocked || !isAdult(it.section)) && (it.name.lowercase().contains(q) || it.group.lowercase().contains(q)) }
             }
             else -> inSection.filter { it.group == group }
         }
         groupName.text = when (group) {
-            ALL -> if (catalogs.isEmpty()) "Todos los canales" else "Catálogos y canales"
+            ALL -> allLabel
             FAVS -> "Favoritos"
             SEARCH -> "Buscar: $query"
             else -> group
@@ -340,11 +355,19 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
             emptyText.setOnClickListener {
                 if (catalogs.isEmpty()) reloadLists() else openCatalog()
             }
+        } else if (shown.isEmpty() && vod) {
+            emptyText.visibility = View.VISIBLE
+            emptyText.text = when (group) {
+                FAVS -> "Aún no tienes títulos favoritos en esta sección."
+                ALL -> if (section == "peliculas") "Aún no hay películas disponibles." else "Aún no hay series disponibles."
+                else -> "Sin resultados."
+            }
         } else if (shown.isEmpty() && Repo.channels.isNotEmpty()) emptyText.text = when (group) {
             FAVS -> if (phone) "No tienes favoritos aquí.\nToca el corazón de un canal para agregarlo." else "No tienes favoritos aquí.\nMantén presionado OK sobre un canal para agregarlo."
             ALL -> "Todavía no hay contenido en ${sections.firstOrNull { it.id == section }?.nombre ?: "esta sección"}.\nSe agrega desde el panel de Boxi TV."
             else -> "Sin resultados."
         }
+        refreshInfo()
         chAdapter.notifyDataSetChanged()
         tabAdapter.notifyDataSetChanged()
         chipAdapter.notifyDataSetChanged()
@@ -386,7 +409,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     private fun pickGroup() {
         val groups = Repo.channels.filter { it.section == section }.map { it.group }.distinct().sortedWith(coll)
         val options = catalogs.values.toList()
-        val items = options.map { "Abrir " + it.nombre } + listOf("Todos los canales", "★ Favoritos") + groups
+        val items = options.map { "Abrir " + it.nombre } + listOf(allLabel, "★ Favoritos") + groups
         Dialogs.choose(this, "Categorías", items) { index ->
             if (index < options.size) {
                 CatalogActivity.open(this, options[index], adultUnlocked)
@@ -399,7 +422,12 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     }
 
     private fun search() {
-        Dialogs.input(this, "Buscar canal", "Nombre o categoría", query) {
+        val title = when (section) {
+            "peliculas" -> "Buscar película"
+            "series" -> "Buscar serie"
+            else -> "Buscar canal"
+        }
+        Dialogs.input(this, title, "Nombre o categoría", query) {
             if (it.isEmpty()) { group = ALL } else { query = it; group = SEARCH }
             filter(); focusList()
         }
@@ -434,7 +462,16 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         clock.text = hhmm.format(Date())
         val ch = playing
         if (ch == null) {
-            infoChannel.text = ""; infoTitle.text = "Elige un canal"; progressRow.visibility = View.GONE
+            infoChannel.text = ""
+            progressRow.visibility = View.GONE
+            if (isVodSection(section)) {
+                infoTitle.text = if (section == "peliculas") "Películas" else "Series"
+                infoNext.text = if (shown.isEmpty()) "Contenido a pedido" else "Elige un título para reproducirlo."
+                liveBadge.visibility = View.GONE
+                hdBadge.visibility = View.GONE
+                return
+            }
+            infoTitle.text = "Elige un canal"
             infoNext.text = if (phone) "Toca un canal para verlo. Tócalo otra vez para pantalla completa."
             else "Usa ▲ ▼ para recorrer la lista y OK para ver. OK otra vez: pantalla completa."
             liveBadge.visibility = View.GONE; hdBadge.visibility = View.GONE
@@ -445,6 +482,13 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         val up = ch.name.uppercase()
         val q = when { up.contains("4K") || up.contains("UHD") -> "4K"; up.contains("FHD") -> "FHD"; up.contains("HD") -> "HD"; else -> "" }
         hdBadge.text = q; hdBadge.visibility = if (q.isEmpty()) View.GONE else View.VISIBLE
+        if (isVodSection(ch.section)) {
+            infoChannel.text = if (ch.section == "peliculas") "Película" else "Serie"
+            infoTitle.text = ch.name
+            infoNext.text = ch.group
+            progressRow.visibility = View.GONE
+            return
+        }
         val (now, next) = Epg.nowNext(ch)
         if (now != null) {
             infoTitle.text = now.title
@@ -584,6 +628,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
             val isPlaying = ch.url == playing?.url
             h.itemView.background = Look.focusable(this@MainActivity, 12f, isPlaying)
             h.itemView.isSelected = isPlaying
+            h.num.visibility = if (isVodSection(ch.section)) View.GONE else View.VISIBLE
             h.num.text = String.format(Locale.US, "%02d", ch.number)
             h.name.text = ch.name
             if (ch.logo.isNotEmpty()) h.logo.load(ch.logo) { placeholder(R.drawable.ic_tv); error(R.drawable.ic_tv); size(160, 96) }
@@ -629,7 +674,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         override fun onBindViewHolder(h: VH, position: Int) {
             val g = groupItems[position]
             val sel = g == group
-            h.tv.text = catalogs[g]?.let { "▦ " + it.nombre } ?: when (g) { ALL -> "Todos"; FAVS -> "★ Favoritos"; else -> g }
+            h.tv.text = catalogs[g]?.let { "▦ " + it.nombre } ?: when (g) { ALL -> if (isVodSection(section)) "Todas" else "Todos"; FAVS -> "★ Favoritos"; else -> g }
             h.tv.setTypeface(null, if (sel) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
             val base = if (sel) Look.pill(this@MainActivity, Look.alpha(Look.accent, 70), 18f).apply { setStroke(Look.dpi(this@MainActivity, 1), Look.accent) }
             else Look.outline(this@MainActivity, Color.argb(70, 255, 255, 255), 18f)
@@ -655,7 +700,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
 
         override fun onBindViewHolder(h: VH, position: Int) {
             val s = sections[position]
-            val sel = s.id == section && group != SEARCH
+            val sel = s.id == section && (group != SEARCH || isVodSection(section))
             h.text.text = s.nombre
             if (phone) h.text.textSize = 16f
             h.text.setTypeface(null, if (sel) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)

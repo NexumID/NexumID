@@ -14,6 +14,7 @@ class Channel(
     val referrer: String?,
     var section: String = "live",
     var number: Int = 0,
+    val mediaType: String = "",
 )
 
 data class ListSource(val nombre: String, val url: String, val seccion: String = "auto", val local: Boolean = false)

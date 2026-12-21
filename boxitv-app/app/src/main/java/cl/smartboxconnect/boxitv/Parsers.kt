@@ -76,6 +76,7 @@ object M3u {
                                 tvgName = a["tvg-name"] ?: "",
                                 userAgent = ua ?: a["user-agent"],
                                 referrer = ref,
+                                mediaType = a["stream-type"] ?: a["tvg-type"] ?: a["type"] ?: "",
                             )
                         )
                     }
@@ -97,7 +98,8 @@ object M3u {
                 Channel(
                     o.optString("nombre", o.optString("name", "Canal")), url, o.optString("logo"),
                     o.optString("grupo", o.optString("group", "Plugins")), o.optString("tvgId"), "",
-                    o.optString("userAgent").ifEmpty { null }, o.optString("referer").ifEmpty { null }
+                    o.optString("userAgent").ifEmpty { null }, o.optString("referer").ifEmpty { null },
+                    mediaType = o.optString("stream_type").ifBlank { o.optString("type") }.ifBlank { o.optString("tipo") }
                 )
             )
         }

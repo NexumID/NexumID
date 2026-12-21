@@ -125,7 +125,7 @@ object Repo {
         val all = ArrayList<Channel>()
         // Canales sueltos agregados como plugin
         config.plugins.filter { it.tipo == "canal" && it.url.isNotEmpty() }.forEach { p ->
-            all.add(Channel(p.nombre, p.url, p.icono, p.descripcion.ifEmpty { "Plugins" }, "", "", null, null).also {
+            all.add(Channel(p.nombre, p.url, p.icono, p.descripcion.ifEmpty { "Plugins" }, "", "", null, null, mediaType = "live").also {
                 if (p.seccion.isNotEmpty() && p.seccion != "auto") { it.section = p.seccion; fixed.add(it) }
             })
         }
@@ -147,32 +147,10 @@ object Repo {
     private val fixed: MutableSet<Channel> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
     @Volatile private var pendingEpg: List<String> = emptyList()
 
-    /** Quita tildes y pasa a minúsculas para comparar palabras clave. */
-    private fun norm(t: String): String =
-        java.text.Normalizer.normalize(t.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
-
-    /**
-     * Asigna cada canal a su sección (Anime, Películas, Series, Deportes, +18…).
-     * Orden: 1) +18 por categoría, nombre o enlace; 2) categoría (group-title); 3) tipo de enlace
-     * (Xtream /movie/ = Películas, /series/ = Series); 4) nombre del canal. Si nada calza: TV en vivo.
-     */
     private fun classify(list: List<Channel>) {
-        val secs = config.secciones
-        val adult = secs.filter { it.adulto }.map { s -> s to s.claves.map { norm(it) } }
-        val others = secs.filter { !it.adulto && it.id != "live" && it.claves.isNotEmpty() }.map { s -> s to s.claves.map { norm(it) } }
-        val pelis = secs.firstOrNull { it.id == "peliculas" }?.id
-        val series = secs.firstOrNull { it.id == "series" }?.id
+        val classifier = SectionClassifier(config.secciones)
         for (ch in list) {
-            if (fixed.contains(ch)) continue
-            val g = norm(ch.group)
-            val n = norm(ch.name)
-            val u = ch.url.lowercase()
-            ch.section = adult.firstOrNull { (_, k) -> k.any { g.contains(it) || n.contains(it) || u.contains(it) } }?.first?.id
-                ?: others.firstOrNull { (_, k) -> k.any { g.contains(it) } }?.first?.id
-                ?: (if (u.contains("/movie/") && pelis != null) pelis else null)
-                ?: (if (u.contains("/series/") && series != null) series else null)
-                ?: others.firstOrNull { (_, k) -> k.any { n.contains(it) } }?.first?.id
-                ?: "live"
+            ch.section = classifier.section(ch, if (fixed.contains(ch)) ch.section else null)
         }
     }
 
