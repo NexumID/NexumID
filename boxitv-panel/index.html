@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel Boxi TV</title>
+<style>
+:root{--a:#00E5FF;--a2:#0A84FF;--bg:#020A16;--card:rgba(6,18,36,.85);--line:rgba(0,229,255,.25);--t:#fff;--t2:#9fb3c8;--bad:#ff4d6a;--ok:#2ee59d}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--t);background:radial-gradient(1200px 600px at 80% -10%,#0a2a55 0,transparent 60%),radial-gradient(900px 500px at -10% 110%,#062347 0,transparent 60%),var(--bg);min-height:100vh}
+header{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(2,10,22,.92);backdrop-filter:blur(8px);z-index:5}
+header h1{font-size:20px;margin:0;font-style:italic}
+header h1 b{color:var(--a)}
+header small{color:var(--t2)}
+.sp{flex:1}
+main{max-width:1050px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 10px;color:var(--a)}
+h3{font-size:15px;margin:14px 0 8px}
+p.help{color:var(--t2);font-size:13px;margin:4px 0 10px;line-height:1.45}
+label{display:block;font-size:13px;color:var(--t2);margin:8px 0 4px}
+input,select,textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.35);color:#fff;font-size:15px;font-family:inherit}
+textarea{min-height:90px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--a);box-shadow:0 0 0 3px rgba(0,229,255,.15)}
+button{cursor:pointer;border:1px solid var(--a);background:transparent;color:var(--a);padding:9px 14px;border-radius:10px;font-size:14px;font-weight:600;font-family:inherit}
+button.pri{background:linear-gradient(90deg,var(--a),var(--a2));color:#001018;border:none}
+button.bad{border-color:var(--bad);color:var(--bad)}
+button.sm{padding:6px 10px;font-size:13px}
+button:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.row>*{flex:1;min-width:160px}
+.row>button{flex:0 0 auto;min-width:0}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+nav button{border-color:rgba(255,255,255,.15);color:var(--t)}
+nav button.on{border-color:var(--a);color:var(--a);background:rgba(0,229,255,.08)}
+.item{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid rgba(255,255,255,.08);border-radius:12px;margin-bottom:8px;background:rgba(0,0,0,.25)}
+.item .grow{flex:1;min-width:0}
+.item .t{font-weight:600}
+.item .s{color:var(--t2);font-size:12px;word-break:break-all}
+.tag{font-size:11px;padding:2px 8px;border-radius:20px;border:1px solid var(--line);color:var(--a);white-space:nowrap}
+.pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pal div{padding:12px;border-radius:12px;border:2px solid transparent;cursor:pointer;font-size:13px}
+.pal div.on{border-color:#fff}
+.sw{height:26px;border-radius:8px;margin-bottom:8px}
+.thumb{width:110px;height:62px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:#000}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px;background:rgba(2,10,22,.95);border-top:1px solid var(--line);display:none;align-items:center;gap:10px;z-index:6}
+#bar.show{display:flex}
+#toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#06182e;border:1px solid var(--a);padding:10px 16px;border-radius:12px;display:none;z-index:9;max-width:90%}
+.hide{display:none!important}
+.chk{display:flex;align-items:center;gap:8px;margin:8px 0}
+.chk input{width:auto}
+code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:6px}
+</style>
+</head>
+<body>
+<header>
+  <svg width="38" height="38" viewBox="0 0 64 64"><rect x="6" y="16" width="52" height="40" rx="10" fill="none" stroke="#00E5FF" stroke-width="4"/><circle cx="24" cy="10" r="4" fill="none" stroke="#00E5FF" stroke-width="3"/><circle cx="40" cy="10" r="4" fill="none" stroke="#00E5FF" stroke-width="3"/><path d="M27 26v20l16-10z" fill="#00E5FF"/></svg>
+  <div><h1>Boxi <b>TV</b> · Panel</h1><small id="who">Sin conectar</small></div>
+  <div class="sp"></div>
+  <button class="sm" id="btnSalir" onclick="logout()">Salir</button>
+</header>
+
+<main>
+<!-- ============ CONEXIÓN ============ -->
+<section id="login" class="card">
+  <h2>Conectar con tu repositorio</h2>
+  <p class="help">El panel guarda todo en tu repo de GitHub (carpeta <code>boxitv</code>). Cada vez que publicas, las apps lo reciben solas al abrirse. El token queda guardado solo en este navegador.</p>
+  <label>Token de GitHub (permiso Contents: escritura y Actions: escritura)</label>
+  <input id="tk" type="password" placeholder="github_pat_…">
+  <div class="row">
+    <div><label>Dueño (usuario u organización)</label><input id="ow" value="NexumID"></div>
+    <div><label>Repositorio</label><input id="rp" value="NexumID"></div>
+    <div><label>Rama</label><input id="br" value="main"></div>
+    <div><label>Carpeta</label><input id="dir" value="boxitv"></div>
+  </div>
+  <div style="margin-top:12px"><button class="pri" onclick="connect()">Conectar</button></div>
+</section>
+
+<section id="app" class="hide">
+<nav id="tabs"></nav>
+
+<!-- LISTAS -->
+<div class="card tab" data-tab="Listas M3U">
+  <h2>Listas M3U</h2>
+  <p class="help">Agrega listas por enlace o subiendo el archivo .m3u. Se cargan en todos los equipos. Si eliges una sección, todos sus canales van ahí; en "Automática" se reparten por categoría.</p>
+  <div class="row">
+    <div><label>Nombre</label><input id="lName" placeholder="Ej: Canales Chile"></div>
+    <div><label>Sección</label><select id="lSec"></select></div>
+  </div>
+  <div class="row">
+    <div><label>Enlace (.m3u / .m3u8)</label><input id="lUrl" placeholder="http://…"></div>
+    <button onclick="addList()">Agregar enlace</button>
+  </div>
+  <div class="row">
+    <div><label>…o sube un archivo</label><input id="lFile" type="file" accept=".m3u,.m3u8,.txt"></div>
+    <button onclick="uploadList()">Subir archivo</button>
+  </div>
+  <h3>Listas cargadas</h3>
+  <div id="lists"></div>
+</div>
+
+<!-- PLUGINS -->
+<div class="card tab" data-tab="Plugins">
+  <h2>Plugins</h2>
+  <p class="help">Cualquier tipo, por enlace o archivo: <b>m3u</b> y <b>json</b> suman canales, <b>canal</b> agrega un canal suelto, <b>epg</b> carga la guía de programación (XMLTV .xml o .gz), <b>web</b> abre una página dentro de la app y <b>apk</b> instala otra aplicación.</p>
+  <div class="row">
+    <div><label>Nombre</label><input id="pName"></div>
+    <div><label>Tipo</label><select id="pType">
+      <option value="m3u">m3u · lista de canales</option><option value="json">json · lista de canales</option>
+      <option value="canal">canal · un canal suelto</option><option value="epg">epg · guía de programación</option>
+      <option value="web">web · página</option><option value="apk">apk · aplicación</option></select></div>
+  </div>
+  <div class="row">
+    <div><label>Descripción (o categoría si es canal)</label><input id="pDesc"></div>
+    <div><label>Sección (para canales)</label><select id="pSec"></select></div>
+  </div>
+  <div class="row">
+    <div><label>Icono / logo (enlace, opcional)</label><input id="pIcon"></div>
+    <div><label>Paquete Android (solo apk, opcional)</label><input id="pPkg" placeholder="com.ejemplo.app"></div>
+  </div>
+  <div class="row">
+    <div><label>Enlace</label><input id="pUrl" placeholder="https://…"></div>
+    <button onclick="addPlugin()">Agregar enlace</button>
+  </div>
+  <div class="row">
+    <div><label>…o sube un archivo</label><input id="pFile" type="file"></div>
+    <button onclick="uploadPlugin()">Subir archivo</button>
+  </div>
+  <h3>Plugins cargados</h3>
+  <div id="plugins"></div>
+</div>
+
+<!-- APARIENCIA -->
+<div class="card tab" data-tab="Apariencia">
+  <h2>Paleta de colores</h2>
+  <p class="help">Es la paleta que ven todos por defecto. Cada usuario puede cambiarla en Ajustes de su equipo.</p>
+  <div class="pal" id="pal"></div>
+  <div class="row" style="margin-top:10px">
+    <div><label>Color personalizado</label><input id="custom" type="color" value="#00E5FF" oninput="setCustom(this.value)"></div>
+  </div>
+  <h2 style="margin-top:20px">Fondos</h2>
+  <p class="help">Fondo por defecto distinto para TV (horizontal, 1920×1080) y para celular. Usa imágenes oscuras o suaves para que se lean los textos.</p>
+  <div class="row">
+    <div><label>Fondo TV (enlace)</label><input id="fTv" oninput="cfg.fondoTv=this.value;dirty()"></div>
+    <div><label>…o subir</label><input id="fTvF" type="file" accept="image/*" onchange="uploadBg('fondoTv',this)"></div>
+    <img id="fTvI" class="thumb">
+  </div>
+  <div class="row">
+    <div><label>Fondo celular (enlace)</label><input id="fCel" oninput="cfg.fondoCelular=this.value;dirty()"></div>
+    <div><label>…o subir</label><input id="fCelF" type="file" accept="image/*" onchange="uploadBg('fondoCelular',this)"></div>
+    <img id="fCelI" class="thumb">
+  </div>
+  <h3>Galería (los usuarios eligen uno en Ajustes → Fondo)</h3>
+  <div class="row">
+    <div><label>Nombre</label><input id="gName"></div>
+    <div><label>Enlace</label><input id="gUrl"></div>
+    <button onclick="addBg()">Agregar</button>
+  </div>
+  <div class="row"><div><label>…o subir imagen a la galería</label><input id="gFile" type="file" accept="image/*"></div><button onclick="uploadGallery()">Subir</button></div>
+  <div id="gallery" style="margin-top:10px"></div>
+</div>
+
+<!-- SECCIONES -->
+<div class="card tab" data-tab="Secciones">
+  <h2>Secciones de la barra superior</h2>
+  <p class="help">Los canales se reparten según palabras clave en su categoría (group-title). "TV en vivo" recibe todo lo que no calza en otra. Las secciones marcadas +18 piden PIN.</p>
+  <div id="secs"></div>
+  <button onclick="cfg.secciones.push({id:'s'+Date.now().toString(36),nombre:'Nueva',claves:[],adulto:false});renderSecs();dirty()">+ Agregar sección</button>
+</div>
+
+<!-- AYUDA -->
+<div class="card tab" data-tab="Instrucciones">
+  <h2>Instrucciones de uso</h2>
+  <p class="help">Lo que ve el usuario en Ayuda → Cómo se usa. Si lo dejas vacío, la app muestra instrucciones de fábrica.</p>
+  <div id="instr"></div>
+  <button onclick="cfg.instrucciones.push({titulo:'',texto:''});renderInstr();dirty()">+ Agregar paso</button>
+</div>
+
+<div class="card tab" data-tab="Redes y donaciones">
+  <h2>Nuestras redes</h2>
+  <p class="help">En la TV se muestran con código QR para escanear con el celular.</p>
+  <div id="redes"></div>
+  <button onclick="cfg.redes.push({nombre:'',url:'',detalle:''});renderLinks();dirty()">+ Agregar red</button>
+  <h2 style="margin-top:20px">Donaciones</h2>
+  <label>Texto de presentación</label><textarea id="donTxt" oninput="cfg.textoDonaciones=this.value;dirty()"></textarea>
+  <div id="dons" style="margin-top:10px"></div>
+  <button onclick="cfg.donaciones.push({nombre:'',url:'',detalle:''});renderLinks();dirty()">+ Agregar forma de donar</button>
+  <h2 style="margin-top:20px">Soporte</h2>
+  <label>WhatsApp de soporte (número o enlace)</label><input id="sop" oninput="cfg.soporte=this.value;dirty()">
+</div>
+
+<div class="card tab" data-tab="Aviso">
+  <h2>Aviso al abrir la app</h2>
+  <p class="help">Se muestra una sola vez a cada usuario. Marca "Aviso nuevo" para que vuelva a aparecer a todos.</p>
+  <label>Título</label><input id="avT">
+  <label>Texto</label><textarea id="avX"></textarea>
+  <div class="chk"><input type="checkbox" id="avOn"><span>Aviso activo</span></div>
+  <div class="chk"><input type="checkbox" id="avNew"><span>Aviso nuevo (mostrar otra vez a todos)</span></div>
+  <button onclick="saveNotice()">Aplicar</button>
+</div>
+
+<!-- ACTUALIZACIONES -->
+<div class="card tab" data-tab="Actualizaciones">
+  <h2>Actualizar la app en todos los equipos</h2>
+  <p class="help">Al publicar, cada Boxi TV detecta la versión nueva al abrirse, la descarga y se instala encima (se conservan favoritos y ajustes). Las listas, plugins, colores y textos <b>no</b> necesitan actualización: llegan al instante con "Publicar cambios".</p>
+  <div id="updNow" class="item"></div>
+  <h3>Opción A · Compilar en GitHub y publicar</h3>
+  <p class="help">Compila el código actual de <code>boxitv-app</code> con tu firma y lo publica a los clientes.</p>
+  <label>Novedades (las ven los usuarios)</label><textarea id="uNotes" placeholder="• Nuevos canales&#10;• Arreglos de estabilidad"></textarea>
+  <div class="chk"><input type="checkbox" id="uForce"><span>Obligatoria (no se puede posponer)</span></div>
+  <div class="row"><button class="pri" onclick="dispatchBuild(true)">Compilar y publicar a clientes</button><button onclick="dispatchBuild(false)">Solo compilar prueba</button></div>
+  <p class="help" id="actLink"></p>
+  <h3>Opción B · Publicar una APK que ya tienes</h3>
+  <div class="row">
+    <div><label>versionCode (número mayor al actual)</label><input id="mCode" type="number"></div>
+    <div><label>Versión visible</label><input id="mName" placeholder="1.0.1"></div>
+  </div>
+  <label>Enlace directo a la APK</label><input id="mApk" placeholder="https://…/BoxiTV.apk">
+  <div style="margin-top:10px"><button onclick="manualUpdate()">Publicar esta APK</button></div>
+</div>
+
+<div class="card tab" data-tab="Avanzado">
+  <h2>Mudar la configuración</h2>
+  <p class="help">Si algún día cambias de repositorio, pon aquí la dirección del nuevo <code>config.json</code> y publica: todas las apps se irán solas a la nueva dirección.</p>
+  <label>Nueva dirección (dejar vacío normalmente)</label><input id="mov" oninput="cfg.moverA=this.value.trim();dirty()">
+  <h3>Respaldo</h3>
+  <div class="row"><button onclick="backup()">Descargar respaldo (config.json)</button></div>
+</div>
+</section>
+</main>
+
+<div id="bar"><span>Tienes cambios sin publicar</span><div class="sp"></div><button onclick="loadAll()">Descartar</button><button class="pri" id="pubBtn" onclick="publish()">Publicar cambios</button></div>
+<div id="toast"></div>
+
+<script>
+const PAL=[["cian","Cian eléctrico","#00E5FF","#0A84FF"],["azul","Azul neón","#2F7BFF","#00C8FF"],["rosado","Rosado neón","#FF3FA4","#FF8AD0"],["verde","Verde neón","#00FFA3","#00C2FF"],["dorado","Dorado premium","#FFC23D","#FF8A00"],["rojo","Rojo fuego","#FF3D5A","#FF8A3D"],["naranjo","Naranjo","#FF8A1F","#FFC23D"],["plata","Plata metálico","#DCE6F0","#7FA6C9"],["personalizado","Personalizada","#00E5FF","#0A84FF"]];
+let S={}, cfg=null, cfgSha=null, upd=null, updSha=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(m,ms=3500){const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms)}
+function dirty(){$("bar").classList.add("show")}
+function clean(){$("bar").classList.remove("show")}
+
+// ---------- GitHub ----------
+const api=(p,o={})=>fetch("https://api.github.com/repos/"+S.ow+"/"+S.rp+p,{...o,headers:{"Authorization":"Bearer "+S.tk,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28",...(o.headers||{})}});
+const raw=path=>"https://raw.githubusercontent.com/"+S.ow+"/"+S.rp+"/"+S.br+"/"+path;
+const enc=s=>{const b=new TextEncoder().encode(s);let r="";for(let i=0;i<b.length;i+=0x8000)r+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(r)};
+const dec=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g,"")),c=>c.charCodeAt(0)));
+async function getFile(path){const r=await api("/contents/"+path+"?ref="+encodeURIComponent(S.br));if(r.status==404)return null;if(!r.ok)throw new Error("GitHub "+r.status+" al leer "+path);return r.json()}
+async function putFile(path,b64,msg){
+  const old=await getFile(path).catch(()=>null);
+  const body={message:msg,content:b64,branch:S.br};if(old&&old.sha)body.sha=old.sha;
+  const r=await api("/contents/"+path,{method:"PUT",body:JSON.stringify(body)});
+  if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error((e.message||"Error")+" ("+r.status+")")}
+  return r.json();
+}
+async function delFile(path){const old=await getFile(path);if(!old)return;await api("/contents/"+path,{method:"DELETE",body:JSON.stringify({message:"Boxi TV: eliminar "+path,sha:old.sha,branch:S.br})})}
+const fileB64=f=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]);r.onerror=ko;r.readAsDataURL(f)});
+const safe=n=>n.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9._-]+/g,"_");
+async function upload(input,folder){
+  const f=input.files[0];if(!f){toast("Elige un archivo");return null}
+  if(f.size>45*1024*1024){toast("Archivo muy grande (máx. 45 MB por esta vía)");return null}
+  const path=S.dir+"/"+folder+"/"+Date.now().toString(36)+"_"+safe(f.name);
+  toast("Subiendo "+f.name+"…",60000);
+  await putFile(path,await fileB64(f),"Boxi TV: subir "+f.name);
+  input.value="";toast("Archivo subido ✓");
+  return {url:raw(path),name:f.name.replace(/\.[^.]+$/,"")};
+}
+const ownPath=url=>{const p=raw("");return url&&url.startsWith(p)?url.slice(p.length):null};
+
+// ---------- Sesión ----------
+function logout(){localStorage.removeItem("boxiPanel");location.reload()}
+async function connect(){
+  S={tk:$("tk").value.trim(),ow:$("ow").value.trim(),rp:$("rp").value.trim(),br:$("br").value.trim()||"main",dir:$("dir").value.trim().replace(/\/+$/,"")||"boxitv"};
+  if(!S.tk){toast("Falta el token");return}
+  try{await loadAll();localStorage.setItem("boxiPanel",JSON.stringify(S))}catch(e){toast("No se pudo conectar: "+e.message,6000)}
+}
+async function loadAll(){
+  const f=await getFile(S.dir+"/config.json");
+  cfg=f?JSON.parse(dec(f.content)):{};cfgSha=f?f.sha:null;
+  const d={nombreApp:"Boxi TV",paleta:"cian",colorPersonalizado:"#00E5FF",fondoTv:"",fondoCelular:"",fondos:[],listas:[],plugins:[],secciones:[],instrucciones:[],redes:[],donaciones:[],textoDonaciones:"",aviso:{id:"",titulo:"",texto:"",activo:false},soporte:"",moverA:""};
+  cfg={...d,...cfg};
+  if(!cfg.secciones.length)cfg.secciones=[{id:"live",nombre:"TV en vivo",claves:[],adulto:false},{id:"anime",nombre:"Anime",claves:["anime"],adulto:false},{id:"peliculas",nombre:"Películas",claves:["pelicula","película","movie","cine","vod"],adulto:false},{id:"series",nombre:"Series",claves:["serie","series","temporada","season"],adulto:false},{id:"deportes",nombre:"Deportes",claves:["deporte","sport","futbol","fútbol","football"],adulto:false},{id:"adultos",nombre:"+18",claves:["xxx","adult","+18","adultos","18+"],adulto:true}];
+  const u=await getFile(S.dir+"/update.json");upd=u?JSON.parse(dec(u.content)):{versionCode:0,versionName:"",apk:"",notas:"",obligatoria:false};updSha=u?u.sha:null;
+  $("login").classList.add("hide");$("app").classList.remove("hide");$("btnSalir").classList.remove("hide");
+  $("who").textContent=S.ow+"/"+S.rp+" · "+S.dir;
+  renderAll();clean();
+}
+async function publish(){
+  $("pubBtn").disabled=true;
+  try{
+    cfg.listas=cfg.listas.filter(l=>l.url);
+    await putFile(S.dir+"/config.json",enc(JSON.stringify(cfg,null,2)),"Boxi TV: actualizar configuración desde el panel");
+    clean();toast("Publicado ✓ Los equipos lo verán al abrir Boxi TV (puede tardar ~5 min por la caché de GitHub).",6000);
+  }catch(e){toast("No se pudo publicar: "+e.message,7000)}
+  $("pubBtn").disabled=false;
+}
+function backup(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(cfg,null,2)],{type:"application/json"}));a.download="boxitv-config-respaldo.json";a.click()}
+
+// ---------- Render ----------
+function renderAll(){
+  const tabs=[...document.querySelectorAll(".tab")];
+  $("tabs").innerHTML=tabs.map((t,i)=>`<button data-i="${i}">${t.dataset.tab}</button>`).join("");
+  $("tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;showTab(+b.dataset.i)};
+  showTab(+(sessionStorage.getItem("boxiTab")||0));
+  renderSecSelects();renderLists();renderPlugins();renderPal();renderBg();renderSecs();renderInstr();renderLinks();renderNotice();renderUpd();
+  $("donTxt").value=cfg.textoDonaciones;$("sop").value=cfg.soporte;$("mov").value=cfg.moverA||"";
+}
+function showTab(i){document.querySelectorAll(".tab").forEach((t,j)=>t.classList.toggle("hide",j!==i));document.querySelectorAll("#tabs button").forEach((b,j)=>b.classList.toggle("on",j===i));sessionStorage.setItem("boxiTab",i)}
+function renderSecSelects(){const o=`<option value="auto">Automática</option>`+cfg.secciones.map(s=>`<option value="${esc(s.id)}">${esc(s.nombre)}</option>`).join("");$("lSec").innerHTML=o;$("pSec").innerHTML=o}
+const secName=id=>id==="auto"||!id?"Automática":(cfg.secciones.find(s=>s.id===id)||{nombre:id}).nombre;
+
+function renderLists(){
+  $("lists").innerHTML=cfg.listas.length?cfg.listas.map((l,i)=>`<div class="item"><div class="grow"><div class="t">${esc(l.nombre)} ${l.activo===false?'<span class="tag">pausada</span>':""}</div><div class="s">${esc(l.url)}</div></div><span class="tag">${esc(secName(l.seccion))}</span><button class="sm" onclick="toggleList(${i})">${l.activo===false?"Activar":"Pausar"}</button><button class="sm bad" onclick="removeList(${i})">Eliminar</button></div>`).join(""):'<p class="help">Aún no hay listas.</p>';
+}
+function addList(){const url=$("lUrl").value.trim();if(!/^https?:\/\//i.test(url)){toast("Pon un enlace válido (http…)");return}cfg.listas.push({nombre:$("lName").value.trim()||"Lista "+(cfg.listas.length+1),url,seccion:$("lSec").value,activo:true});$("lUrl").value="";$("lName").value="";renderLists();dirty()}
+async function uploadList(){try{const r=await upload($("lFile"),"listas");if(!r)return;cfg.listas.push({nombre:$("lName").value.trim()||r.name,url:r.url,seccion:$("lSec").value,activo:true});$("lName").value="";renderLists();dirty()}catch(e){toast("Error: "+e.message,6000)}}
+function toggleList(i){cfg.listas[i].activo=cfg.listas[i].activo===false;renderLists();dirty()}
+async function removeList(i){const l=cfg.listas[i];if(!confirm("¿Eliminar la lista \""+l.nombre+"\"?"))return;cfg.listas.splice(i,1);renderLists();dirty();const p=ownPath(l.url);if(p&&confirm("¿Borrar también el archivo subido del repositorio?")){try{await delFile(p);toast("Archivo borrado")}catch(e){toast("No se pudo borrar el archivo: "+e.message)}}}
+
+function renderPlugins(){
+  $("plugins").innerHTML=cfg.plugins.length?cfg.plugins.map((p,i)=>`<div class="item">${p.icono?`<img src="${esc(p.icono)}" style="width:40px;height:40px;object-fit:contain">`:""}<div class="grow"><div class="t">${esc(p.nombre)} ${p.activo===false?'<span class="tag">pausado</span>':""}</div><div class="s">${esc(p.descripcion||"")} · ${esc(p.url)}</div></div><span class="tag">${esc(p.tipo)}</span><button class="sm" onclick="togglePlugin(${i})">${p.activo===false?"Activar":"Pausar"}</button><button class="sm bad" onclick="removePlugin(${i})">Eliminar</button></div>`).join(""):'<p class="help">Aún no hay plugins.</p>';
+}
+function pluginFrom(url,fallback){return{id:"p"+Date.now().toString(36),nombre:$("pName").value.trim()||fallback||"Plugin",tipo:$("pType").value,url,descripcion:$("pDesc").value.trim(),icono:$("pIcon").value.trim(),paquete:$("pPkg").value.trim(),seccion:$("pSec").value,activo:true}}
+function clearPluginForm(){["pName","pDesc","pIcon","pPkg","pUrl"].forEach(i=>$(i).value="")}
+function addPlugin(){const url=$("pUrl").value.trim();if(!/^https?:\/\//i.test(url)){toast("Pon un enlace válido (http…)");return}cfg.plugins.push(pluginFrom(url));clearPluginForm();renderPlugins();dirty()}
+async function uploadPlugin(){try{const r=await upload($("pFile"),"plugins");if(!r)return;cfg.plugins.push(pluginFrom(r.url,r.name));clearPluginForm();renderPlugins();dirty()}catch(e){toast("Error: "+e.message,6000)}}
+function togglePlugin(i){cfg.plugins[i].activo=cfg.plugins[i].activo===false;renderPlugins();dirty()}
+async function removePlugin(i){const p=cfg.plugins[i];if(!confirm("¿Eliminar el plugin \""+p.nombre+"\"?"))return;cfg.plugins.splice(i,1);renderPlugins();dirty();const path=ownPath(p.url);if(path&&confirm("¿Borrar también el archivo subido?")){try{await delFile(path)}catch(e){}}}
+
+function renderPal(){
+  $("pal").innerHTML=PAL.map(([id,n,a,b])=>{if(id==="personalizado"){a=cfg.colorPersonalizado||a}return`<div class="${cfg.paleta===id?"on":""}" style="background:#06142a" onclick="cfg.paleta='${id}';renderPal();dirty()"><div class="sw" style="background:linear-gradient(90deg,${a},${b})"></div>${n}</div>`}).join("");
+  $("custom").value=/^#[0-9a-f]{6}$/i.test(cfg.colorPersonalizado)?cfg.colorPersonalizado:"#00E5FF";
+  const cur=PAL.find(p=>p[0]===cfg.paleta)||PAL[0];const a=cfg.paleta==="personalizado"?cfg.colorPersonalizado:cur[2];
+  document.documentElement.style.setProperty("--a",a);document.documentElement.style.setProperty("--a2",cfg.paleta==="personalizado"?a:cur[3]);
+}
+function setCustom(v){cfg.colorPersonalizado=v.toUpperCase();cfg.paleta="personalizado";renderPal();dirty()}
+function renderBg(){
+  $("fTv").value=cfg.fondoTv;$("fCel").value=cfg.fondoCelular;$("fTvI").src=cfg.fondoTv||"";$("fCelI").src=cfg.fondoCelular||"";
+  $("gallery").innerHTML=cfg.fondos.map((f,i)=>`<div class="item"><img class="thumb" src="${esc(f.url)}"><div class="grow"><div class="t">${esc(f.nombre)}</div><div class="s">${esc(f.url)}</div></div><button class="sm bad" onclick="removeBg(${i})">Eliminar</button></div>`).join("")||'<p class="help">Galería vacía.</p>';
+}
+async function uploadBg(key,input){try{const r=await upload(input,"fondos");if(!r)return;cfg[key]=r.url;renderBg();dirty()}catch(e){toast("Error: "+e.message,6000)}}
+function addBg(){const u=$("gUrl").value.trim();if(!/^https?:\/\//i.test(u)){toast("Enlace no válido");return}cfg.fondos.push({nombre:$("gName").value.trim()||"Fondo "+(cfg.fondos.length+1),url:u});$("gUrl").value="";$("gName").value="";renderBg();dirty()}
+async function uploadGallery(){try{const r=await upload($("gFile"),"fondos");if(!r)return;cfg.fondos.push({nombre:$("gName").value.trim()||r.name,url:r.url});$("gName").value="";renderBg();dirty()}catch(e){toast("Error: "+e.message,6000)}}
+async function removeBg(i){const f=cfg.fondos.splice(i,1)[0];renderBg();dirty();const p=ownPath(f.url);if(p&&confirm("¿Borrar también la imagen del repositorio?")){try{await delFile(p)}catch(e){}}}
+
+function renderSecs(){
+  $("secs").innerHTML=cfg.secciones.map((s,i)=>`<div class="item" style="flex-wrap:wrap"><div style="flex:1;min-width:140px"><label>Nombre</label><input value="${esc(s.nombre)}" oninput="cfg.secciones[${i}].nombre=this.value;dirty()"></div><div style="flex:2;min-width:200px"><label>Palabras clave (separadas por coma)</label><input value="${esc((s.claves||[]).join(", "))}" ${s.id==="live"?"disabled placeholder='Recibe todo lo demás'":""} oninput="cfg.secciones[${i}].claves=this.value.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);dirty()"></div><div class="chk"><input type="checkbox" ${s.adulto?"checked":""} ${s.id==="live"?"disabled":""} onchange="cfg.secciones[${i}].adulto=this.checked;dirty()"><span>+18 con PIN</span></div>${s.id==="live"?"":`<button class="sm bad" onclick="cfg.secciones.splice(${i},1);renderSecs();renderSecSelects();dirty()">Quitar</button>`}</div>`).join("");
+  renderSecSelects();
+}
+function renderInstr(){
+  $("instr").innerHTML=cfg.instrucciones.map((x,i)=>`<div class="item" style="display:block"><label>Título</label><input value="${esc(x.titulo)}" oninput="cfg.instrucciones[${i}].titulo=this.value;dirty()"><label>Texto</label><textarea oninput="cfg.instrucciones[${i}].texto=this.value;dirty()">${esc(x.texto)}</textarea><div class="row" style="margin-top:8px"><button class="sm" onclick="mv(cfg.instrucciones,${i},-1);renderInstr()">▲</button><button class="sm" onclick="mv(cfg.instrucciones,${i},1);renderInstr()">▼</button><button class="sm bad" onclick="cfg.instrucciones.splice(${i},1);renderInstr();dirty()">Quitar</button></div></div>`).join("")||'<p class="help">Sin pasos: la app usa sus instrucciones de fábrica.</p>';
+}
+function mv(a,i,d){const j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];dirty()}
+function linkRows(arr,key){return arr.map((x,i)=>`<div class="item" style="flex-wrap:wrap"><div style="flex:1;min-width:140px"><label>Nombre</label><input value="${esc(x.nombre)}" oninput="cfg.${key}[${i}].nombre=this.value;dirty()"></div><div style="flex:2;min-width:200px"><label>Enlace</label><input value="${esc(x.url)}" placeholder="https://…" oninput="cfg.${key}[${i}].url=this.value.trim();dirty()"></div><div style="flex-basis:100%"><label>Detalle (usuario, datos de transferencia, etc.)</label><input value="${esc(x.detalle)}" oninput="cfg.${key}[${i}].detalle=this.value;dirty()"></div><button class="sm bad" onclick="cfg.${key}.splice(${i},1);renderLinks();dirty()">Quitar</button></div>`).join("")}
+function renderLinks(){$("redes").innerHTML=linkRows(cfg.redes,"redes");$("dons").innerHTML=linkRows(cfg.donaciones,"donaciones")}
+function renderNotice(){const a=cfg.aviso||{};$("avT").value=a.titulo||"";$("avX").value=a.texto||"";$("avOn").checked=!!a.activo;$("avNew").checked=false}
+function saveNotice(){const a=cfg.aviso||{};cfg.aviso={id:($("avNew").checked||!a.id)?"aviso-"+Date.now().toString(36):a.id,titulo:$("avT").value.trim(),texto:$("avX").value.trim(),activo:$("avOn").checked};dirty();toast("Aviso listo. Presiona Publicar cambios.")}
+
+// ---------- Actualizaciones ----------
+function renderUpd(){
+  $("updNow").innerHTML=upd&&upd.versionCode?`<div class="grow"><div class="t">Publicada: ${esc(upd.versionName)} (código ${upd.versionCode})</div><div class="s">${esc(upd.apk)}</div></div>${upd.obligatoria?'<span class="tag">obligatoria</span>':""}`:'<div class="grow"><div class="t">Aún no hay versiones publicadas</div></div>';
+  $("uNotes").value=upd.notas||"";$("uForce").checked=!!upd.obligatoria;$("mCode").value=(upd.versionCode||0)+1;
+  $("actLink").innerHTML=`Sigue el avance en <a style="color:var(--a)" target="_blank" href="https://github.com/${esc(S.ow)}/${esc(S.rp)}/actions">GitHub → Actions</a>.`;
+}
+async function dispatchBuild(pub){
+  if(pub&&!confirm("¿Compilar y enviar la actualización a TODOS los equipos?"))return;
+  const r=await api("/actions/workflows/boxitv.yml/dispatches",{method:"POST",body:JSON.stringify({ref:S.br,inputs:{publicar:pub?"si":"no",notas:$("uNotes").value,obligatoria:$("uForce").checked?"si":"no"}})});
+  if(r.status===204)toast(pub?"Compilando… en unos 5–8 minutos llegará a los equipos.":"Compilando versión de prueba… la encontrarás en Releases → boxitv-prueba.",8000);
+  else{const e=await r.json().catch(()=>({}));toast("No se pudo iniciar: "+(e.message||r.status)+". Revisa que el token tenga permiso Actions.",8000)}
+}
+async function manualUpdate(){
+  const code=parseInt($("mCode").value,10),apk=$("mApk").value.trim();
+  if(!code||code<=(upd.versionCode||0)){toast("El versionCode debe ser mayor a "+(upd.versionCode||0));return}
+  if(!/^https?:\/\//i.test(apk)){toast("Pon el enlace directo a la APK");return}
+  if(!confirm("¿Enviar esta APK como actualización a TODOS los equipos? Debe estar firmada con la misma firma de Boxi TV."))return;
+  upd={versionCode:code,versionName:$("mName").value.trim()||String(code),apk,notas:$("uNotes").value,obligatoria:$("uForce").checked};
+  try{await putFile(S.dir+"/update.json",enc(JSON.stringify(upd,null,2)),"Boxi TV: publicar versión "+upd.versionName);renderUpd();toast("Actualización publicada ✓",5000)}catch(e){toast("Error: "+e.message,6000)}
+}
+
+// ---------- Inicio ----------
+window.addEventListener("beforeunload",e=>{if($("bar").classList.contains("show")){e.preventDefault();e.returnValue=""}});
+(function(){const s=localStorage.getItem("boxiPanel");$("btnSalir").classList.add("hide");if(s){try{S=JSON.parse(s);["tk","ow","rp","br","dir"].forEach(k=>$(k).value=S[k]||"");loadAll().catch(e=>toast("No se pudo conectar: "+e.message,6000))}catch(e){}}})();
+</script>
+</body>
+</html>

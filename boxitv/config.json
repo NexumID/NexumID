@@ -1,0 +1,25 @@
+{
+  "nombreApp": "Boxi TV",
+  "paleta": "cian",
+  "colorPersonalizado": "#00E5FF",
+  "fondoTv": "",
+  "fondoCelular": "",
+  "fondos": [],
+  "listas": [],
+  "plugins": [],
+  "secciones": [
+    { "id": "live", "nombre": "TV en vivo", "claves": [], "adulto": false },
+    { "id": "anime", "nombre": "Anime", "claves": ["anime"], "adulto": false },
+    { "id": "peliculas", "nombre": "Películas", "claves": ["pelicula", "película", "movie", "cine", "vod"], "adulto": false },
+    { "id": "series", "nombre": "Series", "claves": ["serie", "series", "temporada", "season"], "adulto": false },
+    { "id": "deportes", "nombre": "Deportes", "claves": ["deporte", "sport", "futbol", "fútbol", "football"], "adulto": false },
+    { "id": "adultos", "nombre": "+18", "claves": ["xxx", "adult", "+18", "adultos", "18+"], "adulto": true }
+  ],
+  "instrucciones": [],
+  "redes": [],
+  "donaciones": [],
+  "textoDonaciones": "",
+  "aviso": { "id": "bienvenida-1", "titulo": "¡Bienvenido a Boxi TV!", "texto": "Recorre los canales con las flechas del control y presiona OK para ver. En Ayuda encontrarás las instrucciones.", "activo": true },
+  "soporte": "+56 9 2609 7948",
+  "moverA": ""
+}
