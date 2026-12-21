@@ -8,7 +8,6 @@ import java.io.IOException
 internal object GnulaCatalog {
     const val BASE = "https://gnulahd.ws"
     private val episode = Regex("""/temporada-(\d+)/episodio-(\d+)/?$""")
-    private val format = Regex("""\.(mp4|m3u8|mkv|webm)(?:[?#]|$)""", RegexOption.IGNORE_CASE)
 
     fun url(section:String, query:String, page:Int):String {
         require(section in listOf("anime","peliculas","series"))
@@ -45,8 +44,4 @@ internal object GnulaCatalog {
         }.distinctBy { it.first to it.second }.sortedWith(compareBy({it.first},{it.second}))
         return AnimeCatalog.Page(list.map { it.third },1)
     }
-
-    fun media(html:String,url:String):String? = Jsoup.parse(html,url)
-        .select("video[src],video source[src]").map { it.absUrl("src") }
-        .firstOrNull { it.startsWith("https://") && format.containsMatchIn(it) }
 }

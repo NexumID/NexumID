@@ -115,12 +115,7 @@ class CatalogActivity : Screen() {
                     startActivity(Intent(context, CatalogActivity::class.java)
                         .putExtra("provider",provider).putExtra("section",sectionId).putExtra("cover",item.image)
                         .putExtra("slug", item.slug).putExtra("title", item.title))
-                } else if (video!=null) {
-                    playVideo(item)
-                } else {
-                    val url = "${AnimeCatalog.BASE}/media/${item.slug}/${item.episode}"
-                    startActivity(Intent(context, WebActivity::class.java).putExtra("url", url))
-                }
+                } else playVideo(item)
             }
         }
         body.addView(grid, LinearLayout.LayoutParams(MATCH, 0, 1f))
@@ -128,22 +123,29 @@ class CatalogActivity : Screen() {
     }
 
     private fun playVideo(item: AnimeCatalog.Item) {
-        val source = video ?: return
+        val source = video ?: VideoCatalog("animeav1","anime")
         if (resolving?.isActive == true) return
         resolving = lifecycleScope.launch {
             try {
                 Dialogs.toast(this@CatalogActivity,"Preparando video…")
-                val url = withContext(Dispatchers.IO) { source.resolve(item.slug) }
-                if (url==null) {
-                    Dialogs.toast(this@CatalogActivity,"La fuente no entregó un video directo compatible.")
+                val streams = runInterruptible(Dispatchers.IO) { source.resolve(item.slug,item.episode) }
+                if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@launch
+                if (streams.isEmpty()) {
+                    Dialogs.toast(this@CatalogActivity,"Ningún servidor entregó un video compatible.")
                     return@launch
                 }
-                if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@launch
                 val title = listOfNotNull(intent.getStringExtra("title"),item.title).joinToString(" · ")
-                Repo.queue = listOf(Channel(title,url,item.image,screenTitle(),"","",null,null,
-                    section=sectionId,mediaType=if (item.episode>0) "episode" else "movie"))
-                startActivity(Intent(this@CatalogActivity,PlayerActivity::class.java)
-                    .putExtra("url",url).putExtra("transientVideo",true))
+                fun play(first:Int) {
+                    val ordered = listOf(streams[first]) + streams.filterIndexed { i,_ -> i!=first }
+                    Repo.queue = ordered.mapIndexed { i,stream ->
+                        Channel(title,stream.url,item.image,stream.label,"","",null,stream.referer,
+                            section=sectionId,number=i+1,mediaType=if (item.episode>0) "episode" else "movie")
+                    }
+                    startActivity(Intent(this@CatalogActivity,PlayerActivity::class.java)
+                        .putExtra("url",ordered.first().url).putExtra("transientVideo",true))
+                }
+                if (streams.size==1) play(0)
+                else Dialogs.choose(this@CatalogActivity,"Elige servidor",streams.map { it.label }) { play(it) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -203,8 +205,7 @@ class CatalogActivity : Screen() {
                 items = merged
                 status.text = when {
                     items.isEmpty() -> if (slug.isEmpty()) "${selected.title} · Sin resultados" else "Sin episodios disponibles"
-                    slug.isNotEmpty() && video!=null -> intent.getStringExtra("title").orEmpty()
-                    slug.isNotEmpty() -> intent.getStringExtra("title").orEmpty() + " · Los episodios se abren en la web"
+                    slug.isNotEmpty() -> intent.getStringExtra("title").orEmpty()
                     selected == latest -> selected.title
                     else -> listOf(selected.title, query, "${items.size} títulos").filter { it.isNotBlank() }.joinToString(" · ")
                 }

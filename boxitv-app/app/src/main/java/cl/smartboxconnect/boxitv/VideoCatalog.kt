@@ -13,7 +13,7 @@ internal class VideoCatalog(private val provider:String, private val section:Str
     private fun fetch(path:String, body:JSONObject? = null):String {
         val req = Request.Builder()
         if (body==null) {
-            require(path.startsWith(GnulaCatalog.BASE+"/"))
+            require(path.startsWith(GnulaCatalog.BASE+"/") || path.startsWith(AnimeCatalog.BASE+"/media/"))
             req.url(path)
         } else {
             req.url("https://rain-uri-calgary-petroleum.trycloudflare.com/kino/"+path)
@@ -44,9 +44,39 @@ internal class VideoCatalog(private val provider:String, private val section:Str
         return result
     }
 
-    fun resolve(ref:String):String? = when(provider) {
-        "gnulahdx" -> GnulaCatalog.media(fetch(ref),ref)
-        "moviep-yxhel" -> MovieCatalog.direct(fetch("resolve",JSONObject().put("ref",ref).put("options",JSONObject.NULL)))
-        else -> null
+    private val embeds by lazy {
+        Net.client.newBuilder().followRedirects(false).followSslRedirects(false)
+            .callTimeout(4,java.util.concurrent.TimeUnit.SECONDS).build()
+    }
+
+    fun resolve(ref:String,episode:Int):List<KinoResolver.Stream> {
+        val origin:String
+        val links:List<KinoResolver.Embed>
+        when(provider) {
+            "moviep-yxhel" -> return KinoResolver.streamSet(fetch("resolve",
+                JSONObject().put("ref",ref).put("options",JSONObject.NULL)))
+            "gnulahdx" -> {
+                origin=ref
+                links=KinoResolver.html(fetch(ref),ref,includeFrames=true)
+            }
+            "animeav1" -> {
+                require(ref.matches(Regex("[a-zA-Z0-9_-]+")) && episode>0)
+                origin=AnimeCatalog.BASE+"/media/"+ref+"/"+episode
+                links=KinoResolver.anime(fetch(origin+"/__data.json"))
+            }
+            else -> return emptyList()
+        }
+        val start=System.nanoTime()
+        return KinoResolver.resolve(links,origin) { link ->
+            if (System.nanoTime()-start>10_000_000_000L || Thread.currentThread().isInterrupted)
+                throw IOException("Tiempo agotado")
+            val request=Request.Builder().url(link).build()
+            embeds.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("HTTP "+response.code)
+                val input=response.body?.source() ?: throw IOException("Sin datos")
+                if (input.request(1024L*1024)) throw IOException("Página demasiado grande")
+                input.readUtf8()
+            }
+        }
     }
 }

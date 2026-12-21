@@ -27,10 +27,4 @@ internal object MovieCatalog {
         }.distinctBy { it.slug }
         return AnimeCatalog.Page(items,if(cursor==null) page else page+1) to cursor
     }
-
-    fun direct(raw:String):String? {
-        val stream = JSONObject(raw)
-        if (listOf("drm","external","signing","embed").any { !stream.isNull(it) && stream.opt(it)!=false }) return null
-        return stream.optString("url").takeIf { it.startsWith("https://") }
-    }
 }

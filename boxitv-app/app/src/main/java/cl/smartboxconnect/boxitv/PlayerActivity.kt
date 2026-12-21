@@ -27,6 +27,9 @@ class PlayerActivity : AppCompatActivity(), BoxiPlayer.Listener {
     private lateinit var osd: View
     private lateinit var player: BoxiPlayer
     private val ui = Handler(Looper.getMainLooper())
+    private val temporary by lazy { intent.getBooleanExtra("transientVideo",false) }
+    private val failed = mutableSetOf<Int>()
+    private var resumeAt = 0L
     private var queue: List<Channel> = emptyList()
     private var index = 0
     private val hhmm = SimpleDateFormat("HH:mm", Locale.getDefault())
@@ -45,7 +48,7 @@ class PlayerActivity : AppCompatActivity(), BoxiPlayer.Listener {
         queue = Repo.queue.ifEmpty { Repo.channels }
         val url = intent.getStringExtra("url")
         index = queue.indexOfFirst { it.url == url }.coerceAtLeast(0)
-        if (queue.isEmpty()) { finish(); return }
+        if (queue.isEmpty() || (temporary && queue[index].url!=url)) { finish(); return }
 
         player = BoxiPlayer(this, this)
         view.player = player.exo
@@ -63,10 +66,11 @@ class PlayerActivity : AppCompatActivity(), BoxiPlayer.Listener {
     private fun playIndex() {
         val ch = current()
         if (Prefs.mode != "celular" || Repo.config.secciones.any { it.id == ch.section && !it.adulto }) {
-            if (!intent.getBooleanExtra("transientVideo",false)) Prefs.lastChannelUrl = ch.url
+            if (!temporary) Prefs.lastChannelUrl = ch.url
         }
         msg.visibility = View.GONE
         player.play(ch)
+        if (temporary && resumeAt>0L) player.exo.seekTo(resumeAt)
         showOsd()
     }
 
@@ -91,6 +95,10 @@ class PlayerActivity : AppCompatActivity(), BoxiPlayer.Listener {
 
     private fun move(delta: Int) {
         if (queue.size < 2) return
+        if (temporary) {
+            failed.clear()
+            resumeAt = player.exo.currentPosition
+        }
         index = (index + delta + queue.size) % queue.size
         playIndex()
     }
@@ -109,6 +117,11 @@ class PlayerActivity : AppCompatActivity(), BoxiPlayer.Listener {
                 showOsd(); return true
             }
             KeyEvent.KEYCODE_MENU -> {
+                if (temporary) {
+                    if (queue.size>1) Dialogs.choose(this,"Servidor",queue.map { it.group },index) { move(it-index) }
+                    else Dialogs.toast(this,current().group)
+                    return true
+                }
                 val on = Prefs.toggleFav(current().url)
                 Dialogs.toast(this, if (on) "♥ Agregado a favoritos" else "Quitado de favoritos"); return true
             }
@@ -122,9 +135,23 @@ class PlayerActivity : AppCompatActivity(), BoxiPlayer.Listener {
     override fun onLoading(loading: Boolean) { }
     override fun onPlaying() {
         msg.visibility = View.GONE
-        if (!intent.getBooleanExtra("transientVideo",false)) Prefs.remember(current())
+        if (!temporary) Prefs.remember(current())
     }
     override fun onFailed(message: String) {
+        if (temporary) {
+            failed.add(index)
+            val next = queue.indices.firstOrNull { it !in failed }
+            if (next!=null) {
+                resumeAt = maxOf(resumeAt,player.exo.currentPosition)
+                index = next
+                Dialogs.toast(this,"Probando "+current().group)
+                playIndex()
+                return
+            }
+            msg.text = "No se pudo reproducir el video. Vuelve a elegir el título para renovar los enlaces."
+            msg.visibility = View.VISIBLE
+            return
+        }
         msg.text = message + if (Look.isTv(this)) "\n\n▲ ▼ para cambiar de canal" else ""
         msg.visibility = View.VISIBLE
     }
@@ -144,5 +171,6 @@ class PlayerActivity : AppCompatActivity(), BoxiPlayer.Listener {
         super.onDestroy()
         ui.removeCallbacksAndMessages(null)
         if (::player.isInitialized) player.release()
+        if (temporary && isFinishing && Repo.queue === queue) Repo.queue = emptyList()
     }
 }
