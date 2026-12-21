@@ -17,7 +17,7 @@ class SportsActivity : Screen() {
         it.id == intent.getStringExtra("id") && it.seccion == "eventos" && it.isCatalog
     } }
     override fun screenTitle() = zone?.nombre ?: "Eventos deportivos"
-    private data class Entry(val name:String, val detail:String, val time:String, val options:List<Channel>)
+    private data class Entry(val name:String, val detail:String, val time:String, val options:List<Channel>, val event:Nuvio.Event?=null)
     private var agenda = emptyList<Entry>()
     private var signals = emptyList<Entry>()
     private var showAgenda = true
@@ -37,6 +37,7 @@ class SportsActivity : Screen() {
     }
     override fun build() {
         val p = zone ?: return finish()
+        if (p.provider=="nuvio-sports") return buildNuvio()
         val bar = LinearLayout(this)
         body.addView(bar)
         fun tab(name:String, icon:Int, agendaTab:Boolean) = textView(15f).apply {
@@ -70,6 +71,108 @@ class SportsActivity : Screen() {
         body.addView(list,LinearLayout.LayoutParams(MATCH,0,1f))
         (if (showAgenda) today else stations).requestFocus()
         load(p)
+    }
+
+    private var nuvioJob: Job? = null
+    private var nuvioSkip = 0
+    private var nuvioMore = false
+    private var retryPage = false
+    private var nuvioCategory = "live"
+    private lateinit var nuvioTabs: List<TextView>
+
+    private fun buildNuvio() {
+        val bar = LinearLayout(this)
+        body.addView(bar)
+        nuvioTabs = listOf("live" to "En vivo","upcoming" to "Próximos","networks" to "Canales").map { (key,title) ->
+            textView(if(isPhone()) 13f else 15f).apply {
+                text=title
+                tag=key
+                gravity=Gravity.CENTER
+                isFocusable=true
+                setOnClickListener { nuvioCategory=key; loadNuvio(true) }
+                bar.addView(this,LinearLayout.LayoutParams(0,dp(48),1f))
+            }
+        }
+        status = textView(13f,blue).apply {
+            gravity=Gravity.CENTER
+            setOnClickListener { loadNuvio(!retryPage) }
+        }
+        body.addView(status,LinearLayout.LayoutParams(MATCH,dp(48)))
+        list=ListView(this).apply {
+            divider=null
+            dividerHeight=dp(8)
+            adapter=Rows()
+            setOnItemClickListener { _,_,i,_ -> entries.getOrNull(i)?.event?.let { playNuvio(it) } }
+            setOnScrollListener(object:AbsListView.OnScrollListener {
+                override fun onScrollStateChanged(v:AbsListView,state:Int) = Unit
+                override fun onScroll(v:AbsListView,first:Int,count:Int,total:Int) {
+                    if (total>0 && first+count+3>=total && nuvioMore && nuvioJob?.isActive!=true) loadNuvio(false)
+                }
+            })
+        }
+        body.addView(list,LinearLayout.LayoutParams(MATCH,0,1f))
+        nuvioTabs.first().requestFocus()
+        loadNuvio(true)
+    }
+
+    private fun loadNuvio(reset:Boolean) {
+        nuvioJob?.cancel()
+        nuvioMore=false
+        retryPage=false
+        val key=nuvioCategory
+        if (reset) {
+            nuvioSkip=0
+            agenda=emptyList()
+            (list.adapter as Rows).notifyDataSetChanged()
+            nuvioTabs.forEach { it.background=Look.focusable(this,13f,it.tag==key) }
+        }
+        status.text="Cargando deportes…"
+        status.isFocusable=false
+        status.isClickable=false
+        val offset=nuvioSkip
+        nuvioJob=lifecycleScope.launch {
+            try {
+                val (page,more)=withContext(Dispatchers.IO) { Nuvio.catalog(key,offset) }
+                val old=agenda.size
+                val title=nuvioTabs.first { it.tag==key }.text.toString()
+                agenda=(agenda+page.map { Entry(it.title,title,"",emptyList(),it) }).distinctBy { it.event?.id }
+                nuvioMore=more && agenda.size>old
+                nuvioSkip=offset+100
+                (list.adapter as Rows).notifyDataSetChanged()
+                if(reset) list.setSelection(0)
+                status.text=if(agenda.isEmpty()) "Sin resultados · Actualizar" else "$title · ${agenda.size}"
+            } catch(e:CancellationException) {
+                throw e
+            } catch(e:Exception) {
+                retryPage= !reset
+                status.text=if(e.message=="HTTP 403") "Acceso rechazado (403) · Reintentar" else "No se pudo cargar · Reintentar"
+            }
+            status.isClickable=true
+            status.isFocusable=true
+        }
+    }
+
+    private fun playNuvio(event:Nuvio.Event) {
+        if(nuvioJob?.isActive==true) return
+        status.text="Buscando señales…"
+        nuvioJob=lifecycleScope.launch {
+            try {
+                val options=withContext(Dispatchers.IO) { Nuvio.streams(event) }
+                if(options.isEmpty()) {
+                    status.text="Aún no hay señales compatibles"
+                    return@launch
+                }
+                status.text=event.title
+                if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@launch
+                Repo.queue=options
+                startActivity(Intent(this@SportsActivity,PlayerActivity::class.java)
+                    .putExtra("url",options.first().url).putExtra("transientVideo",true))
+            } catch(e:CancellationException) {
+                throw e
+            } catch(e:Exception) {
+                status.text="Señal no disponible · Elige otro evento"
+            }
+        }
     }
 
     private fun load(p: Plugin) {
@@ -173,7 +276,8 @@ class SportsActivity : Screen() {
             r.name.text = e.name
             r.detail.text = e.detail
             r.hour.text = e.time
-            if (e.options.isNotEmpty()) r.logo.showChannelIcon(e.options.first())
+            if (e.event!=null) r.logo.showChannelIcon(e.name,e.event.logo)
+            else if (e.options.isNotEmpty()) r.logo.showChannelIcon(e.options.first())
             else r.logo.showChannelIcon(e.detail.substringBefore(" · "),"")
             return r
         }

@@ -15,6 +15,7 @@ class Channel(
     var section: String = "live",
     var number: Int = 0,
     val mediaType: String = "",
+    val origin: String? = null,
 )
 
 data class ListSource(val nombre: String, val url: String, val seccion: String = "auto", val local: Boolean = false)
@@ -173,6 +174,7 @@ class BoxiConfig(
                 .sortedBy { when (it.provider) { "futbol-libre" -> 0; "epic-tv" -> 1; else -> 2 } }
                 .mapIndexed { index, plugin ->
                     val detail = when {
+                        plugin.provider == "nuvio-sports" -> "En vivo, próximos eventos y canales"
                         plugin.signals.isNotBlank() || plugin.tipo in listOf("m3u","json","canal") -> "Señales de la zona"
                         plugin.provider == "futbol-libre" -> "Agenda y canales"
                         else -> "Deportes de tus listas"

@@ -146,6 +146,7 @@ class BoxiPlayer(private val ctx: Context, private val listener: Listener) {
             }
         }
         ch.referrer?.let { headers["Referer"] = it }
+        ch.origin?.let { headers["Origin"] = it }
         val http = OkHttpDataSource.Factory(Net.client).setUserAgent(ua).setDefaultRequestProperties(headers)
         val dsf = DefaultDataSource.Factory(ctx, http)
         val item = MediaItem.fromUri(url)
