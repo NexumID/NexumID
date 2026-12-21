@@ -355,7 +355,7 @@ internal class PhoneUi(val a: MainActivity) : BoxiPlayer.Listener {
             row.title.text=ch.number.toString().padStart(3,'0')+"   "+ch.name
             row.title.setTextColor(if(current?.url==ch.url) blue else Color.WHITE)
             row.program.text=Epg.nowNext(ch).first?.title ?: "Programación no disponible"
-            row.logo.load(ch.logo.ifBlank { null }) { size(150,120); placeholder(R.drawable.ic_tv); fallback(R.drawable.ic_tv); error(R.drawable.ic_tv) }
+            row.logo.showChannelIcon(ch)
             row.arrow.setOnClickListener { full(ch,display) }
             return row
         }

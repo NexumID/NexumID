@@ -81,7 +81,7 @@ class PlayerActivity : AppCompatActivity(), BoxiPlayer.Listener {
             else -> ch.group
         }
         val logo = findViewById<ImageView>(R.id.osdLogo)
-        if (ch.logo.isNotEmpty()) logo.load(ch.logo) { error(R.drawable.ic_tv) } else logo.setImageResource(R.drawable.ic_tv)
+        logo.showChannelIcon(ch)
         osd.visibility = View.VISIBLE
         ui.removeCallbacks(hideOsd)
         ui.postDelayed(hideOsd, 4500)

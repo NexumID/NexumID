@@ -23,7 +23,7 @@ internal class PhoneHome(private val ui:PhoneUi) {
     private var loading:Job?=null
     private val width get()=minOf(a.resources.configuration.screenWidthDp,560)
     private val sections get()=Repo.config.secciones.filter { it.id!="live" && !it.adulto }
-    private val plugins get()=Repo.config.plugins.filter { p -> p.tipo=="kino" && sections.any { it.id==p.seccion } }
+    private val plugins get()=Repo.config.plugins.filter { p -> p.isCatalog && sections.any { it.id==p.seccion } }
     private val native get()=plugins.firstOrNull { it.seccion=="anime" && it.provider=="animeav1" }
     private data class Tile(val name:String,val image:String,val open:()->Unit)
 
@@ -95,7 +95,7 @@ internal class PhoneHome(private val ui:PhoneUi) {
             },ui.lp(-1,ui.dp(52)))
         }
         if(items.isEmpty()) {
-            if(col.childCount==0) col.addView(ui.label("Aún no hay títulos disponibles",16,ui.gray).apply { gravity=Gravity.CENTER },ui.lp(-1,-1))
+            if(col.childCount==0) col.addView(ui.label(if(selected=="eventos") "Aún no hay eventos deportivos" else "Aún no hay títulos disponibles",16,ui.gray).apply { gravity=Gravity.CENTER },ui.lp(-1,-1))
             return
         }
         val grid=GridView(a)
@@ -112,7 +112,7 @@ internal class PhoneHome(private val ui:PhoneUi) {
                     addView(ui.label("",13).apply { gravity=Gravity.CENTER },ui.lp(-1,ui.dp(34)))
                 }
                 val ch=items[i]
-                cover(card.getChildAt(0) as ImageView,ch.logo)
+                if (selected=="eventos") (card.getChildAt(0) as ImageView).showChannelIcon(ch) else cover(card.getChildAt(0) as ImageView,ch.logo)
                 (card.getChildAt(1) as TextView).text=ch.name
                 return card
             }
@@ -165,7 +165,7 @@ internal class PhoneHome(private val ui:PhoneUi) {
                     image.scaleType=ImageView.ScaleType.FIT_CENTER
                     image.setPadding(ui.dp(20),ui.dp(16),ui.dp(20),ui.dp(16))
                 }
-                cover(image,card.image)
+                if (wide) image.showChannelIcon(card.name,card.image) else cover(image,card.image)
                 box.addView(image,ui.lp(-1,ui.dp(h)))
                 box.addView(ui.label(card.name,14).apply { gravity=Gravity.CENTER },ui.lp(-1,ui.dp(34)))
                 box.setOnClickListener { card.open() }

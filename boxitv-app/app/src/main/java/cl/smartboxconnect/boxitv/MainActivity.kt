@@ -88,7 +88,6 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     private val tabAdapter = TabAdapter()
 
     companion object {
-        private const val PICKS = "\u0000picks"
         private const val KIDS = "\u0000kids"
         private const val EXPLORE = "\u0000explore"
         const val ALL = "\u0000all"
@@ -291,7 +290,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
 
         if (all.isEmpty()) {
             filter()
-            if (catalogs.isNotEmpty() || section == "anime" || isVodSection(section)) return
+            if (catalogs.isNotEmpty() || section == "anime" || section == "eventos" || isVodSection(section)) return
             emptyText.visibility = View.VISIBLE
             emptyText.text = "Aún no hay canales.\nAgrega listas desde el panel o en Ajustes → Mis listas."
             return
@@ -321,13 +320,14 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     private val allLabel: String get() = when (section) {
         "peliculas" -> "Todas las películas"
         "series" -> "Todas las series"
+        "eventos" -> "Todos los eventos"
         else -> if (catalogs.isEmpty()) "Todos los canales" else "Catálogos y canales"
     }
 
     private fun filter() {
         val vod = isVodSection(section)
         if (!isAdult(section)) adultUnlocked = false
-        if (playing?.let { it.section != section && (vod || isVodSection(it.section) || isAdult(it.section)) ||
+        if (playing?.let { it.section != section && (vod || section == "eventos" || it.section == "eventos" || isVodSection(it.section) || isAdult(it.section)) ||
                 group == KIDS && !children.containsMatchIn(it.group) && !children.containsMatchIn(it.name) } == true) {
             player?.stop()
             player?.exo?.clearMediaItems()
@@ -338,26 +338,20 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         }
         val inSection = Repo.channels.filter { it.section == section }
         // Categorías de la sección (en TV en vivo: Noticias, Deportes, Chile, etc.) en orden alfabético
-        catalogs = Repo.config.plugins.filter { it.tipo == "kino" && it.seccion == section }
+        catalogs = Repo.config.plugins.filter { it.isCatalog && it.seccion == section }
             .associateBy { "\u0000kino:" + it.id }
         shown = when (group) {
-            PICKS -> {
-                val fav = Prefs.favorites()
-                val recent = recentChannels().filter { it.section == "live" }
-                (inSection.filter { it.url in fav } + recent).distinctBy { it.url }
-            }
             KIDS -> inSection.filter { children.containsMatchIn(it.group) || children.containsMatchIn(it.name) }
             ALL -> inSection
             FAVS -> { val f = Prefs.favorites(); inSection.filter { f.contains(it.url) } }
             SEARCH -> {
                 val q = query.lowercase()
-                (if (vod) inSection else Repo.channels).filter { (adultUnlocked || !isAdult(it.section)) && (it.name.lowercase().contains(q) || it.group.lowercase().contains(q)) }
+                (if (vod || section == "eventos") inSection else Repo.channels).filter { (adultUnlocked || !isAdult(it.section)) && (it.name.lowercase().contains(q) || it.group.lowercase().contains(q)) }
             }
             else -> inSection.filter { it.group == group }
         }
         groupName.visibility = if (group == ALL && !isAdult(section)) View.GONE else View.VISIBLE
         groupName.text = when (group) {
-            PICKS -> "Favoritos y recientes"
             KIDS -> "Infantil"
             ALL -> allLabel
             FAVS -> "Favoritos"
@@ -382,6 +376,9 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
             emptyText.setOnClickListener {
                 if (catalogs.isEmpty()) reloadLists() else openCatalog()
             }
+        } else if (shown.isEmpty() && section == "eventos") {
+            emptyText.visibility = View.VISIBLE
+            emptyText.text = if (group == ALL) "Aún no hay eventos deportivos disponibles." else "Sin resultados."
         } else if (shown.isEmpty() && vod) {
             emptyText.visibility = View.VISIBLE
             emptyText.text = when (group) {
@@ -390,7 +387,6 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
                 else -> "Sin resultados."
             }
         } else if (shown.isEmpty() && Repo.channels.isNotEmpty()) emptyText.text = when (group) {
-            PICKS -> "Marca un favorito con OK prolongado o reproduce un canal."
             KIDS -> "Sin canales infantiles en esta lista."
             FAVS -> if (phone) "No tienes favoritos aquí.\nToca el corazón de un canal para agregarlo." else "No tienes favoritos aquí.\nMantén presionado OK sobre un canal para agregarlo."
             ALL -> "Todavía no hay contenido en ${sections.firstOrNull { it.id == section }?.nombre ?: "esta sección"}.\nSe agrega desde el panel de Boxi TV."
@@ -449,6 +445,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         val title = when (section) {
             "peliculas" -> "Buscar película"
             "series" -> "Buscar serie"
+            "eventos" -> "Buscar evento"
             else -> "Buscar canal"
         }
         Dialogs.input(this, title, "Nombre o categoría", query) {
@@ -510,6 +507,13 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         if (ch == null) {
             infoChannel.text = ""
             progressRow.visibility = View.GONE
+            if (section == "eventos") {
+                infoTitle.text = "Eventos deportivos"
+                infoNext.text = if (shown.isNotEmpty()) "Elige un evento para verlo." else ""
+                liveBadge.visibility = View.GONE
+                hdBadge.visibility = View.GONE
+                return
+            }
             if (isVodSection(section)) {
                 infoTitle.text = if (section == "peliculas") "Películas" else "Series"
                 infoNext.text = if (shown.isEmpty()) "Contenido a pedido" else "Elige un título para reproducirlo."
@@ -618,7 +622,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     private fun toggleFav(ch: Channel) {
         val now = Prefs.toggleFav(ch.url)
         Dialogs.toast(this, if (now) "♥ ${ch.name} agregado a favoritos" else "${ch.name} quitado de favoritos")
-        if (group == FAVS || group == PICKS) filter()
+        if (group == FAVS) filter()
         else shown.indexOf(ch).takeIf { it >= 0 }?.let { chAdapter.notifyItemChanged(it) }
     }
 
@@ -655,7 +659,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         fun shortcut(id: String, title: String) = Section(id, title, emptyList(), false)
         return buildList {
             normal.find { it.id == "live" }?.let { add(it.copy(nombre = "TV")) }
-            add(shortcut(PICKS, "Destacados"))
+            normal.find { it.id == "eventos" }?.let { add(it) }
             for (id in listOf("peliculas", "series")) normal.find { it.id == id }?.let { add(it) }
             add(normal.find { it.id == "kids" } ?: shortcut(KIDS, "Kids"))
             normal.find { it.id == "anime" }?.let { add(it) }
@@ -664,7 +668,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     }
 
     private fun activeMenu() = when {
-        group == PICKS || group == KIDS -> group
+        group == KIDS -> group
         menu.any { it.id == section } -> section
         else -> EXPLORE
     }
@@ -672,7 +676,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     private fun activate(s: Section) {
         when (s.id) {
             EXPLORE -> explore()
-            PICKS, KIDS -> {
+            KIDS -> {
                 section = "live"
                 Prefs.lastSection = section
                 group = s.id
@@ -724,7 +728,6 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         Dialogs.choose(this, "Historial", items.map { it.name } + "Borrar historial") { i ->
             if (i == items.size) {
                 Prefs.clearHistory()
-                if (group == PICKS) filter()
             } else {
                 val ch = items[i]
                 section = ch.section
@@ -833,9 +836,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
             h.name.textSize = if (unit < 55) 13f else 15f
             h.name.text = ch.name
             h.itemView.contentDescription = "${ch.number} · ${ch.name}"
-            h.logo.load(ch.logo.ifBlank { null }) {
-                placeholder(R.drawable.ic_tv); fallback(R.drawable.ic_tv); error(R.drawable.ic_tv); size(160, 96)
-            }
+            h.logo.showChannelIcon(ch)
             h.eq.visibility = if (isPlaying) View.VISIBLE else View.GONE
             Look.tint(h.eq)
             val fav = Prefs.isFav(ch.url)
@@ -864,12 +865,14 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
             val s = menu[position]
             val sel = s.id == activeMenu()
             h.itemView.layoutParams.height = Look.dpi(this@MainActivity, ((resources.configuration.screenHeightDp - 74) / 7).coerceIn(39, 64))
-            h.text.text = s.nombre.uppercase(Locale("es", "CL"))
-            h.text.textSize = if (resources.configuration.screenWidthDp < 900) 13f else 15f
+            val sports = s.id == "eventos"
+            h.text.maxLines = if (sports) 2 else 1
+            h.text.text = if (sports) "EVENTOS\nDEPORTIVOS" else s.nombre.uppercase(Locale("es", "CL"))
+            h.text.textSize = (if (resources.configuration.screenWidthDp < 900) 13f else 15f) - (if (sports) 2f else 0f)
             h.line.background = if (sel) Look.glowLine() else null
             h.lock.setImageResource(when (s.id) {
                 "live" -> R.drawable.ph_screen
-                PICKS -> R.drawable.tv_star
+                "eventos" -> R.drawable.tv_ball
                 "peliculas" -> R.drawable.tv_movie
                 "series" -> R.drawable.tv_series
                 KIDS, "kids" -> R.drawable.tv_kids

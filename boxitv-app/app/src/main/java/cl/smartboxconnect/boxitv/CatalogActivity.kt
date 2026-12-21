@@ -18,7 +18,9 @@ class CatalogActivity : Screen() {
         fun open(a: Activity, p: Plugin, unlocked: Boolean = false) {
             val section = Repo.config.secciones.find { it.id == p.seccion } ?: return
             val launch: () -> Unit = {
-                if (p.provider == "animeav1") a.startActivity(Intent(a, CatalogActivity::class.java))
+                if (p.tipo == "web" && (p.url.startsWith("https://") || p.url.startsWith("http://"))) {
+                    a.startActivity(Intent(a, WebActivity::class.java).putExtra("url", p.url))
+                } else if (p.provider == "animeav1") a.startActivity(Intent(a, CatalogActivity::class.java))
                 else if (p.catalog.startsWith("https://")) {
                     a.startActivity(Intent(a, WebActivity::class.java).putExtra("url", p.catalog))
                 } else Dialogs.toast(a, "Falta el enlace del catálogo.")
@@ -28,7 +30,27 @@ class CatalogActivity : Screen() {
     }
 
     private val slug by lazy { intent.getStringExtra("slug").orEmpty() }
+    private val all = AnimeCatalog.Filter("Catálogo")
+    private var selected = all
+    private var filters = emptyList<AnimeCatalog.Filter>()
+    private val latest = AnimeCatalog.Filter("Últimos episodios", "latest")
     private var query = ""
+
+    private fun chooseCategory() {
+        val options = listOf(all, latest, AnimeCatalog.Filter("En emisión", "status", "emision"),
+            AnimeCatalog.Filter("Populares", "order", "popular")) + filters.filter { it.key == "category" }
+        val genres = filters.filter { it.key == "genre" }
+        fun select(filter: AnimeCatalog.Filter) {
+            selected = filter
+            query = ""
+            loadPage(1)
+        }
+        val titles = options.map { it.title } + if (genres.isEmpty()) emptyList() else listOf("Géneros  ›")
+        Dialogs.choose(this, "Categorías de Anime", titles, options.indexOf(selected)) { index ->
+            if (index < options.size) select(options[index])
+            else Dialogs.choose(this, "Géneros", genres.map { it.title }, genres.indexOf(selected)) { select(genres[it]) }
+        }
+    }
     private var page = 1
     private var pages = 1
     private var items = emptyList<AnimeCatalog.Item>()
@@ -46,18 +68,20 @@ class CatalogActivity : Screen() {
         body.addView(bar)
         fun action(name: String, click: () -> Unit) = TextView(this).apply {
             text = name
-            textSize = 15f
+            textSize = if (isPhone()) 12f else 15f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             background = Look.focusable(this@CatalogActivity, 10f)
             isFocusable = true
             setOnClickListener { click() }
-            bar.addView(this, LinearLayout.LayoutParams(0, dp(48), 1f))
+            bar.addView(this, LinearLayout.LayoutParams(0, dp(48), if (name == "Categorías") 1.65f else 1f))
         }
         action("Volver") { finish() }
         if (slug.isBlank()) {
+            action("Categorías") { chooseCategory() }
             action("Buscar") {
                 Dialogs.input(this, "Buscar anime", "Vacío para ver todo", query) {
+                    if (selected == latest) selected = all
                     query = it.trim()
                     loadPage(1)
                 }
@@ -80,7 +104,7 @@ class CatalogActivity : Screen() {
                     startActivity(Intent(context, CatalogActivity::class.java)
                         .putExtra("slug", item.slug).putExtra("title", item.title))
                 } else {
-                    val url = "${AnimeCatalog.BASE}/media/$slug/${item.episode}"
+                    val url = "${AnimeCatalog.BASE}/media/${item.slug}/${item.episode}"
                     startActivity(Intent(context, WebActivity::class.java).putExtra("url", url))
                 }
             }
@@ -100,7 +124,9 @@ class CatalogActivity : Screen() {
         job = lifecycleScope.launch {
             try {
                 val url = AnimeCatalog.BASE.toHttpUrl().newBuilder().apply {
-                    if (slug.isEmpty()) {
+                    if (selected == latest) addPathSegment("__data.json")
+                    else if (slug.isEmpty()) {
+                        if (selected.key.isNotEmpty()) addQueryParameter(selected.key, selected.value)
                         addPathSegments("catalogo/__data.json")
                         if (query.isNotEmpty()) addQueryParameter("search", query)
                         if (number > 1) addQueryParameter("page", number.toString())
@@ -115,14 +141,16 @@ class CatalogActivity : Screen() {
                         AnimeCatalog.parse(source.readUtf8(), slug)
                     }
                 }
+                if (result.filters.isNotEmpty()) filters = result.filters
                 pages = result.pages
                 items = result.items
                 if (page > 1) prev.visibility = View.VISIBLE
                 if (page < pages) next.visibility = View.VISIBLE
                 status.text = when {
-                    items.isEmpty() -> if (slug.isEmpty()) "Sin resultados" else "Sin episodios disponibles"
+                    items.isEmpty() -> if (slug.isEmpty()) "${selected.title} · Sin resultados" else "Sin episodios disponibles"
                     slug.isNotEmpty() -> intent.getStringExtra("title").orEmpty() + " · Los episodios se abren en la web"
-                    else -> "${query.ifBlank { "Catálogo" }} · Página $page de $pages"
+                    selected == latest -> selected.title
+                    else -> listOf(selected.title, query, "Página $page de $pages").filter { it.isNotBlank() }.joinToString(" · ")
                 }
                 (grid.adapter as Cards).notifyDataSetChanged()
                 grid.visibility = View.VISIBLE

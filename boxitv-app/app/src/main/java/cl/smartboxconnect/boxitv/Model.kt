@@ -6,7 +6,7 @@ import org.json.JSONObject
 class Channel(
     val name: String,
     val url: String,
-    val logo: String,
+    var logo: String,
     val group: String,
     val tvgId: String,
     val tvgName: String,
@@ -32,6 +32,9 @@ data class Plugin(
     val provider: String = "",
     val catalog: String = "",
 )
+
+val Plugin.isCatalog: Boolean
+    get() = tipo == "kino" || (tipo == "web" && seccion == "eventos")
 
 data class Section(val id: String, val nombre: String, val claves: List<String>, val adulto: Boolean)
 data class LinkItem(val nombre: String, val url: String, val detalle: String)
@@ -146,7 +149,10 @@ class BoxiConfig(
                 nombreApp = j.optString("nombreApp", "Boxi TV"),
                 listas = listas,
                 plugins = plugins.filter { it.activo },
-                secciones = if (secciones.size <= 1 && j.optJSONArray("secciones") == null) DEFAULT_SECTIONS else secciones,
+                secciones = (if (j.optJSONArray("secciones") == null) DEFAULT_SECTIONS else secciones).let { list ->
+                    if (list.any { it.id == "eventos" }) list
+                    else list + Section("eventos", "Eventos deportivos", emptyList(), false)
+                },
                 paleta = j.optString("paleta", "cian"),
                 colorPersonalizado = j.optString("colorPersonalizado"),
                 fondoTv = j.optString("fondoTv"),

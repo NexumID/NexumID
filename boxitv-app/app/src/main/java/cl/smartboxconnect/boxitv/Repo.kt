@@ -132,8 +132,9 @@ object Repo {
         parts.forEach { all.addAll(it) }
         val coll = java.text.Collator.getInstance(java.util.Locale("es", "CL")).apply { strength = java.text.Collator.PRIMARY }
         // Orden alfabético (sin importar mayúsculas ni tildes) y numeración según ese orden
-        val unique = all.distinctBy { it.url }.sortedWith { a, b -> coll.compare(a.name.trim(), b.name.trim()) }
+        val unique = all.distinctBy { if (it.section == "eventos") "eventos:" + it.url else it.url }.sortedWith { a, b -> coll.compare(a.name.trim(), b.name.trim()) }
         classify(unique)
+        ChannelIcons.fill(unique)
         unique.forEachIndexed { i, ch -> ch.number = i + 1 }
         fixed.clear()
         lastErrors = errors.get()

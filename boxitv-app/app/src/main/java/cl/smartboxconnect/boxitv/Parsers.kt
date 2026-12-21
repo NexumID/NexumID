@@ -70,7 +70,7 @@ object M3u {
                             Channel(
                                 name = finalName,
                                 url = l,
-                                logo = a["tvg-logo"] ?: "",
+                                logo = a["tvg-logo"] ?: a["logo"] ?: "",
                                 group = (a["group-title"] ?: grp ?: "").ifEmpty { "Sin categoría" },
                                 tvgId = a["tvg-id"] ?: "",
                                 tvgName = a["tvg-name"] ?: "",
@@ -96,7 +96,7 @@ object M3u {
             if (url.isEmpty()) continue
             out.add(
                 Channel(
-                    o.optString("nombre", o.optString("name", "Canal")), url, o.optString("logo"),
+                    o.optString("nombre", o.optString("name", "Canal")), url, o.optString("logo").ifBlank { o.optString("tvg-logo", o.optString("stream_icon")) },
                     o.optString("grupo", o.optString("group", "Plugins")), o.optString("tvgId"), "",
                     o.optString("userAgent").ifEmpty { null }, o.optString("referer").ifEmpty { null },
                     mediaType = o.optString("stream_type").ifBlank { o.optString("type") }.ifBlank { o.optString("tipo") }
