@@ -44,6 +44,7 @@ class PluginsActivity : Screen() {
     }
 
     private fun open(p: Plugin) {
+        if (p.seccion == "eventos" && p.isCatalog) return CatalogActivity.open(this,p)
         when (p.tipo) {
             "kino" -> CatalogActivity.open(this, p)
             "web" -> startActivity(Intent(this, WebActivity::class.java).putExtra("url", p.url))

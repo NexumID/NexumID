@@ -1,0 +1,181 @@
+package cl.smartboxconnect.boxitv
+
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.*
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.*
+import java.text.SimpleDateFormat
+import java.util.*
+
+class SportsActivity : Screen() {
+    private val zone by lazy { Repo.config.plugins.find {
+        it.id == intent.getStringExtra("id") && it.seccion == "eventos" && it.isCatalog
+    } }
+    override fun screenTitle() = zone?.nombre ?: "Eventos deportivos"
+    private data class Entry(val name:String, val detail:String, val time:String, val options:List<Channel>)
+    private var agenda = emptyList<Entry>()
+    private var signals = emptyList<Entry>()
+    private var showAgenda = true
+    private var loading = false
+    private var agendaFailed = false
+    private var sourceFailed = false
+    private lateinit var today: TextView
+    private lateinit var stations: TextView
+    private lateinit var status: TextView
+    private lateinit var list: ListView
+    private val entries get() = if (showAgenda) agenda else signals
+    private val blue = 0xff75d8ff.toInt()
+    private fun textView(size:Float, color:Int = Color.WHITE) = TextView(this).apply {
+        textSize = size
+        setTextColor(color)
+        typeface = Typeface.DEFAULT_BOLD
+    }
+    override fun build() {
+        val p = zone ?: return finish()
+        val bar = LinearLayout(this)
+        body.addView(bar)
+        fun tab(name:String, icon:Int, agendaTab:Boolean) = textView(15f).apply {
+            text = name
+            gravity = Gravity.CENTER
+            setCompoundDrawablesWithIntrinsicBounds(icon,0,0,0)
+            compoundDrawablePadding = dp(4)
+            setPadding(dp(12),0,dp(12),0)
+            isFocusable = true
+            setOnClickListener {
+                showAgenda = agendaTab
+                if (!loading && (if (agendaTab) agendaFailed else sourceFailed)) load(p) else render()
+            }
+            bar.addView(this,LinearLayout.LayoutParams(0,dp(48),1f).apply { setMargins(dp(3),0,dp(3),0) })
+        }
+        today = tab("Agenda",R.drawable.ph_clock,true)
+        stations = tab("Canales",R.drawable.ph_screen,false)
+        showAgenda = p.provider == "futbol-libre"
+        val hasAgenda = Repo.config.plugins.any { it.seccion == "eventos" && it.provider == "futbol-libre" }
+        if (!hasAgenda) today.visibility = View.GONE
+        status = textView(13f,blue).apply { setPadding(dp(6),dp(10),dp(6),dp(10)) }
+        body.addView(status)
+        list = ListView(this).apply {
+            divider = null
+            dividerHeight = dp(8)
+            selector = Look.pill(this@SportsActivity,Color.TRANSPARENT)
+            adapter = Rows()
+            setOnItemClickListener { _,_,i,_ -> entries.getOrNull(i)?.let { play(it) } }
+
+        }
+        body.addView(list,LinearLayout.LayoutParams(MATCH,0,1f))
+        (if (showAgenda) today else stations).requestFocus()
+        load(p)
+    }
+
+    private fun load(p: Plugin) {
+        loading = true
+        render()
+        val requestAgenda = today.visibility == View.VISIBLE
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val events = runCatching {
+                    if (!requestAgenda) emptyList()
+                    else SportsProvider.parse(Net.text("https://api.wqxag.com/diaries.json"))
+                }
+                val channels = runCatching { SportsProvider.channels(p,events.getOrDefault(emptyList())) }
+                val groups = channels.getOrDefault(emptyList()).groupBy { SportsProvider.key(it.name) }
+                val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+                val day = SimpleDateFormat("dd/MM", Locale.getDefault())
+                val localDay = day.format(Date())
+                val agendaRows = events.getOrDefault(emptyList()).map { event ->
+                    val options = event.stations.flatMap { groups[SportsProvider.key(it)].orEmpty() }
+                    val detail = if (options.isEmpty()) "Sin coincidencia · Elegir canal" else options.first().name
+                    Entry(event.title,event.league+" · "+detail,(if (day.format(Date(event.start)) == localDay) "" else day.format(Date(event.start))+"\n")+fmt.format(Date(event.start)),options)
+                }
+                val channelRows = groups.values.map { group ->
+                    Entry(group.first().name,if (group.size>1) group.size.toString()+" señales" else group.first().group,"",group)
+                }
+                Triple(agendaRows,channelRows,events.isFailure to channels.isFailure)
+            }
+            agenda = result.first
+            signals = result.second
+            agendaFailed = result.third.first
+            sourceFailed = result.third.second
+            loading = false
+            render()
+        }
+    }
+
+    private fun render() {
+        for (tab in listOf(today,stations)) {
+            val active = (tab === today) == showAgenda
+            tab.background = Look.focusable(this,13f,active)
+            tab.setTextColor(if (active) blue else Color.WHITE)
+        }
+        status.text = when {
+            loading -> "Cargando deportes…"
+            showAgenda && agendaFailed -> "No se pudo cargar. Elige Agenda para reintentar."
+            sourceFailed -> "No se cargaron las señales. Elige Canales para reintentar."
+            showAgenda -> "Agenda compartida · Hora local"
+            entries.isEmpty() -> "Sin señales. Agrega una lista deportiva en el panel."
+            zone?.signals.isNullOrBlank() && zone?.tipo=="kino" -> "Canales deportivos de tus listas de Boxi"
+            else -> "Canales de la zona"
+        }
+        (list.adapter as Rows).notifyDataSetChanged()
+        list.setSelection(0)
+    }
+
+    private fun play(entry: Entry) {
+        val options = entry.options
+        if (options.isEmpty()) {
+            if (signals.isEmpty()) Dialogs.toast(this,"Sin canales deportivos disponibles.")
+            else Dialogs.choose(this,"Elegir canal para " + entry.name,signals.map { it.name }) { i ->
+                play(signals[i])
+            }
+            return
+        }
+        val queue = if (showAgenda) options else signals.flatMap { it.options }
+        Repo.queue = queue
+        startActivity(Intent(this,PlayerActivity::class.java).putExtra("url",options.first().url))
+    }
+
+    private inner class Row : LinearLayout(this@SportsActivity) {
+        val logo = ImageView(context)
+        val name = textView(16f)
+        val detail = textView(12f,0xffa4bdd9.toInt())
+        val hour = textView(14f,blue)
+        init {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14),dp(14),dp(14),dp(14))
+            background = android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_selected),Look.card(context,15f,255,0xff16476e.toInt()))
+                addState(intArrayOf(android.R.attr.state_pressed),Look.card(context,15f,255,0xff16476e.toInt()))
+                addState(intArrayOf(),Look.card(context,15f,48,0xff10243e.toInt()))
+            }
+            addView(logo,dp(44),dp(44))
+            addView(LinearLayout(context).apply {
+                orientation = VERTICAL
+                setPadding(dp(12),0,dp(8),0)
+                addView(name)
+                detail.setPadding(0,dp(4),0,0)
+                addView(detail)
+            },LinearLayout.LayoutParams(0,-2,1f))
+            addView(hour)
+        }
+    }
+    private inner class Rows : BaseAdapter() {
+        override fun getCount() = entries.size
+        override fun getItem(i:Int) = entries[i]
+        override fun getItemId(i:Int) = i.toLong()
+        override fun getView(i:Int,old:View?,parent:ViewGroup):View {
+            val r = old as? Row ?: Row()
+            val e = getItem(i)
+            r.name.text = e.name
+            r.detail.text = e.detail
+            r.hour.text = e.time
+            if (e.options.isNotEmpty()) r.logo.showChannelIcon(e.options.first())
+            else r.logo.showChannelIcon(e.detail.substringBefore(" · "),"")
+            return r
+        }
+    }
+}

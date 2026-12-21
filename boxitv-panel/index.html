@@ -102,7 +102,7 @@ code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:6px}
 <!-- PLUGINS -->
 <div class="card tab" data-tab="Plugins">
   <h2>Plugins</h2>
-  <p class="help">Accesos para Eventos deportivos desde la APK 1016. Fútbol Libre ofrece agenda y canales con visor web. Epic+ TV se abre en su aplicación Android externa y requiere instalarla una vez.</p>
+  <p class="help">Desde la APK 1018, las zonas se reproducen en Boxi. Fútbol Libre aporta la agenda. Pulsa <b>Señales</b> para asociar una lista M3U o JSON de Boxi a cada zona. Sin lista propia se usan tus canales deportivos. El catálogo protegido de Epic+ no está incluido. Usa solo enlaces públicos sin credenciales.</p>
   <button class="sm" onclick="addSports('futbol-libre')">+ Fútbol Libre</button>
   <button class="sm" onclick="addSports('epic-tv')">+ Epic+ TV</button>
   <button class="sm" onclick="$('pSec').value='eventos';$('pType').focus()">Agregar eventos deportivos</button>
@@ -338,8 +338,8 @@ function kinoSource(value){
   return {repo,raw:"https://raw.githubusercontent.com/"+repo+"/"+(m[4]||"HEAD")+"/kino-plugin.json"};
 }
 const sportsPlugins={
-  "futbol-libre":{host:"futbollibrego.org",page:"https://futbollibrego.org/",mode:"Agenda y canales · Reproducción web"},
-  "epic-tv":{host:"playlatam.site",page:"https://playlatam.site/",mode:"Abrir Epic+ TV en Android · Requiere su app externa"}
+  "futbol-libre":{host:"futbollibrego.org",page:"https://futbollibrego.org/",mode:"Agenda y señales de Boxi"},
+  "epic-tv":{host:"playlatam.site",page:"https://playlatam.site/",mode:"Zona para tus señales · Sin catálogo propio de Epic+"}
 };
 function addSports(id){
   $("pSec").value="eventos";
@@ -393,15 +393,31 @@ async function importKino(url,existing=null){
     if(!confirm(name+" · "+target.nombre+"\n"+mode+"\n"+catalog+"\n"+(old?"Reemplazar la entrada existente":"Agregar plugin")+" y dejarlo activo al publicar los cambios?"))
       return toast("Importación cancelada.");
     const plugin={...form,id:old?.id||form.id,nombre:name,tipo:"kino",proveedor:sports||(native?"animeav1":"web"),
-      seccion:section,catalogo:catalog,descripcion:mode,paquete:sports==="epic-tv"?"com.streamapp.mirror":"",activo:true};
+      seccion:section,senales:old?.senales||"",catalogo:catalog,descripcion:mode,paquete:sports==="epic-tv"?"com.streamapp.mirror":"",activo:true};
     if(old)cfg.plugins[cfg.plugins.indexOf(old)]=plugin;
     else cfg.plugins.push(plugin);
     clearPluginForm();renderPlugins();dirty();toast("Catálogo listo. Pulsa Publicar cambios para activarlo.");
   }catch(e){toast("No se importó Kino. "+e.message,8000)}
   finally{clearTimeout(timer);importingKino=false}
 }
+function zoneSignals(i){
+  const p=cfg.plugins[i];
+  const value=prompt("Enlace público a M3U o JSON de Boxi. Déjalo vacío para usar las señales deportivas de tus listas. La configuración del panel es pública.",p.senales||"");
+  if(value===null)return;
+  if(!value.trim())delete p.senales;
+  else {
+    const src=fixUrl(value.trim());
+    if(!src)return;
+    try {
+      const u=new URL(src);
+      if(!["https:","http:"].includes(u.protocol)||u.username||u.password)throw Error();
+      p.senales=u.href;
+    } catch {return toast("Usa un enlace HTTP o HTTPS público.");}
+  }
+  renderPlugins();dirty();
+}
 function renderPlugins(){
-  $("plugins").innerHTML=cfg.plugins.length?cfg.plugins.map((p,i)=>`<div class="item">${p.icono?`<img src="${esc(p.icono)}" style="width:40px;height:40px;object-fit:contain">`:""}<div class="grow"><div class="t">${esc(p.nombre)} ${p.activo===false?'<span class="tag">pausado</span>':""}</div><div class="s">${esc(p.descripcion||"")} · ${esc(p.url)}</div></div><span class="tag">${esc(p.tipo)}${p.seccion==="eventos"?" · Eventos deportivos":p.tipo==="kino"?" · "+esc(p.seccion):""}</span>${p.tipo!=="kino"&&kinoSource(p.url)?.repo.toLowerCase().includes("/kino-plugin-")?`<button class="sm" onclick="importKino(cfg.plugins[${i}].url,cfg.plugins[${i}])">Importar Kino</button>`:`<button class="sm" onclick="togglePlugin(${i})">${p.activo===false?"Activar":"Pausar"}</button>`}<button class="sm bad" onclick="removePlugin(${i})">Eliminar</button></div>`).join(""):'<p class="help">Aún no hay plugins.</p>';
+  $("plugins").innerHTML=cfg.plugins.length?cfg.plugins.map((p,i)=>`<div class="item">${p.icono?`<img src="${esc(p.icono)}" style="width:40px;height:40px;object-fit:contain">`:""}<div class="grow"><div class="t">${esc(p.nombre)} ${p.activo===false?'<span class="tag">pausado</span>':""}</div><div class="s">${esc(p.seccion==="eventos"&&p.tipo==="kino"?(p.senales?"Lista propia":"Señales de Boxi"):p.descripcion||"")} · ${esc(p.url)}</div></div><span class="tag">${esc(p.tipo)}${p.seccion==="eventos"?" · Eventos deportivos":p.tipo==="kino"?" · "+esc(p.seccion):""}</span>${p.seccion==="eventos"&&["kino","web"].includes(p.tipo)?`<button class="sm" onclick="zoneSignals(${i})">Señales</button>`:""}${p.tipo!=="kino"&&kinoSource(p.url)?.repo.toLowerCase().includes("/kino-plugin-")?`<button class="sm" onclick="importKino(cfg.plugins[${i}].url,cfg.plugins[${i}])">Importar Kino</button>`:`<button class="sm" onclick="togglePlugin(${i})">${p.activo===false?"Activar":"Pausar"}</button>`}<button class="sm bad" onclick="removePlugin(${i})">Eliminar</button></div>`).join(""):'<p class="help">Aún no hay plugins.</p>';
 }
 function pluginFrom(url,fallback){return{id:"p"+Date.now().toString(36),nombre:$("pName").value.trim()||fallback||"Plugin",tipo:$("pType").value,url,descripcion:$("pDesc").value.trim(),icono:$("pIcon").value.trim(),paquete:$("pPkg").value.trim(),seccion:$("pSec").value,activo:true}}
 function validPluginTarget(){

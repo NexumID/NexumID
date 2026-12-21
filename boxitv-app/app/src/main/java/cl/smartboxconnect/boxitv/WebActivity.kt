@@ -2,10 +2,6 @@ package cl.smartboxconnect.boxitv
 
 import android.annotation.SuppressLint
 import android.os.Bundle
-import android.content.Intent
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.CancellationException
 import android.view.KeyEvent
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -33,43 +29,12 @@ class WebActivity : AppCompatActivity() {
         w.webViewClient = WebViewClient()
         w.webChromeClient = WebChromeClient()
         setContentView(w)
-        if (!intent.getBooleanExtra("football", false)) {
-            w.loadUrl(url)
-            return
-        }
-        // El catálogo solo recibe la agenda pública. No tiene puente Android ni acceso a la red.
-        w.settings.blockNetworkLoads = true
-        w.settings.allowFileAccess = false
-        w.settings.allowContentAccess = false
-        w.settings.domStorageEnabled = false
-        w.webViewClient = object : WebViewClient() {
-            @Deprecated("Compatibilidad con Android 5")
-            override fun shouldOverrideUrlLoading(view: WebView, link: String): Boolean {
-                if (link.startsWith(SportsProvider.SITE)) {
-                    startActivity(Intent(this@WebActivity, WebActivity::class.java).putExtra("url", link))
-                }
-                return true
-            }
-        }
-        w.loadDataWithBaseURL(null, "<body style='background:#060d19;color:white'>Cargando agenda…</body>", "text/html", "utf-8", null)
-        lifecycleScope.launch {
-            try {
-                val html = SportsProvider.html(this@WebActivity, intent.getStringExtra("zone") ?: "Eventos deportivos")
-                w.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
-                w.clearHistory()
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) {
-                w.loadDataWithBaseURL(null, "<body style='background:#060d19;color:white'>No se pudo cargar la agenda.</body>", "text/html", "utf-8", null)
-                Dialogs.confirm(this@WebActivity, "Eventos deportivos", "No se pudo cargar la agenda.", "Reintentar") {
-                    recreate()
-                }
-            }
-        }
+        w.loadUrl(url)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val w = web
-        if (keyCode == KeyEvent.KEYCODE_BACK && w != null && !intent.getBooleanExtra("football", false) && w.canGoBack()) { w.goBack(); return true }
+        if (keyCode == KeyEvent.KEYCODE_BACK && w != null && w.canGoBack()) { w.goBack(); return true }
         return super.onKeyDown(keyCode, event)
     }
 

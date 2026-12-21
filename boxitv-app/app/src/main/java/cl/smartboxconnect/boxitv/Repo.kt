@@ -86,6 +86,7 @@ object Repo {
         c.listas.forEach { out.add(Src(it.url, "m3u", it.seccion)) }
         Prefs.localLists().forEach { out.add(Src(it.url, "m3u", it.seccion)) }
         c.plugins.forEach { p ->
+            if (p.seccion == "eventos" && p.isCatalog) return@forEach
             when (p.tipo) {
                 "m3u", "json" -> if (p.url.isNotEmpty()) out.add(Src(p.url, p.tipo, p.seccion))
             }
@@ -124,7 +125,7 @@ object Repo {
 
         val all = ArrayList<Channel>()
         // Canales sueltos agregados como plugin
-        config.plugins.filter { it.tipo == "canal" && it.url.isNotEmpty() }.forEach { p ->
+        config.plugins.filter { it.tipo == "canal" && it.seccion != "eventos" && it.url.isNotEmpty() }.forEach { p ->
             all.add(Channel(p.nombre, p.url, p.icono, p.descripcion.ifEmpty { "Plugins" }, "", "", null, null, mediaType = "live").also {
                 if (p.seccion.isNotEmpty() && p.seccion != "auto") { it.section = p.seccion; fixed.add(it) }
             })

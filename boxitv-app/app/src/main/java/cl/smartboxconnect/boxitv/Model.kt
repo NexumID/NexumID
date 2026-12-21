@@ -31,10 +31,12 @@ data class Plugin(
     val activo: Boolean,
     val provider: String = "",
     val catalog: String = "",
+    val signals: String = "",
+    val sourceName: String = "",
 )
 
 val Plugin.isCatalog: Boolean
-    get() = tipo == "kino" || (tipo == "web" && seccion == "eventos")
+    get() = tipo == "kino" || (seccion == "eventos" && tipo in listOf("web","m3u","json","canal"))
 
 data class Section(val id: String, val nombre: String, val claves: List<String>, val adulto: Boolean)
 data class LinkItem(val nombre: String, val url: String, val detalle: String)
@@ -107,7 +109,7 @@ class BoxiConfig(
                             type, o.optString("url").trim(),
                             if (anime) "" else o.optString("descripcion"), o.optString("icono"), o.optString("paquete"),
                             o.optString("seccion", "auto"), o.optBoolean("activo", true),
-                            o.optString("proveedor"), o.optString("catalogo")
+                            o.optString("proveedor"), o.optString("catalogo"), o.optString("senales").trim()
                         )
                     )
                 }
@@ -149,12 +151,12 @@ class BoxiConfig(
             val zones = active.filter { it.isCatalog && it.seccion == "eventos" }
                 .sortedBy { when (it.provider) { "futbol-libre" -> 0; "epic-tv" -> 1; else -> 2 } }
                 .mapIndexed { index, plugin ->
-                    val detail = when (plugin.provider) {
-                        "futbol-libre" -> "Agenda y canales"
-                        "epic-tv" -> "Aplicación externa"
-                        else -> "Catálogo deportivo"
+                    val detail = when {
+                        plugin.signals.isNotBlank() || plugin.tipo in listOf("m3u","json","canal") -> "Señales de la zona"
+                        plugin.provider == "futbol-libre" -> "Agenda y canales"
+                        else -> "Deportes de tus listas"
                     }
-                    plugin.copy(nombre = "Zona de eventos ${index + 1}", descripcion = detail)
+                    plugin.copy(sourceName = plugin.nombre, nombre = "Zona de eventos ${index + 1}", descripcion = detail)
                 }.iterator()
 
             return BoxiConfig(
