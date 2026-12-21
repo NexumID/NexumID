@@ -1,409 +1,404 @@
-<?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg">
-
+    android:background="#000000">
     <ImageView
         android:id="@+id/bgImage"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:importantForAccessibility="no"
         android:scaleType="centerCrop" />
-
     <View
         android:id="@+id/bgShade"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
-
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:paddingLeft="18dp"
-        android:paddingTop="10dp"
-        android:paddingRight="18dp"
-        android:paddingBottom="12dp">
-
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp"
+        android:paddingBottom="9dp"
+        android:paddingTop="4dp">
         <LinearLayout
             android:id="@+id/topBar"
             android:layout_width="match_parent"
-            android:layout_height="54dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
+            android:layout_height="44dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
             <ImageView
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/boxi_logo" />
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/brand"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:includeFontPadding="false"
-                    android:text="Boxi TV"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="22sp"
-                    android:textStyle="bold|italic" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:includeFontPadding="false"
-                    android:text="by Smartboxconnect"
-                    android:textColor="@color/text2"
-                    android:textSize="10sp" />
-            </LinearLayout>
-
-            <View
-                android:layout_width="1dp"
-                android:layout_height="30dp"
-                android:layout_marginStart="16dp"
-                android:layout_marginEnd="8dp"
-                android:background="#40FFFFFF" />
-
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/tabs"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:src="@drawable/boxi_logo"
+                android:alpha="0.85" />
+            <TextView
+                android:id="@+id/brand"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1" />
-
+                android:layout_height="wrap_content"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:gravity="center_vertical"
+                android:layout_weight="1"
+                android:text=" Boxi TV"
+                android:textStyle="bold|italic" />
             <ImageView
-                android:id="@+id/btnPlugins"
-                style="@style/TopIcon"
-                android:contentDescription="Plugins"
-                android:src="@drawable/ic_plugin" />
-
+                android:id="@+id/btnSearch"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:src="@drawable/ic_search"
+                android:padding="10dp"
+                android:contentDescription="Buscar"
+                android:focusable="true"
+                android:clickable="true"
+                android:nextFocusDown="@id/previewFrame" />
             <ImageView
-                android:id="@+id/btnInfo"
-                style="@style/TopIcon"
-                android:contentDescription="Ayuda, redes y donaciones"
-                android:src="@drawable/ic_info" />
-
+                android:id="@+id/btnGroup"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:src="@drawable/tv_filter"
+                android:padding="10dp"
+                android:contentDescription="Categorías y favoritos"
+                android:focusable="true"
+                android:clickable="true"
+                android:nextFocusDown="@id/previewFrame" />
+            <ImageView
+                android:id="@+id/btnHistory"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:src="@drawable/ph_clock"
+                android:padding="10dp"
+                android:contentDescription="Historial"
+                android:focusable="true"
+                android:clickable="true"
+                android:nextFocusDown="@id/previewFrame" />
             <ImageView
                 android:id="@+id/btnSettings"
-                style="@style/TopIcon"
-                android:contentDescription="Ajustes"
-                android:src="@drawable/ic_settings" />
-
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:src="@drawable/ph_person"
+                android:padding="10dp"
+                android:contentDescription="Perfil y ajustes"
+                android:focusable="true"
+                android:clickable="true"
+                android:nextFocusDown="@id/previewFrame" />
+            <ImageView
+                android:id="@+id/btnNotice"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:src="@drawable/ph_bell"
+                android:padding="10dp"
+                android:contentDescription="Avisos"
+                android:focusable="true"
+                android:clickable="true"
+                android:nextFocusDown="@id/previewFrame" />
+            <View
+                android:layout_width="1dp"
+                android:layout_height="17dp"
+                android:background="#888888"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="14dp" />
+            <ImageView
+                android:id="@+id/network"
+                android:layout_width="21dp"
+                android:layout_height="21dp"
+                android:src="@drawable/tv_wifi" />
             <TextView
                 android:id="@+id/clock"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:textColor="#FFFFFF"
+                android:textSize="18sp"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:gravity="end|center_vertical"
+                android:textStyle="bold"
                 android:layout_marginStart="12dp"
-                android:text="00:00"
-                android:textColor="#FFFFFFFF"
-                android:textSize="22sp"
-                android:textStyle="bold" />
+                android:minWidth="88dp" />
         </LinearLayout>
-
-        <View
-            android:id="@+id/topLine"
-            android:layout_width="match_parent"
-            android:layout_height="2dp"
-            android:layout_marginTop="4dp" />
-
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_marginTop="12dp"
+            android:orientation="horizontal"
             android:layout_weight="1"
-            android:orientation="horizontal">
-
-            <LinearLayout
-                android:id="@+id/leftPanel"
+            android:gravity="center_vertical">
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/tabs"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="36"
-                android:orientation="vertical"
-                android:padding="10dp">
-
+                android:layout_weight="20"
+                android:overScrollMode="never"
+                android:clipToPadding="false"
+                android:paddingEnd="7dp" />
+            <FrameLayout
+                android:id="@+id/previewFrame"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="56"
+                android:focusable="true"
+                android:clickable="true"
+                android:contentDescription="Abrir en pantalla completa"
+                android:descendantFocusability="blocksDescendants"
+                android:nextFocusUp="@id/btnSearch"
+                android:padding="2dp">
+                <androidx.media3.ui.PlayerView
+                    android:id="@+id/preview"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:focusable="false"
+                    android:clickable="false"
+                    app:resize_mode="fit"
+                    app:shutter_background_color="#FF000000"
+                    app:use_controller="false" />
+                <ImageView
+                    android:id="@+id/previewIdle"
+                    android:layout_width="76dp"
+                    android:layout_height="76dp"
+                    android:src="@drawable/boxi_logo"
+                    android:layout_gravity="center"
+                    android:alpha=".26" />
                 <LinearLayout
+                    android:id="@+id/buffering"
                     android:layout_width="match_parent"
-                    android:layout_height="46dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <LinearLayout
-                        android:id="@+id/btnGroup"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingStart="10dp"
-                        android:paddingEnd="6dp">
-
-                        <TextView
-                            android:id="@+id/groupName"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:text="Todos los canales"
-                            android:textColor="#FFFFFFFF"
-                            android:textSize="19sp"
-                            android:textStyle="bold" />
-
-                        <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:importantForAccessibility="no"
-                            android:src="@drawable/ic_drop" />
-                    </LinearLayout>
-
-                    <ImageView
-                        android:id="@+id/btnSearch"
-                        style="@style/TopIcon"
-                        android:contentDescription="Buscar"
-                        android:src="@drawable/ic_search" />
-                </LinearLayout>
-
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/groupChips"
-                    android:layout_width="match_parent"
-                    android:layout_height="44dp"
-                    android:layout_marginTop="4dp"
-                    android:clipToPadding="false" />
-
-                <View
-                    android:id="@+id/leftLine"
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginTop="6dp"
-                    android:layout_marginBottom="4dp" />
-
-                <FrameLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1">
-
-                    <androidx.recyclerview.widget.RecyclerView
-                        android:id="@+id/channelList"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:clipToPadding="false"
-                        android:paddingTop="4dp"
-                        android:paddingBottom="4dp" />
-
-                    <TextView
-                        android:id="@+id/emptyText"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center"
-                        android:gravity="center"
-                        android:padding="16dp"
-                        android:textColor="@color/text2"
-                        android:textSize="16sp"
-                        android:visibility="gone" />
-                </FrameLayout>
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="14dp"
-                android:layout_weight="64"
-                android:orientation="vertical">
-
-                <FrameLayout
-                    android:id="@+id/previewFrame"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:padding="3dp">
-
-                    <androidx.media3.ui.PlayerView
-                        android:id="@+id/preview"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:focusable="false"
-                        app:resize_mode="fit"
-                        app:shutter_background_color="#FF000000"
-                        app:use_controller="false" />
-
-                    <ImageView
-                        android:id="@+id/previewIdle"
-                        android:layout_width="120dp"
-                        android:layout_height="120dp"
-                        android:layout_gravity="center"
-                        android:alpha="0.5"
-                        android:importantForAccessibility="no"
-                        android:src="@drawable/boxi_logo" />
-
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:layout_gravity="center"
+                    android:visibility="gone">
                     <ProgressBar
                         android:id="@+id/previewLoading"
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
-                        android:layout_gravity="center"
-                        android:visibility="gone" />
-
+                        android:layout_width="62dp"
+                        android:layout_height="62dp" />
                     <TextView
-                        android:id="@+id/previewMsg"
+                        android:id="@+id/speed"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="center"
-                        android:gravity="center"
-                        android:padding="12dp"
-                        android:textColor="#FFFFFFFF"
-                        android:textSize="16sp"
-                        android:visibility="gone" />
-                </FrameLayout>
-
+                        android:textColor="#FFFFFF"
+                        android:textSize="14sp"
+                        android:maxLines="1"
+                        android:ellipsize="end"
+                        android:gravity="center_vertical"
+                        android:layout_marginTop="7dp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+                <TextView
+                    android:id="@+id/previewMsg"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp"
+                    android:maxLines="4"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:layout_gravity="center"
+                    android:visibility="gone"
+                    android:padding="16dp" />
                 <LinearLayout
                     android:id="@+id/infoPanel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
                     android:orientation="vertical"
-                    android:paddingLeft="16dp"
-                    android:paddingTop="10dp"
-                    android:paddingRight="16dp"
-                    android:paddingBottom="10dp">
-
+                    android:layout_gravity="bottom"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="9dp"
+                    android:paddingTop="19dp">
                     <LinearLayout
+                        android:id="@+id/details"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
+                        android:orientation="vertical"
+                        android:visibility="gone">
+                        <TextView
+                            android:id="@+id/infoTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textColor="#FFFFFF"
+                            android:textSize="15sp"
+                            android:maxLines="1"
+                            android:ellipsize="end"
+                            android:gravity="center_vertical"
+                            android:textStyle="bold" />
+                        <LinearLayout
+                            android:id="@+id/progressRow"
+                            android:layout_width="match_parent"
+                            android:layout_height="20dp"
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical">
+                            <TextView
+                                android:id="@+id/tStart"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textColor="#FFFFFF"
+                                android:textSize="11sp"
+                                android:maxLines="1"
+                                android:ellipsize="end"
+                                android:gravity="center_vertical" />
+                            <ProgressBar
+                                android:id="@+id/progress"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:max="1000"
+                                android:layout_marginStart="8dp"
+                                android:layout_marginEnd="8dp" style="?android:attr/progressBarStyleHorizontal" />
+                            <TextView
+                                android:id="@+id/tEnd"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textColor="#FFFFFF"
+                                android:textSize="11sp"
+                                android:maxLines="1"
+                                android:ellipsize="end"
+                                android:gravity="center_vertical" />
+                        </LinearLayout>
+                        <TextView
+                            android:id="@+id/infoNext"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textColor="#CCD5EA"
+                            android:textSize="12sp"
+                            android:maxLines="1"
+                            android:ellipsize="end"
+                            android:gravity="center_vertical" />
+                    </LinearLayout>
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical|end">
                         <TextView
                             android:id="@+id/liveBadge"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:paddingLeft="8dp"
-                            android:paddingTop="2dp"
-                            android:paddingRight="8dp"
-                            android:paddingBottom="2dp"
-                            android:text="● EN VIVO"
-                            android:textColor="#FFFFFFFF"
-                            android:textSize="14sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/infoChannel"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="12dp"
+                            android:textColor="#FFFFFF"
+                            android:textSize="10sp"
                             android:maxLines="1"
-                            android:textColor="#FFFFFFFF"
-                            android:textSize="16sp" />
-
+                            android:ellipsize="end"
+                            android:gravity="center_vertical"
+                            android:text="EN VIVO"
+                            android:padding="3dp"
+                            android:visibility="gone"
+                            android:layout_marginEnd="5dp" />
                         <TextView
                             android:id="@+id/hdBadge"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="10dp"
-                            android:paddingLeft="6dp"
-                            android:paddingRight="6dp"
-                            android:textColor="#FFFFFFFF"
-                            android:textSize="12sp"
-                            android:textStyle="bold"
-                            android:visibility="gone" />
-                    </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/infoTitle"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:text="Elige un canal"
-                        android:textColor="#FFFFFFFF"
-                        android:textSize="26sp"
-                        android:textStyle="bold" />
-
-                    <LinearLayout
-                        android:id="@+id/progressRow"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
+                            android:textColor="#FFFFFF"
+                            android:textSize="10sp"
+                            android:maxLines="1"
+                            android:ellipsize="end"
+                            android:gravity="center_vertical"
+                            android:text="HD"
+                            android:padding="3dp"
+                            android:visibility="gone"
+                            android:layout_marginEnd="5dp" />
                         <TextView
-                            android:id="@+id/tStart"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textColor="#FFFFFFFF"
-                            android:textSize="15sp" />
-
-                        <ProgressBar
-                            android:id="@+id/progress"
-                            style="@android:style/Widget.ProgressBar.Horizontal"
+                            android:id="@+id/infoChannel"
                             android:layout_width="0dp"
-                            android:layout_height="6dp"
-                            android:layout_marginStart="12dp"
-                            android:layout_marginEnd="12dp"
-                            android:layout_weight="1"
-                            android:max="1000" />
-
-                        <TextView
-                            android:id="@+id/tEnd"
-                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:textColor="#FFFFFFFF"
-                            android:textSize="15sp" />
+                            android:textColor="#FFFFFF"
+                            android:textSize="16sp"
+                            android:maxLines="1"
+                            android:ellipsize="end"
+                            android:gravity="end|center_vertical"
+                            android:textStyle="bold"
+                            android:layout_weight="1" />
+                        <ImageView
+                            android:layout_width="21dp"
+                            android:layout_height="21dp"
+                            android:src="@drawable/ph_full"
+                            android:layout_marginStart="10dp" />
                     </LinearLayout>
-
+                </LinearLayout>
+            </FrameLayout>
+            <LinearLayout
+                android:id="@+id/channelRail"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:layout_weight="24"
+                android:paddingStart="9dp">
+                <TextView
+                    android:id="@+id/groupName"
+                    android:layout_width="match_parent"
+                    android:layout_height="23dp"
+                    android:textColor="#B6BDC9"
+                    android:textSize="12sp"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:visibility="gone" />
+                <ImageView
+                    android:id="@+id/scrollUp"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:src="@drawable/ic_drop"
+                    android:rotation="180"
+                    android:layout_marginStart="16dp"
+                    android:clickable="true"
+                    android:focusable="false"
+                    android:contentDescription="Subir" />
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1">
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/channelList"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:overScrollMode="never"
+                        android:clipToPadding="false" />
                     <TextView
-                        android:id="@+id/infoNext"
+                        android:id="@+id/emptyText"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:textColor="#FFFFFF"
+                        android:textSize="14sp"
+                        android:maxLines="7"
                         android:ellipsize="end"
-                        android:maxLines="1"
-                        android:textColor="@color/text2"
-                        android:textSize="15sp" />
-                </LinearLayout>
+                        android:gravity="center"
+                        android:layout_gravity="center"
+                        android:visibility="gone"
+                        android:padding="9dp" />
+                </FrameLayout>
+                <ImageView
+                    android:id="@+id/scrollDown"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:src="@drawable/ic_drop"
+                    android:rotation="0"
+                    android:layout_marginStart="16dp"
+                    android:clickable="true"
+                    android:focusable="false"
+                    android:contentDescription="Bajar" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
-
     <LinearLayout
         android:id="@+id/loading"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@color/bg"
-        android:clickable="true"
+        android:orientation="vertical"
         android:gravity="center"
-        android:orientation="vertical">
-
-        <ImageView
-            android:layout_width="150dp"
-            android:layout_height="150dp"
-            android:importantForAccessibility="no"
-            android:src="@drawable/boxi_logo" />
-
+        android:background="#F0000000"
+        android:clickable="true">
         <ProgressBar
             android:id="@+id/loadingBar"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginTop="16dp" />
-
+            android:layout_width="48dp"
+            android:layout_height="48dp" />
         <TextView
             android:id="@+id/loadingText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="Cargando Boxi TV…"
-            android:textColor="@color/text2"
-            android:textSize="16sp" />
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:layout_marginTop="14dp" />
     </LinearLayout>
 </FrameLayout>

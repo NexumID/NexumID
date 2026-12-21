@@ -122,7 +122,7 @@ class PlayerActivity : AppCompatActivity(), BoxiPlayer.Listener {
     override fun onLoading(loading: Boolean) { }
     override fun onPlaying() {
         msg.visibility = View.GONE
-        if (Prefs.mode == "celular") Prefs.remember(current())
+        Prefs.remember(current())
     }
     override fun onFailed(message: String) {
         msg.text = message + if (Look.isTv(this)) "\n\n▲ ▼ para cambiar de canal" else ""

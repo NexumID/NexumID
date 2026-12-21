@@ -34,11 +34,11 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     private lateinit var list: RecyclerView
     private lateinit var emptyText: TextView
     private lateinit var groupName: TextView
-    private lateinit var btnGroup: View
+    private lateinit var btnGroup: ImageView
     private lateinit var btnSearch: ImageView
     private lateinit var btnSettings: ImageView
-    private lateinit var btnInfo: ImageView
-    private lateinit var btnPlugins: ImageView
+    private lateinit var btnHistory: ImageView
+    private lateinit var btnNotice: ImageView
     private lateinit var clock: TextView
     private lateinit var previewFrame: View
     private lateinit var preview: PlayerView
@@ -74,14 +74,23 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     private var phone = false
     private var mobile: PhoneUi? = null
 
-    private lateinit var chips: RecyclerView
+    private val tvTime = SimpleDateFormat("hh:mm a", Locale.US)
+    private lateinit var buffering: View
+    private lateinit var details: View
+    private lateinit var speed: TextView
+    private lateinit var network: ImageView
+    private var lastBytes = -1L
+    private var lastSample = 0L
+    private var menu = emptyList<Section>()
+    private val children = Regex("""\b(kids?|infantil(es)?|niños|disney|cartoon|nickelodeon|nick jr|discovery kids|paka paka|baby tv|boomerang)\b""", RegexOption.IGNORE_CASE)
     private var catalogs = emptyMap<String, Plugin>()
-    private var groupItems: List<String> = emptyList()
-    private val chipAdapter = ChipAdapter()
     private val chAdapter = ChannelAdapter()
     private val tabAdapter = TabAdapter()
 
     companion object {
+        private const val PICKS = "\u0000picks"
+        private const val KIDS = "\u0000kids"
+        private const val EXPLORE = "\u0000explore"
         const val ALL = "\u0000all"
         const val FAVS = "\u0000favs"
         const val SEARCH = "\u0000search"
@@ -105,20 +114,23 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         section = Prefs.lastSection
         applyStyle()
 
-        tabs.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        tabs.layoutManager = LinearLayoutManager(this)
+        tabs.itemAnimator = null
         tabs.adapter = tabAdapter
-        chips.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
-        chips.adapter = chipAdapter
-        chips.itemAnimator = null
         list.layoutManager = LinearLayoutManager(this)
         list.adapter = chAdapter
         list.itemAnimator = null
 
         btnGroup.setOnClickListener { pickGroup() }
         btnSearch.setOnClickListener { search() }
-        btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
-        btnInfo.setOnClickListener { startActivity(Intent(this, InfoActivity::class.java)) }
-        btnPlugins.setOnClickListener { startActivity(Intent(this, PluginsActivity::class.java)) }
+        btnSettings.setOnClickListener { profile() }
+        btnHistory.setOnClickListener { history() }
+        btnNotice.setOnClickListener { showNotice(true) }
+        findViewById<View>(R.id.scrollUp).setOnClickListener { page(-1) }
+        findViewById<View>(R.id.scrollDown).setOnClickListener { page(1) }
+        previewFrame.setOnFocusChangeListener { _, focused ->
+            details.visibility = if (focused || playing == null) View.VISIBLE else View.GONE
+        }
         previewFrame.setOnClickListener { playing?.let { openFull(it) } }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -189,39 +201,41 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         bgImage = findViewById(R.id.bgImage); bgShade = findViewById(R.id.bgShade)
         tabs = findViewById(R.id.tabs); list = findViewById(R.id.channelList); emptyText = findViewById(R.id.emptyText)
         groupName = findViewById(R.id.groupName); btnGroup = findViewById(R.id.btnGroup); btnSearch = findViewById(R.id.btnSearch)
-        btnSettings = findViewById(R.id.btnSettings); btnInfo = findViewById(R.id.btnInfo); btnPlugins = findViewById(R.id.btnPlugins)
+        btnSettings = findViewById(R.id.btnSettings); btnHistory = findViewById(R.id.btnHistory); btnNotice = findViewById(R.id.btnNotice)
         clock = findViewById(R.id.clock); previewFrame = findViewById(R.id.previewFrame); preview = findViewById(R.id.preview)
         previewIdle = findViewById(R.id.previewIdle); previewLoading = findViewById(R.id.previewLoading); previewMsg = findViewById(R.id.previewMsg)
         infoChannel = findViewById(R.id.infoChannel); infoTitle = findViewById(R.id.infoTitle); infoNext = findViewById(R.id.infoNext)
         liveBadge = findViewById(R.id.liveBadge); hdBadge = findViewById(R.id.hdBadge); progressRow = findViewById(R.id.progressRow)
         progress = findViewById(R.id.progress); tStart = findViewById(R.id.tStart); tEnd = findViewById(R.id.tEnd)
         loading = findViewById(R.id.loading); loadingText = findViewById(R.id.loadingText)
-        chips = findViewById(R.id.groupChips)
+        buffering = findViewById(R.id.buffering)
+        details = findViewById(R.id.details)
+        speed = findViewById(R.id.speed)
+        network = findViewById(R.id.network)
     }
 
     /** Aplica la paleta y el fondo actuales a toda la pantalla. */
     private fun applyStyle() {
         val p = Look.current()
-        Look.applyBackground(this, bgImage, bgShade)
-        findViewById<View>(R.id.topLine).background = Look.glowLine()
-        findViewById<View>(R.id.leftLine).setBackgroundColor(Look.alpha(p.accent, 70))
-        findViewById<View>(R.id.leftPanel).background = Look.card(this)
-        findViewById<View>(R.id.infoPanel).background = Look.card(this, strokeAlpha = 60)
-        findViewById<TextView>(R.id.brand).setTextColor(Color.WHITE)
-        val f = android.graphics.drawable.StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), Look.card(this@MainActivity, 16f, 255, Color.BLACK).apply { setStroke(Look.dpi(this@MainActivity, 3), p.accent) })
-            addState(intArrayOf(), Look.card(this@MainActivity, 16f, 200, Color.BLACK))
-        }
-        previewFrame.background = f
+        if (Prefs.bgMode == "panel" && Repo.config.fondoTv.isBlank()) {
+            bgImage.setImageDrawable(null)
+            bgShade.setBackgroundColor(Color.BLACK)
+        } else Look.applyBackground(this, bgImage, bgShade)
+        findViewById<View>(R.id.infoPanel).background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.TRANSPARENT, 0xcc000000.toInt()))
+        previewFrame.background = Look.focusable(this, 4f)
         liveBadge.background = Look.pill(this, Color.parseColor("#E3202F"))
         hdBadge.background = Look.outline(this, Color.WHITE)
         progress.progressTintList = ColorStateList.valueOf(p.accent)
         progress.progressBackgroundTintList = ColorStateList.valueOf(Color.argb(90, 255, 255, 255))
         listOf(previewLoading, findViewById<ProgressBar>(R.id.loadingBar)).forEach { it.indeterminateTintList = ColorStateList.valueOf(p.accent) }
-        listOf(btnSearch, btnSettings, btnInfo, btnPlugins).forEach {
-            it.background = Look.focusable(this, 21f); Look.tint(it, Color.WHITE)
+        listOf(btnSearch, btnGroup, btnSettings, btnHistory, btnNotice).forEach {
+            it.background = Look.focusable(this, 18f)
+            it.imageTintList = ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
+                intArrayOf(Color.WHITE, 0xffa6a9b1.toInt()))
         }
-        btnGroup.background = Look.focusable(this, 10f)
         chAdapter.notifyDataSetChanged()
         tabAdapter.notifyDataSetChanged()
     }
@@ -271,6 +285,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     private fun showData(first: Boolean) {
         val all = Repo.channels
         sections = Repo.config.secciones
+        menu = tvMenu()
         if (sections.none { it.id == section } || (isAdult(section) && !adultUnlocked)) section = "live"
         tabAdapter.notifyDataSetChanged()
 
@@ -283,18 +298,19 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         }
         emptyText.visibility = View.GONE
 
-        val keepUrl = playing?.url
         if (first && playing == null) {
             val last = all.firstOrNull { it.url == Prefs.lastChannelUrl }
             if (last != null && !isAdult(last.section)) { section = last.section; group = ALL }
         }
-        filter()
-        // Mantener el canal que se está viendo aunque se recarguen las listas
+        val keepUrl = playing?.url
         playing = all.firstOrNull { it.url == keepUrl } ?: playing
+        filter()
         if (first && playing == null) {
-            all.firstOrNull { it.url == Prefs.lastChannelUrl && !isAdult(it.section) }?.let { play(it) }
+            val saved = all.firstOrNull { it.url == Prefs.lastChannelUrl && !isAdult(it.section) }
+            val initial = saved ?: shown.firstOrNull { section == "live" && !isAdult(it.section) }
+            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) initial?.let { play(it) }
         }
-        focusList()
+        if (first) focusList()
     }
 
     private fun isAdult(id: String) = Repo.config.secciones.any { it.id == id && it.adulto }
@@ -310,19 +326,27 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
 
     private fun filter() {
         val vod = isVodSection(section)
-        if (playing?.let { it.section != section && (vod || isVodSection(it.section)) } == true) {
+        if (!isAdult(section)) adultUnlocked = false
+        if (playing?.let { it.section != section && (vod || isVodSection(it.section) || isAdult(it.section)) ||
+                group == KIDS && !children.containsMatchIn(it.group) && !children.containsMatchIn(it.name) } == true) {
             player?.stop()
+            player?.exo?.clearMediaItems()
             playing = null
             previewIdle.visibility = View.VISIBLE
-            previewLoading.visibility = View.GONE
+            onLoading(false)
             previewMsg.visibility = View.GONE
         }
         val inSection = Repo.channels.filter { it.section == section }
         // Categorías de la sección (en TV en vivo: Noticias, Deportes, Chile, etc.) en orden alfabético
         catalogs = Repo.config.plugins.filter { it.tipo == "kino" && it.seccion == section }
             .associateBy { "\u0000kino:" + it.id }
-        groupItems = catalogs.keys.toList() + listOf(ALL, FAVS) + inSection.map { it.group }.distinct().sortedWith(coll)
         shown = when (group) {
+            PICKS -> {
+                val fav = Prefs.favorites()
+                val recent = recentChannels().filter { it.section == "live" }
+                (inSection.filter { it.url in fav } + recent).distinctBy { it.url }
+            }
+            KIDS -> inSection.filter { children.containsMatchIn(it.group) || children.containsMatchIn(it.name) }
             ALL -> inSection
             FAVS -> { val f = Prefs.favorites(); inSection.filter { f.contains(it.url) } }
             SEARCH -> {
@@ -331,7 +355,10 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
             }
             else -> inSection.filter { it.group == group }
         }
+        groupName.visibility = if (group == ALL && !isAdult(section)) View.GONE else View.VISIBLE
         groupName.text = when (group) {
+            PICKS -> "Favoritos y recientes"
+            KIDS -> "Infantil"
             ALL -> allLabel
             FAVS -> "Favoritos"
             SEARCH -> "Buscar: $query"
@@ -363,6 +390,8 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
                 else -> "Sin resultados."
             }
         } else if (shown.isEmpty() && Repo.channels.isNotEmpty()) emptyText.text = when (group) {
+            PICKS -> "Marca un favorito con OK prolongado o reproduce un canal."
+            KIDS -> "Sin canales infantiles en esta lista."
             FAVS -> if (phone) "No tienes favoritos aquí.\nToca el corazón de un canal para agregarlo." else "No tienes favoritos aquí.\nMantén presionado OK sobre un canal para agregarlo."
             ALL -> "Todavía no hay contenido en ${sections.firstOrNull { it.id == section }?.nombre ?: "esta sección"}.\nSe agrega desde el panel de Boxi TV."
             else -> "Sin resultados."
@@ -370,17 +399,14 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         refreshInfo()
         chAdapter.notifyDataSetChanged()
         tabAdapter.notifyDataSetChanged()
-        chipAdapter.notifyDataSetChanged()
-        val gi = groupItems.indexOf(group)
-        if (gi >= 0) chips.scrollToPosition(if (group == ALL) 0 else gi)
     }
 
     private fun focusList() {
-        if (phone) { list.scrollToPosition(shown.indexOfFirst { it.url == playing?.url }.coerceAtLeast(0)); return }
-        val idx = shown.indexOfFirst { it.url == playing?.url }.coerceAtLeast(0)
-        if (shown.isEmpty()) return
-        list.scrollToPosition(idx)
-        list.post { list.findViewHolderForAdapterPosition(idx)?.itemView?.requestFocus() }
+        if (shown.isEmpty()) {
+            if (emptyText.isFocusable) emptyText.requestFocus()
+            return
+        }
+        focusAt(list, shown.indexOfFirst { it.url == playing?.url }.coerceAtLeast(0))
     }
 
     private fun openCatalog() {
@@ -399,9 +425,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
             // Anime puede tener canales M3U y catálogo a la vez. Atrás vuelve a los canales.
             if (catalogs.isNotEmpty() && (section == "anime" || shown.isEmpty())) {
                 openCatalog()
-            } else if (catalogs.isNotEmpty() && !phone) {
-                chips.post { chips.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
-            }
+            } else focusList()
         }
         if (s.adulto && !adultUnlocked) Dialogs.pin(this) { adultUnlocked = true; go() } else go()
     }
@@ -452,14 +476,36 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         startActivity(Intent(this, PlayerActivity::class.java).putExtra("url", ch.url))
     }
 
-    override fun onLoading(loading: Boolean) { previewLoading.visibility = if (loading) View.VISIBLE else View.GONE }
-    override fun onPlaying() { previewMsg.visibility = View.GONE }
+    private val meter = object : Runnable {
+        override fun run() {
+            val now = android.os.SystemClock.elapsedRealtime()
+            val bytes = android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid())
+            speed.text = if (lastBytes >= 0 && bytes >= lastBytes && now > lastSample)
+                "${(bytes-lastBytes)*1000/(now-lastSample)/1024} KB/s" else "Cargando…"
+            lastBytes = bytes
+            lastSample = now
+            ui.postDelayed(this, 1000)
+        }
+    }
+
+    override fun onLoading(loading: Boolean) {
+        ui.removeCallbacks(meter)
+        buffering.visibility = if (loading) View.VISIBLE else View.GONE
+        if (loading) { lastBytes = -1L; meter.run() }
+    }
+    override fun onPlaying() {
+        onLoading(false)
+        previewMsg.visibility = View.GONE
+        playing?.let { Prefs.remember(it) }
+    }
     override fun onFailed(message: String) {
+        onLoading(false)
         previewMsg.text = message; previewMsg.visibility = View.VISIBLE
     }
 
     private fun refreshInfo() {
-        clock.text = hhmm.format(Date())
+        if (digits.isEmpty()) clock.text = tvTime.format(Date())
+        details.visibility = if (previewFrame.hasFocus() || playing == null) View.VISIBLE else View.GONE
         val ch = playing
         if (ch == null) {
             infoChannel.text = ""
@@ -504,7 +550,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     }
 
     private val tick = object : Runnable {
-        override fun run() { refreshInfo(); ui.postDelayed(this, 20_000) }
+        override fun run() { updateNetwork(); refreshInfo(); ui.postDelayed(this, 20_000) }
     }
 
     override fun onStart() {
@@ -534,6 +580,9 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         mobile?.stop()
         if (!ready) return
         ui.removeCallbacks(tick)
+        ui.removeCallbacks(jump)
+        digits = ""
+        onLoading(false)
         player?.stop()
     }
 
@@ -543,9 +592,10 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         player?.release(); player = null
     }
 
-    private fun showNotice() {
-        val n = Repo.config.aviso ?: return
-        if (Prefs.seenNotice == n.id) return
+    private fun showNotice(manual: Boolean = false) {
+        val n = Repo.config.aviso
+        if (n == null) { if (manual) Dialogs.toast(this, "Sin avisos"); return }
+        if (!manual && Prefs.seenNotice == n.id) return
         AlertDialog.Builder(this).setTitle(n.titulo).setMessage(n.texto)
             .setPositiveButton("Entendido") { _, _ -> Prefs.seenNotice = n.id }
             .show()
@@ -568,7 +618,8 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     private fun toggleFav(ch: Channel) {
         val now = Prefs.toggleFav(ch.url)
         Dialogs.toast(this, if (now) "♥ ${ch.name} agregado a favoritos" else "${ch.name} quitado de favoritos")
-        if (group == FAVS) filter() else chAdapter.notifyItemChanged(shown.indexOf(ch))
+        if (group == FAVS || group == PICKS) filter()
+        else shown.indexOf(ch).takeIf { it >= 0 }?.let { chAdapter.notifyItemChanged(it) }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -599,11 +650,154 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         play(ch); focusList()
     }
 
+    private fun tvMenu(): List<Section> {
+        val normal = sections.filterNot { it.adulto }
+        fun shortcut(id: String, title: String) = Section(id, title, emptyList(), false)
+        return buildList {
+            normal.find { it.id == "live" }?.let { add(it.copy(nombre = "TV")) }
+            add(shortcut(PICKS, "Destacados"))
+            for (id in listOf("peliculas", "series")) normal.find { it.id == id }?.let { add(it) }
+            add(normal.find { it.id == "kids" } ?: shortcut(KIDS, "Kids"))
+            normal.find { it.id == "anime" }?.let { add(it) }
+            add(shortcut(EXPLORE, "Explorar"))
+        }
+    }
+
+    private fun activeMenu() = when {
+        group == PICKS || group == KIDS -> group
+        menu.any { it.id == section } -> section
+        else -> EXPLORE
+    }
+
+    private fun activate(s: Section) {
+        when (s.id) {
+            EXPLORE -> explore()
+            PICKS, KIDS -> {
+                section = "live"
+                Prefs.lastSection = section
+                group = s.id
+                filter()
+                focusList()
+            }
+            else -> selectSection(s)
+        }
+    }
+
+    private fun explore() {
+        val more = sections.filter { candidate -> menu.none { it.id == candidate.id } }
+        val actions = listOf("Categorías", "Favoritos", "Plugins", "Ayuda y redes", "Configuración")
+        Dialogs.choose(this, "Explorar", more.map { if (it.adulto) "🔒 " + it.nombre else it.nombre } + actions) { i ->
+            when (i - more.size) {
+                0 -> pickGroup()
+                1 -> { group = FAVS; filter(); focusList() }
+                2 -> startActivity(Intent(this, PluginsActivity::class.java))
+                3 -> startActivity(Intent(this, InfoActivity::class.java))
+                4 -> startActivity(Intent(this, SettingsActivity::class.java))
+                else -> selectSection(more[i])
+            }
+        }
+    }
+
+    private fun profile() {
+        Dialogs.choose(this, Prefs.nickname, listOf("Configuración", "Favoritos", "Historial", "Plugins", "Ayuda y redes")) {
+            when (it) {
+                0 -> startActivity(Intent(this, SettingsActivity::class.java))
+                1 -> { group = FAVS; filter(); focusList() }
+                2 -> history()
+                3 -> startActivity(Intent(this, PluginsActivity::class.java))
+                4 -> startActivity(Intent(this, InfoActivity::class.java))
+            }
+        }
+    }
+
+    private fun recentChannels(): List<Channel> {
+        val keys = Prefs.history()
+        if (keys.isEmpty()) return emptyList()
+        val visible = sections.filterNot { it.adulto }.map { it.id }.toSet()
+        val byKey = Repo.channels.filter { it.section in visible }.associateBy { Prefs.historyKey(it) }
+        return keys.mapNotNull { byKey[it] }
+    }
+
+    private fun history() {
+        val items = recentChannels()
+        if (items.isEmpty()) { Dialogs.toast(this, "Aún no tienes historial"); return }
+        Dialogs.choose(this, "Historial", items.map { it.name } + "Borrar historial") { i ->
+            if (i == items.size) {
+                Prefs.clearHistory()
+                if (group == PICKS) filter()
+            } else {
+                val ch = items[i]
+                section = ch.section
+                group = ALL
+                filter()
+                play(ch)
+                focusList()
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun updateNetwork() {
+        val manager = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val connection = try { manager.activeNetworkInfo } catch (_: SecurityException) { null }
+        val online = connection?.isConnected == true
+        val wifi = connection?.type == android.net.ConnectivityManager.TYPE_WIFI
+        network.setImageResource(if (wifi) R.drawable.tv_wifi else R.drawable.tv_network)
+        network.contentDescription = when { !online -> "Sin conexión"; wifi -> "Wi-Fi"; else -> "Red conectada" }
+        Look.tint(network, if (online) Color.WHITE else 0xffef6b70.toInt())
+    }
+
+    private fun focusAt(rv: RecyclerView, index: Int) {
+        if (index !in 0 until (rv.adapter?.itemCount ?: 0)) return
+        fun move() { rv.findViewHolderForAdapterPosition(index)?.itemView?.requestFocus() }
+        if (!rv.isLayoutRequested && rv.findViewHolderForAdapterPosition(index) != null) {
+            move()
+            return
+        }
+        rv.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, oright: Int, ob: Int) {
+                v.removeOnLayoutChangeListener(this)
+                move()
+            }
+        })
+        rv.scrollToPosition(index)
+        rv.requestLayout()
+    }
+
+    private fun page(direction: Int) {
+        if (shown.isEmpty()) return
+        val manager = list.layoutManager as LinearLayoutManager
+        val step = (manager.findLastVisibleItemPosition() - manager.findFirstVisibleItemPosition()).coerceAtLeast(1)
+        focusAt(list, (manager.findFirstVisibleItemPosition() + step * direction).coerceIn(shown.indices))
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (!ready || event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
+        val key = event.keyCode
+        val left = key == KeyEvent.KEYCODE_DPAD_LEFT
+        val right = key == KeyEvent.KEYCODE_DPAD_RIGHT
+        val up = key == KeyEvent.KEYCODE_DPAD_UP
+        val down = key == KeyEvent.KEYCODE_DPAD_DOWN
+        if (!left && !right && !up && !down) return super.dispatchKeyEvent(event)
+        val toolbar = listOf(btnSearch, btnGroup, btnHistory, btnSettings, btnNotice)
+        when {
+            (tabs.hasFocus() && right) || (list.hasFocus() && left) || (emptyText.hasFocus() && left) ->
+                previewFrame.requestFocus()
+            previewFrame.hasFocus() && left -> focusAt(tabs, menu.indexOfFirst { it.id == activeMenu() }.coerceAtLeast(0))
+            previewFrame.hasFocus() && right -> focusList()
+            previewFrame.hasFocus() && up -> btnSearch.requestFocus()
+            down && toolbar.any { it === currentFocus } -> previewFrame.requestFocus()
+            up && list.hasFocus() && list.focusedChild?.let { list.getChildAdapterPosition(it) } == 0 -> btnGroup.requestFocus()
+            up && tabs.hasFocus() && tabs.focusedChild?.let { tabs.getChildAdapterPosition(it) } == 0 -> btnSearch.requestFocus()
+            else -> return super.dispatchKeyEvent(event)
+        }
+        return true
+    }
+
     // ---------------- Adaptadores ----------------
 
     inner class ChannelAdapter : RecyclerView.Adapter<ChannelAdapter.VH>() {
         inner class VH(v: View) : RecyclerView.ViewHolder(v) {
-            val num: TextView = v.findViewById(R.id.num)
             val logo: ImageView = v.findViewById(R.id.logo)
             val name: TextView = v.findViewById(R.id.name)
             val eq: ImageView = v.findViewById(R.id.playing)
@@ -613,6 +807,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
             val v = LayoutInflater.from(parent.context).inflate(R.layout.item_channel, parent, false)
             val h = VH(v)
+            h.logo.background = Look.pill(this@MainActivity, 0xff343434.toInt(), 10f)
             v.setOnClickListener {
                 val ch = shown.getOrNull(h.bindingAdapterPosition) ?: return@setOnClickListener
                 if (playing?.url == ch.url && previewMsg.visibility != View.VISIBLE) openFull(ch) else play(ch)
@@ -631,57 +826,21 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
             val isPlaying = ch.url == playing?.url
             h.itemView.background = Look.focusable(this@MainActivity, 12f, isPlaying)
             h.itemView.isSelected = isPlaying
-            h.num.visibility = if (isVodSection(ch.section)) View.GONE else View.VISIBLE
-            h.num.text = String.format(Locale.US, "%02d", ch.number)
+            val unit = minOf(resources.configuration.screenHeightDp / 8, resources.configuration.screenWidthDp / 14).coerceIn(42, 70)
+            h.itemView.layoutParams.height = Look.dpi(this@MainActivity, unit)
+            val side = Look.dpi(this@MainActivity, (unit * .78f).toInt())
+            h.logo.layoutParams.apply { width = side; height = side }
+            h.name.textSize = if (unit < 55) 13f else 15f
             h.name.text = ch.name
-            if (ch.logo.isNotEmpty()) h.logo.load(ch.logo) { placeholder(R.drawable.ic_tv); error(R.drawable.ic_tv); size(160, 96) }
-            else h.logo.setImageResource(R.drawable.ic_tv)
+            h.itemView.contentDescription = "${ch.number} · ${ch.name}"
+            h.logo.load(ch.logo.ifBlank { null }) {
+                placeholder(R.drawable.ic_tv); fallback(R.drawable.ic_tv); error(R.drawable.ic_tv); size(160, 96)
+            }
             h.eq.visibility = if (isPlaying) View.VISIBLE else View.GONE
             Look.tint(h.eq)
             val fav = Prefs.isFav(ch.url)
-            h.fav.setImageResource(if (fav) R.drawable.ic_heart else R.drawable.ic_heart_border)
-            Look.tint(h.fav, if (fav) Look.accent else Color.WHITE)
-        }
-    }
-
-    /** Fila de categorías dentro de cada sección. */
-    inner class ChipAdapter : RecyclerView.Adapter<ChipAdapter.VH>() {
-        inner class VH(val tv: TextView) : RecyclerView.ViewHolder(tv)
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
-            val tv = TextView(parent.context).apply {
-                textSize = if (phone) 14f else 15f
-                setTextColor(Color.WHITE)
-                maxLines = 1
-                gravity = android.view.Gravity.CENTER
-                val px = Look.dpi(context, 14); setPadding(px, 0, px, 0)
-                isFocusable = true; isClickable = true
-                layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Look.dpi(context, 36)).apply {
-                    rightMargin = Look.dpi(context, 6); topMargin = Look.dpi(context, 4)
-                }
-            }
-            val h = VH(tv)
-            tv.setOnClickListener {
-                val g = groupItems.getOrNull(h.bindingAdapterPosition) ?: return@setOnClickListener
-                catalogs[g]?.let {
-                    CatalogActivity.open(this@MainActivity, it, adultUnlocked)
-                    return@setOnClickListener
-                }
-                group = g; filter(); list.scrollToPosition(0)
-            }
-            return h
-        }
-
-        override fun getItemCount() = groupItems.size
-
-        override fun onBindViewHolder(h: VH, position: Int) {
-            val g = groupItems[position]
-            val sel = g == group
-            h.tv.text = catalogs[g]?.let { "▦ " + it.nombre } ?: when (g) { ALL -> if (isVodSection(section)) "Todas" else "Todos"; FAVS -> "★ Favoritos"; else -> g }
-            h.tv.setTypeface(null, if (sel) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
-            val base = if (sel) Look.pill(this@MainActivity, Look.alpha(Look.accent, 70), 18f).apply { setStroke(Look.dpi(this@MainActivity, 1), Look.accent) }
-            else Look.outline(this@MainActivity, Color.argb(70, 255, 255, 255), 18f)
-            h.tv.background = android.graphics.drawable.LayerDrawable(arrayOf<android.graphics.drawable.Drawable>(base, Look.focusable(this@MainActivity, 18f)))
+            h.fav.visibility = if (fav) View.VISIBLE else View.GONE
+            Look.tint(h.fav, Look.accent)
         }
     }
 
@@ -695,21 +854,35 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
             val v = LayoutInflater.from(parent.context).inflate(R.layout.item_tab, parent, false)
             val h = VH(v)
-            v.setOnClickListener { sections.getOrNull(h.bindingAdapterPosition)?.let { selectSection(it) } }
+            v.setOnClickListener { menu.getOrNull(h.bindingAdapterPosition)?.let { activate(it) } }
             return h
         }
 
-        override fun getItemCount() = sections.size
+        override fun getItemCount() = menu.size
 
         override fun onBindViewHolder(h: VH, position: Int) {
-            val s = sections[position]
-            val sel = s.id == section && (group != SEARCH || isVodSection(section))
-            h.text.text = s.nombre
-            if (phone) h.text.textSize = 16f
-            h.text.setTypeface(null, if (sel) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            val s = menu[position]
+            val sel = s.id == activeMenu()
+            h.itemView.layoutParams.height = Look.dpi(this@MainActivity, ((resources.configuration.screenHeightDp - 74) / 7).coerceIn(39, 64))
+            h.text.text = s.nombre.uppercase(Locale("es", "CL"))
+            h.text.textSize = if (resources.configuration.screenWidthDp < 900) 13f else 15f
             h.line.background = if (sel) Look.glowLine() else null
-            h.lock.visibility = if (s.adulto && !adultUnlocked) View.VISIBLE else View.GONE
-            Look.tint(h.lock, Color.WHITE)
+            h.lock.setImageResource(when (s.id) {
+                "live" -> R.drawable.ph_screen
+                PICKS -> R.drawable.tv_star
+                "peliculas" -> R.drawable.tv_movie
+                "series" -> R.drawable.tv_series
+                KIDS, "kids" -> R.drawable.tv_kids
+                "anime" -> R.drawable.tv_anime
+                else -> R.drawable.tv_explore
+            })
+            fun paint(focused: Boolean) {
+                val color = when { focused -> Color.WHITE; sel -> Look.accent; else -> 0xff99999f.toInt() }
+                h.text.setTextColor(color)
+                Look.tint(h.lock, color)
+            }
+            paint(h.itemView.hasFocus())
+            h.itemView.setOnFocusChangeListener { _, focused -> paint(focused) }
             h.itemView.background = Look.focusable(this@MainActivity, 10f)
         }
     }
