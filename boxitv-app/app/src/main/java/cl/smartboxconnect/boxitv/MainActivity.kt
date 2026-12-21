@@ -408,7 +408,9 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     private fun openCatalog() {
         val options = catalogs.values.toList()
         if (options.size == 1) CatalogActivity.open(this, options.first(), adultUnlocked)
-        else if (options.isNotEmpty()) Dialogs.choose(this, "Catálogos", options.map { it.nombre }) {
+        else if (section == "eventos" && options.isNotEmpty()) {
+            SportsCards.choose(this, options) { CatalogActivity.open(this, it, adultUnlocked) }
+        } else if (options.isNotEmpty()) Dialogs.choose(this, "Catálogos", options.map { it.nombre }) {
             CatalogActivity.open(this, options[it], adultUnlocked)
         }
     }

@@ -51,17 +51,17 @@ class WebActivity : AppCompatActivity() {
                 return true
             }
         }
-        w.loadDataWithBaseURL(null, "<body style='background:#060d19;color:white'>Cargando Fútbol Libre…</body>", "text/html", "utf-8", null)
+        w.loadDataWithBaseURL(null, "<body style='background:#060d19;color:white'>Cargando agenda…</body>", "text/html", "utf-8", null)
         lifecycleScope.launch {
             try {
-                val html = SportsProvider.html(this@WebActivity)
+                val html = SportsProvider.html(this@WebActivity, intent.getStringExtra("zone") ?: "Eventos deportivos")
                 w.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
                 w.clearHistory()
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
-                Dialogs.confirm(this@WebActivity, "Fútbol Libre", "No se pudo cargar el plugin. ¿Abrir el sitio?", "Abrir") {
-                    startActivity(Intent(this@WebActivity, WebActivity::class.java).putExtra("url", SportsProvider.SITE))
-                    finish()
+                w.loadDataWithBaseURL(null, "<body style='background:#060d19;color:white'>No se pudo cargar la agenda.</body>", "text/html", "utf-8", null)
+                Dialogs.confirm(this@WebActivity, "Eventos deportivos", "No se pudo cargar la agenda.", "Reintentar") {
+                    recreate()
                 }
             }
         }

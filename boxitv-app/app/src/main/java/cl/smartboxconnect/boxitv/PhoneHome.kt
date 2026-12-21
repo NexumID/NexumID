@@ -88,9 +88,14 @@ internal class PhoneHome(private val ui:PhoneUi) {
     private fun grid() {
         val items=Repo.channels.filter { it.section==selected }
         val col=ui.line(true)
-        content.addView(col)
+        if (selected=="eventos" && items.isEmpty()) {
+            content.addView(ScrollView(a).apply { isFillViewport=true; addView(col) })
+        } else content.addView(col)
         plugins.filter { it.seccion==selected }.forEach { p ->
-            col.addView(ui.label("Abrir "+p.nombre+"  ›",17,ui.blue).apply {
+            if (selected=="eventos") {
+                col.addView(SportsCards.card(a,p) { CatalogActivity.open(a,p) },
+                    ui.lp(-1,-2).apply { setMargins(ui.dp(14),ui.dp(12),ui.dp(14),0) })
+            } else col.addView(ui.label("Abrir "+p.nombre+"  ›",17,ui.blue).apply {
                 gravity=Gravity.CENTER; setOnClickListener { CatalogActivity.open(a,p) }
             },ui.lp(-1,ui.dp(52)))
         }

@@ -26,8 +26,8 @@ internal object SportsProvider {
         }
     }
 
-    fun football(a: Activity) {
-        a.startActivity(Intent(a, WebActivity::class.java).putExtra("football", true).putExtra("url", SITE))
+    fun football(a: Activity, name: String) {
+        a.startActivity(Intent(a, WebActivity::class.java).putExtra("zone", name).putExtra("football", true).putExtra("url", SITE))
     }
 
     private fun read(url: String, limit: Long): ByteArray {
@@ -39,7 +39,7 @@ internal object SportsProvider {
         }
     }
 
-    suspend fun html(a: Activity): String = withContext(Dispatchers.IO) {
+    suspend fun html(a: Activity, zone: String): String = withContext(Dispatchers.IO) {
         val agenda = async {
             try { read("https://api.wqxag.com/diaries.json", 1024L * 1024) }
             catch (e: CancellationException) { throw e }
@@ -51,6 +51,6 @@ internal object SportsProvider {
         val script = bytes.toString(Charsets.UTF_8).replace("export async function ", "async function ")
         val data = android.util.Base64.encodeToString(agenda.await(), android.util.Base64.NO_WRAP)
         a.assets.open("football.html").bufferedReader().use { it.readText() }
-            .replace("/*PLUGIN*/", script).replace("__DATA__", data)
+            .replace("__ZONE__", android.text.TextUtils.htmlEncode(zone)).replace("/*PLUGIN*/", script).replace("__DATA__", data)
     }
 }

@@ -145,10 +145,22 @@ class BoxiConfig(
                 if (it.optBoolean("activo", true) && t.isNotBlank()) Notice(it.optString("id", t.hashCode().toString()), it.optString("titulo", "Aviso"), t) else null
             }
 
+            val active = plugins.filter { it.activo }
+            val zones = active.filter { it.isCatalog && it.seccion == "eventos" }
+                .sortedBy { when (it.provider) { "futbol-libre" -> 0; "epic-tv" -> 1; else -> 2 } }
+                .mapIndexed { index, plugin ->
+                    val detail = when (plugin.provider) {
+                        "futbol-libre" -> "Agenda y canales"
+                        "epic-tv" -> "Aplicación externa"
+                        else -> "Catálogo deportivo"
+                    }
+                    plugin.copy(nombre = "Zona de eventos ${index + 1}", descripcion = detail)
+                }.iterator()
+
             return BoxiConfig(
                 nombreApp = j.optString("nombreApp", "Boxi TV"),
                 listas = listas,
-                plugins = plugins.filter { it.activo },
+                plugins = active.map { if (it.isCatalog && it.seccion == "eventos") zones.next() else it },
                 secciones = (if (j.optJSONArray("secciones") == null) DEFAULT_SECTIONS else secciones).let { list ->
                     if (list.any { it.id == "eventos" }) list
                     else list + Section("eventos", "Eventos deportivos", emptyList(), false)

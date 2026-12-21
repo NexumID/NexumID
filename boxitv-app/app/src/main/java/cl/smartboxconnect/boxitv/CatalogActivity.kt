@@ -19,7 +19,7 @@ class CatalogActivity : Screen() {
             val section = Repo.config.secciones.find { it.id == p.seccion } ?: return
             val launch: () -> Unit = {
                 if (p.tipo == "kino" && p.provider == "epic-tv") SportsProvider.epic(a)
-                else if (p.tipo == "kino" && p.provider == "futbol-libre") SportsProvider.football(a)
+                else if (p.tipo == "kino" && p.provider == "futbol-libre") SportsProvider.football(a, p.nombre)
                 else if (p.tipo == "web" && (p.url.startsWith("https://") || p.url.startsWith("http://"))) {
                     a.startActivity(Intent(a, WebActivity::class.java).putExtra("url", p.url))
                 } else if (p.provider == "animeav1") a.startActivity(Intent(a, CatalogActivity::class.java))
