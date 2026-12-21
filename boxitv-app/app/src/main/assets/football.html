@@ -1,0 +1,38 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Fútbol Libre</title>
+<style>
+body{margin:0 5%;background:#060d19;color:white;font:16px sans-serif}header{position:sticky;top:0;background:#060d19;padding:14px 0}h1{font-size:22px;margin:0 0 12px}a,button{color:white;background:#12233b;display:block;text-decoration:none;border:0;border-radius:10px;padding:14px;margin:5px 0;font:bold 16px sans-serif}nav{display:flex;gap:6px}nav>*{font-size:14px;padding:12px;flex:1;text-align:center}a:focus,button:focus{outline:3px solid #00e4ff;background:#164e80}small{display:block;margin-top:6px;font-weight:normal;color:#93dafa}button[aria-pressed=true]{background:#1065bb}
+</style>
+<header><h1>Boxi TV · Fútbol Libre</h1><nav><button id="today" autofocus>Agenda</button><button id="tv">Canales</button><a href="https://futbollibrego.org/">Abrir sitio</a></nav></header>
+<main id="rows">Cargando agenda…</main>
+<script>
+const feed=JSON.parse(decodeURIComponent(escape(atob("__DATA__"))));
+const kino={lang:"es",config:{get:()=>String(-new Date().getTimezoneOffset()/60)},storage:{get:()=>null,set:()=>{}},
+  sleep:n=>new Promise(r=>setTimeout(r,n)),log:()=>{},error:code=>new Error(code),
+  fetch:async url=>({ok:url==="https://api.wqxag.com/diaries.json",json:()=>feed,status:503})};
+/*PLUGIN*/
+const paths={espn:"espn-1",espn2:"espn-2",espn3:"espn-3",foxsports:"fox-sports-1",foxsports2:"fox-sports-2",foxsports3:"fox-sports-3",dsports:"directv-sports-online",dsports2:"directv-sports-2",dsportsplus:"directv-sports-plus-online",liga1max:"liga-1-max",telemundo:"telemundo"};
+const target=document.getElementById("rows"), dayButton=document.getElementById("today"), channelsButton=document.getElementById("tv");
+let current=0;
+async function render(showTV){
+  const n=++current;
+  dayButton.setAttribute("aria-pressed",!showTV);channelsButton.setAttribute("aria-pressed",showTV);
+  target.textContent="Cargando…";
+  try{
+    const result=showTV?await liveChannels({categoryId:"main"}):await browse("hoy");
+    if(current!==n)return;
+    target.textContent=result.items.length?"":"Sin eventos por ahora. Puedes consultar el sitio.";
+    for(const item of result.items){
+      const path=showTV&&paths[item.id.slice(2)];
+      const link=document.createElement("a"),sub=document.createElement("small");
+      link.href="https://futbollibrego.org/"+(path?"en-vivo/"+path:showTV?"":"agenda");
+      link.textContent=item.title;
+      sub.textContent=showTV?(path?"Abrir canal ›":"Ver directorio web ›"):[item.overview,"Ver agenda web ›"].filter(Boolean).join(" · ");
+      link.appendChild(sub);target.appendChild(link);
+    }
+    window.scrollTo(0,0);
+  }catch(e){if(current===n)target.textContent="No se pudo cargar. Prueba con Abrir sitio."}
+}
+dayButton.onclick=()=>render(false);channelsButton.onclick=()=>render(true);render(false);
+</script></html>

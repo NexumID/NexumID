@@ -60,7 +60,7 @@ object Updater {
     }
 
     /** También lo usan los plugins tipo APK. */
-    fun downloadAndInstall(act: AppCompatActivity, url: String, fileName: String, checkSelf: Boolean) {
+    fun downloadAndInstall(act: AppCompatActivity, url: String, fileName: String, checkSelf: Boolean, expectedPackage: String? = null) {
         val bar = ProgressBar(act, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; isIndeterminate = true }
         val txt = TextView(act).apply { text = "Descargando…"; setTextColor(android.graphics.Color.WHITE) }
         val box = LinearLayout(act).apply {
@@ -87,11 +87,11 @@ object Updater {
             }
             dlg.dismiss()
             if (!ok) { Dialogs.toast(act, "No se pudo descargar. Intenta de nuevo."); return@launch }
-            if (checkSelf) {
+            if (checkSelf || expectedPackage != null) {
                 // Seguridad: solo instalar si es realmente Boxi TV y es más nueva
                 @Suppress("DEPRECATION")
                 val pi = act.packageManager.getPackageArchiveInfo(f.absolutePath, 0)
-                if (pi == null || pi.packageName != act.packageName) {
+                if (pi == null || pi.packageName != (expectedPackage ?: act.packageName)) {
                     Dialogs.toast(act, "El archivo descargado no es una actualización válida."); f.delete(); return@launch
                 }
             }
