@@ -24,6 +24,7 @@ class PluginsActivity : Screen() {
     }
 
     private fun typeLabel(t: String) = when (t) {
+        "kino" -> "Catálogo Kino"
         "web" -> "Página web"
         "apk" -> "Aplicación"
         "m3u" -> "Lista M3U (integrada en TV en vivo)"
@@ -42,6 +43,7 @@ class PluginsActivity : Screen() {
 
     private fun open(p: Plugin) {
         when (p.tipo) {
+            "kino" -> CatalogActivity.open(this, p)
             "web" -> startActivity(Intent(this, WebActivity::class.java).putExtra("url", p.url))
             "apk" -> {
                 val launch = if (p.paquete.isNotBlank()) packageManager.getLaunchIntentForPackage(p.paquete) else null

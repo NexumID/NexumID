@@ -74,6 +74,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     private var phone = false
 
     private lateinit var chips: RecyclerView
+    private var catalogs = emptyMap<String, Plugin>()
     private var groupItems: List<String> = emptyList()
     private val chipAdapter = ChipAdapter()
     private val chAdapter = ChannelAdapter()
@@ -274,7 +275,8 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         tabAdapter.notifyDataSetChanged()
 
         if (all.isEmpty()) {
-            shown = emptyList(); chAdapter.notifyDataSetChanged()
+            filter()
+            if (catalogs.isNotEmpty()) return
             emptyText.visibility = View.VISIBLE
             emptyText.text = "Aún no hay canales.\nAgrega listas desde el panel o en Ajustes → Mis listas."
             return
@@ -302,7 +304,9 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     private fun filter() {
         val inSection = Repo.channels.filter { it.section == section }
         // Categorías de la sección (en TV en vivo: Noticias, Deportes, Chile, etc.) en orden alfabético
-        groupItems = listOf(ALL, FAVS) + inSection.map { it.group }.distinct().sortedWith(coll)
+        catalogs = Repo.config.plugins.filter { it.tipo == "kino" && it.seccion == section }
+            .associateBy { "\u0000kino:" + it.id }
+        groupItems = catalogs.keys.toList() + listOf(ALL, FAVS) + inSection.map { it.group }.distinct().sortedWith(coll)
         shown = when (group) {
             ALL -> inSection
             FAVS -> { val f = Prefs.favorites(); inSection.filter { f.contains(it.url) } }
@@ -319,7 +323,10 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
             else -> group
         }
         emptyText.visibility = if (shown.isEmpty() && Repo.channels.isNotEmpty()) View.VISIBLE else View.GONE
-        if (shown.isEmpty() && Repo.channels.isNotEmpty()) emptyText.text = when (group) {
+        if (shown.isEmpty() && catalogs.isNotEmpty() && group == ALL) {
+            emptyText.visibility = View.VISIBLE
+            emptyText.text = "Abre un catálogo arriba para ver los títulos."
+        } else if (shown.isEmpty() && Repo.channels.isNotEmpty()) emptyText.text = when (group) {
             FAVS -> if (phone) "No tienes favoritos aquí.\nToca el corazón de un canal para agregarlo." else "No tienes favoritos aquí.\nMantén presionado OK sobre un canal para agregarlo."
             ALL -> "Todavía no hay contenido en ${sections.firstOrNull { it.id == section }?.nombre ?: "esta sección"}.\nSe agrega desde el panel de Boxi TV."
             else -> "Sin resultados."
@@ -328,7 +335,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         tabAdapter.notifyDataSetChanged()
         chipAdapter.notifyDataSetChanged()
         val gi = groupItems.indexOf(group)
-        if (gi >= 0) chips.scrollToPosition(gi)
+        if (gi >= 0) chips.scrollToPosition(if (group == ALL) 0 else gi)
     }
 
     private fun focusList() {
@@ -340,10 +347,15 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     }
 
     private fun selectSection(s: Section) {
-        val go = {
+        val go: () -> Unit = {
             section = s.id; group = ALL
             if (!s.adulto) Prefs.lastSection = s.id
             filter(); list.scrollToPosition(0)
+            if (catalogs.size == 1 && shown.isEmpty()) {
+                CatalogActivity.open(this, catalogs.values.first(), adultUnlocked)
+            } else if (catalogs.isNotEmpty() && !phone) {
+                chips.post { chips.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
+            }
         }
         if (s.adulto && !adultUnlocked) Dialogs.pin(this) { adultUnlocked = true; go() } else go()
     }
@@ -574,6 +586,10 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
             val h = VH(tv)
             tv.setOnClickListener {
                 val g = groupItems.getOrNull(h.bindingAdapterPosition) ?: return@setOnClickListener
+                catalogs[g]?.let {
+                    CatalogActivity.open(this@MainActivity, it, adultUnlocked)
+                    return@setOnClickListener
+                }
                 group = g; filter(); list.scrollToPosition(0)
             }
             return h
@@ -584,7 +600,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         override fun onBindViewHolder(h: VH, position: Int) {
             val g = groupItems[position]
             val sel = g == group
-            h.tv.text = when (g) { ALL -> "Todos"; FAVS -> "★ Favoritos"; else -> g }
+            h.tv.text = catalogs[g]?.let { "▦ " + it.nombre } ?: when (g) { ALL -> "Todos"; FAVS -> "★ Favoritos"; else -> g }
             h.tv.setTypeface(null, if (sel) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
             val base = if (sel) Look.pill(this@MainActivity, Look.alpha(Look.accent, 70), 18f).apply { setStroke(Look.dpi(this@MainActivity, 1), Look.accent) }
             else Look.outline(this@MainActivity, Color.argb(70, 255, 255, 255), 18f)

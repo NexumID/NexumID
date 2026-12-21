@@ -1,0 +1,159 @@
+package cl.smartboxconnect.boxitv
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Color
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.*
+import androidx.lifecycle.lifecycleScope
+import coil.load
+import kotlinx.coroutines.*
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Request
+
+class CatalogActivity : Screen() {
+    companion object {
+        fun open(a: Activity, p: Plugin, unlocked: Boolean = false) {
+            val section = Repo.config.secciones.find { it.id == p.seccion } ?: return
+            val launch: () -> Unit = {
+                if (p.provider == "animeav1") a.startActivity(Intent(a, CatalogActivity::class.java))
+                else if (p.catalog.startsWith("https://")) {
+                    a.startActivity(Intent(a, WebActivity::class.java).putExtra("url", p.catalog))
+                } else Dialogs.toast(a, "Falta el enlace del catálogo.")
+            }
+            if (section.adulto && !unlocked) Dialogs.pin(a) { launch() } else launch()
+        }
+    }
+
+    private val slug by lazy { intent.getStringExtra("slug").orEmpty() }
+    private var query = ""
+    private var page = 1
+    private var pages = 1
+    private var items = emptyList<AnimeCatalog.Item>()
+    private var job: Job? = null
+    private lateinit var grid: GridView
+    private lateinit var status: TextView
+    private lateinit var prev: TextView
+    private lateinit var next: TextView
+    private lateinit var retry: TextView
+
+    override fun screenTitle() = "AnimeAV1"
+
+    override fun build() {
+        val bar = LinearLayout(this)
+        body.addView(bar)
+        fun action(name: String, click: () -> Unit) = TextView(this).apply {
+            text = name
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = Look.focusable(this@CatalogActivity, 10f)
+            isFocusable = true
+            setOnClickListener { click() }
+            bar.addView(this, LinearLayout.LayoutParams(0, dp(48), 1f))
+        }
+        action("Volver") { finish() }
+        if (slug.isBlank()) {
+            action("Buscar") {
+                Dialogs.input(this, "Buscar anime", "Vacío para ver todo", query) {
+                    query = it.trim()
+                    loadPage(1)
+                }
+            }
+        }
+        prev = action("‹ Ant.") { if (page > 1) loadPage(page-1) }
+        next = action("Sig. ›") { if (page < pages) loadPage(page+1) }
+        retry = action("Reintentar") { loadPage(page) }
+        status = label(body, "", 15f, Look.accent)
+        grid = GridView(this).apply {
+            numColumns = GridView.AUTO_FIT
+            columnWidth = dp(if (isPhone()) 104 else 136)
+            horizontalSpacing = dp(6)
+            verticalSpacing = dp(6)
+            selector = Look.pill(this@CatalogActivity, Look.alpha(Look.accent, 170), 10f)
+            adapter = Cards()
+            setOnItemClickListener { _, _, pos, _ ->
+                val item = items.getOrNull(pos) ?: return@setOnItemClickListener
+                if (item.episode == 0) {
+                    startActivity(Intent(context, CatalogActivity::class.java)
+                        .putExtra("slug", item.slug).putExtra("title", item.title))
+                } else {
+                    val url = "${AnimeCatalog.BASE}/media/$slug/${item.episode}"
+                    startActivity(Intent(context, WebActivity::class.java).putExtra("url", url))
+                }
+            }
+        }
+        body.addView(grid, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        loadPage(1)
+    }
+
+    private fun loadPage(number: Int) {
+        job?.cancel()
+        page = number
+        grid.visibility = View.GONE
+        prev.visibility = View.GONE
+        next.visibility = View.GONE
+        retry.visibility = View.GONE
+        status.text = "Cargando…"
+        job = lifecycleScope.launch {
+            try {
+                val url = AnimeCatalog.BASE.toHttpUrl().newBuilder().apply {
+                    if (slug.isEmpty()) {
+                        addPathSegments("catalogo/__data.json")
+                        if (query.isNotEmpty()) addQueryParameter("search", query)
+                        if (number > 1) addQueryParameter("page", number.toString())
+                    } else addPathSegment("media").addPathSegment(slug).addPathSegment("__data.json")
+                }.build()
+                val result = withContext(Dispatchers.IO) {
+                    val req = Request.Builder().url(url).header("Accept", "application/json").build()
+                    Net.client.newCall(req).execute().use { response ->
+                        check(response.isSuccessful)
+                        val source = checkNotNull(response.body).source()
+                        check(!source.request(2L * 1024 * 1024))
+                        AnimeCatalog.parse(source.readUtf8(), slug)
+                    }
+                }
+                pages = result.pages
+                items = result.items
+                if (page > 1) prev.visibility = View.VISIBLE
+                if (page < pages) next.visibility = View.VISIBLE
+                status.text = when {
+                    items.isEmpty() -> if (slug.isEmpty()) "Sin resultados" else "Sin episodios disponibles"
+                    slug.isNotEmpty() -> intent.getStringExtra("title").orEmpty() + " · Los episodios se abren en la web"
+                    else -> "${query.ifBlank { "Catálogo" }} · Página $page de $pages"
+                }
+                (grid.adapter as Cards).notifyDataSetChanged()
+                grid.visibility = View.VISIBLE
+                grid.setSelection(0)
+                if (!isPhone() && items.isNotEmpty()) grid.requestFocus()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                status.text = "No se pudo leer el catálogo de AnimeAV1."
+                retry.visibility = View.VISIBLE
+                if (page > 1) prev.visibility = View.VISIBLE
+                retry.requestFocus()
+            }
+        }
+    }
+
+    private inner class Cards : BaseAdapter() {
+        override fun getCount() = items.size
+        override fun getItem(position: Int) = items[position]
+        override fun getItemId(position: Int) = position.toLong()
+        override fun getView(position: Int, recycled: View?, parent: ViewGroup): View {
+            val card = recycled as? LinearLayout ?: column().apply {
+                setPadding(dp(5), dp(5), dp(5), dp(5))
+                addView(ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP },
+                    LinearLayout.LayoutParams(MATCH, dp(if (slug.isEmpty()) 155 else 78)))
+                label(this, "", 14f, Color.WHITE).apply { setLines(2) }
+            }
+            val item = getItem(position)
+            (card.getChildAt(0) as ImageView).load(item.image) { size(300, 440) }
+            (card.getChildAt(1) as TextView).text = item.title
+            return card
+        }
+    }
+}

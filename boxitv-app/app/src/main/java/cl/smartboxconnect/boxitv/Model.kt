@@ -21,13 +21,15 @@ data class ListSource(val nombre: String, val url: String, val seccion: String =
 data class Plugin(
     val id: String,
     val nombre: String,
-    val tipo: String,          // m3u | epg | json | canal | web | apk
+    val tipo: String,          // m3u | epg | json | canal | web | apk | kino
     val url: String,
     val descripcion: String,
     val icono: String,
     val paquete: String,       // para tipo apk: nombre del paquete (para abrirla si ya está instalada)
     val seccion: String,
     val activo: Boolean,
+    val provider: String = "",
+    val catalog: String = "",
 )
 
 data class Section(val id: String, val nombre: String, val claves: List<String>, val adulto: Boolean)
@@ -98,7 +100,8 @@ class BoxiConfig(
                             o.optString("id", "p$i"), o.optString("nombre", "Plugin"),
                             o.optString("tipo", "web").lowercase(), o.optString("url").trim(),
                             o.optString("descripcion"), o.optString("icono"), o.optString("paquete"),
-                            o.optString("seccion", "auto"), o.optBoolean("activo", true)
+                            o.optString("seccion", "auto"), o.optBoolean("activo", true),
+                            o.optString("proveedor"), o.optString("catalogo")
                         )
                     )
                 }
