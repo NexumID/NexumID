@@ -13,6 +13,7 @@
 --ink:light-dark(#1b2233,#e7edf9);--mute:light-dark(#687288,#8994ae);--margin:light-dark(#f0a7a7,#6b2d3b);--blue:light-dark(#2a62ff,#5b95ff);--neon:light-dark(#0a9fd0,#38e1ff);--red:light-dark(#d93a3f,#ff6b6f);--soft:light-dark(#eef2fb,#18213a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
@@ -149,6 +150,11 @@ h3.sec small{font:500 13px Inter,sans-serif;color:var(--mute)}
 .srow{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule)}
 .srow>div{flex:1}.srow b{font-size:15px}.srow small{display:block;font-size:13px;color:var(--mute)}
 .sd{width:12px;height:12px;border-radius:50%;flex:none}.sd.ok{background:#16a34a}.sd.no{background:var(--red)}.sd.mid{background:#e08a00}
+.ssel{border:1.5px solid var(--rule);background:var(--paper);border-radius:10px;padding:8px 10px;font-size:15px;min-height:42px;color:var(--ink)}
+.srange{flex:1;max-width:55%;accent-color:var(--blue);height:32px}
+.sw{appearance:none;width:50px;height:30px;border-radius:15px;background:var(--dot);position:relative;flex:none;cursor:pointer;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .2s}
+.sw:checked{background:var(--blue)}.sw:checked::after{left:23px}
 .hint2{font-size:13px;color:var(--mute);margin:10px 0 6px}
 .spanel .chip{margin-top:8px}
 .blank{text-align:center;color:var(--mute);padding:14px 0;font:20px "Patrick Hand",cursive}
@@ -239,6 +245,9 @@ form{background:var(--paper);width:100%;max-width:560px;border-radius:18px 18px 
     <option value="no">No se repite</option><option value="d">Cada día</option><option value="w">Cada semana</option><option value="m">Cada mes</option><option value="y">Cada año</option>
    </select></label>
   </div>
+  <label class="f apponly">Cómo avisar<select name="sonido">
+   <option value="alarma">Alarma: suena hasta que la apagues</option><option value="notif">Notificación normal</option>
+  </select></label>
   <label class="f" data-for="cita">Lugar<input name="place" maxlength="140" placeholder="Dirección, consulta, oficina…"></label>
  </div>
  <div class="lbl" data-for="cita tarea rec">Categoría</div>
@@ -340,7 +349,7 @@ function nativeSync(){if(!APP)return;const now=Date.now(),out=[];
   let d=rep(it)?nextFrom(it,today()):it.date;
   if(f<=now&&rep(it)&&!it.snooze){d=step(d,it.repeat);f=when(it,d).getTime()-it.remind*6e4}
   if(f<=now)continue;
-  out.push({id:it.id,title:it.title,text:[dayLabel(d)+(it.time?' a las '+it.time:''),it.place].filter(Boolean).join(' · '),at:f})}
+  out.push({id:it.id,alarm:it.sonido!=='notif',title:it.title,text:[dayLabel(d)+(it.time?' a las '+it.time:''),it.place].filter(Boolean).join(' · '),at:f})}
  try{Android.setAlarms(JSON.stringify(out))}catch{}}
 
 /* ---------- estado de vista ---------- */
@@ -446,10 +455,27 @@ function appPanel(){const s=appStat();if(!s)return'';
   r(s.notif&&s.channel,'Notificaciones','Permitidas','Están bloqueadas: por eso no te llega nada','notif','Permitir')+
   r(s.exact,'Alarmas a la hora exacta','Permitidas','Sin esto el aviso puede llegar tarde','exact','Permitir')+
   r(s.battery,'Ahorro de batería','La app no se detiene','El teléfono puede cerrar la app y perder los avisos','battery','Quitar límite')+
+  r(s.fullscreen!==false,'Pantalla de alarma','Aparece sobre el bloqueo','Sin esto la alarma suena pero no se muestra la pantalla grande','fullscreen','Permitir')+
+  r(s.alarmVol!==0,'Volumen de alarmas del teléfono','Activado','Está en 0: la alarma no se escucharía','sound','Subir volumen')+
   '<div class="srow"><span class="sd '+(s.count?'ok':'mid')+'"></span><div><b>'+s.count+' aviso'+(s.count===1?'':'s')+' programado'+(s.count===1?'':'s')+'</b><small>'+(s.next?'El próximo suena '+esc(fmtAt(s.next)):'Crea uno con “Recuérdame…”')+'</small></div></div>'+
   (oem?'<p class="hint2">En '+esc(s.maker)+' revisa también en los ajustes de la app: <b>Inicio automático</b> activado y <b>Batería: sin restricciones</b>.</p><button class="chip" data-fix="app">Abrir ajustes de la app</button> ':'')+
-  '<button class="chip pri" data-fix="test">Probar: aviso en 10 segundos</button></div>'}
-window.onAppResume=()=>{nativeSync();if(!S.classList.contains('open'))render()};
+  '<button class="chip pri" data-fix="test">Probar: alarma en 10 segundos</button></div>'+soundPanel()}
+function soundPanel(){let s;try{s=JSON.parse(Android.getSettings())}catch{return''}
+ const sel=(k,opts,suf)=>'<select data-set="'+k+'" class="ssel">'+opts.map(o=>'<option value="'+o+'"'+(o==s[k]?' selected':'')+'>'+o+' '+suf+'</option>').join('')+'</select>';
+ const tg=(k,t,d)=>'<label class="srow"><div><b>'+t+'</b><small>'+d+'</small></div><input type="checkbox" class="sw" data-set="'+k+'"'+(s[k]?' checked':'')+'></label>';
+ return'<h3 class="sec">Sonido de alarma</h3><div class="spanel">'+
+  '<div class="srow"><span class="sd ok"></span><div><b>'+esc(s.name||'Alarma del teléfono')+'</b><small>Tono actual</small></div><button class="chip pri" data-snd="play">Escuchar</button></div>'+
+  '<div class="chips" style="justify-content:flex-start;margin:10px 0 4px"><button class="chip" data-snd="system">Tonos del teléfono</button><button class="chip" data-snd="file">Canción o audio…</button>'+(s.uri?'<button class="chip" data-snd="reset">Volver al predeterminado</button>':'')+'</div>'+
+  '<label class="srow"><div><b>Volumen</b><small id="volv">'+s.volume+'%</small></div><input type="range" class="srange" min="10" max="100" step="5" value="'+s.volume+'" data-set="volume" aria-label="Volumen de la alarma"></label>'+
+  tg('ramp','Subir de a poco','Empieza suave y sube en unos 15 segundos')+
+  tg('vibrate','Vibrar','Vibra mientras suena')+
+  '<div class="srow"><div><b>Suena durante</b><small>Si no la apagas, se detiene sola</small></div>'+sel('minutes',[1,3,5,10],'min')+'</div>'+
+  '<div class="srow" style="border:0"><div><b>Posponer</b><small>Botón de la pantalla de alarma</small></div>'+sel('snooze',[5,10,15,30],'min')+'</div></div>'}
+function applyNative(){if(!APP||!Android.takeEvents)return;let ev=[];try{ev=JSON.parse(Android.takeEvents())}catch{}
+ for(const e of ev){const it=items.get(e.id);if(!it)continue;shown.add(e.id);
+  if(e.a==='snooze')put({...it,snooze:e.at},true);
+  else if(e.a==='fired'){if(it.snooze)put({...it,snooze:0,alerted:!rep(it)},true);else ack(it,false)}}}
+window.onAppResume=()=>{applyNative();nativeSync();if(!S.classList.contains('open'))render()};
 
 /* ---------- NOTAS ---------- */
 function not(){return'<input class="srch" id="srch" type="search" placeholder="Buscar en notas y en toda la agenda…" aria-label="Buscar" value="'+esc(q)+'"><div id="nlist"></div>'}
@@ -469,13 +495,13 @@ function fillNotes(){
 const F=$('#form'),S=$('#sheet');let editing=null;
 $('#cats').innerHTML=Object.entries(CATS).map(([k,[n,c]])=>'<label style="--c:'+c+'"><input type="radio" name="cat" value="'+k+'"><span class="dot"></span>'+n+'</label>').join('');
 $('#ncol').innerHTML=Object.entries(NC).map(([k,c])=>'<label style="--n:'+c+'" aria-label="Color '+k+'"><input type="radio" name="color" value="'+k+'"></label>').join('');
-function syncKind(){const k=F.kind.value;for(const el of F.querySelectorAll('[data-for]'))el.hidden=!el.dataset.for.split(' ').includes(k)}
+function syncKind(){const k=F.kind.value;for(const el of F.querySelectorAll('[data-for]'))el.hidden=!el.dataset.for.split(' ').includes(k);if(!APP)for(const el of F.querySelectorAll('.apponly'))el.hidden=true}
 F.addEventListener('change',e=>{if(e.target.name==='kind'){syncKind();if(!editing&&e.target.value==='tarea')F.remind.value='-1';if(!editing&&e.target.value==='rec'&&F.remind.value==='-1')F.remind.value='0'}});
 function open(it,def){editing=it||null;F.reset();
  const v=it||Object.assign({kind:'cita',date:cur,remind:30,repeat:'no',cat:'per',color:'ama'},def);
  F.kind.value=v.kind;F.title.value=v.title||'';F.date.value=v.date||'';F.time.value=v.time||'';
  F.remind.value=String(v.remind??-1);if(!F.remind.value)F.remind.value='30';F.repeat.value=v.repeat||'no';F.place.value=v.place||'';F.notes.value=v.notes||'';F.pinned.checked=!!v.pinned;
- F.cat.value=v.cat||'per';F.color.value=v.color||'ama';
+ F.cat.value=v.cat||'per';F.color.value=v.color||'ama';F.sonido.value=v.sonido||'alarma';
  $('#ftitle').textContent=it?'Editar':'Anotar';$('#borrar').hidden=!it;
  $('#bdone').hidden=!(it&&isEv(it));$('#bdone').textContent=it&&it.done?'Reabrir':'Marcar hecho';
  $('#ics').hidden=!(it&&isEv(it)&&it.date&&dl);
@@ -485,7 +511,7 @@ window.cerrarHoja=()=>{if(S.classList.contains('open')){close();return true}retu
 $('#x').onclick=close;S.addEventListener('click',e=>{if(e.target===S)close()});
 F.addEventListener('submit',e=>{e.preventDefault();unlock();
  const old=editing,it=old?{...old}:{id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),created:Date.now(),done:false};
- Object.assign(it,{kind:F.kind.value,title:F.title.value.trim(),date:F.date.value,time:F.time.value,remind:+F.remind.value,repeat:F.repeat.value,place:F.place.value.trim(),notes:F.notes.value.trim(),pinned:F.pinned.checked,cat:F.cat.value||'per',color:F.color.value||'ama'});
+ Object.assign(it,{kind:F.kind.value,title:F.title.value.trim(),date:F.date.value,time:F.time.value,remind:+F.remind.value,repeat:F.repeat.value,place:F.place.value.trim(),notes:F.notes.value.trim(),pinned:F.pinned.checked,cat:F.cat.value||'per',color:F.color.value||'ama',sonido:F.sonido.value||'alarma'});
  if(!it.title)return;
  if(it.kind==='nota'){it.remind=-1;it.repeat='no';it.date='';it.time=''}
  if(it.kind==='rec'&&!it.date)it.date=today();
@@ -531,10 +557,12 @@ function saveText(id,base,text){const it=items.get(id);
  put(Object.assign(it?{...it}:{id,created:Date.now(),...base},{notes:text}),true)}
 let tmr;
 $('#view').addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.set==='volume'){const v=$('#volv');if(v)v.textContent=t.value+'%'}
  if(t.id==='srch'){q=t.value.trim().toLowerCase();fillNotes()}
  if(t.id==='dnote'){clearTimeout(tmr);const s=cur;tmr=setTimeout(()=>saveText('d'+s.replace(/-/g,''),{kind:'dia',date:s,title:'Notas del día'},t.value),600)}
  if(t.id==='wgoal'){clearTimeout(tmr);const w=t.dataset.wk;tmr=setTimeout(()=>saveText('w'+w.replace(/-/g,''),{kind:'dia',date:w,title:'Metas de la semana'},t.value),600)}});
-$('#view').addEventListener('change',e=>{if(e.target.id==='jump'&&e.target.value){cur=e.target.value;render(true);turn(0)}});
+$('#view').addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.set;
+ if(k&&APP){try{Android.setSetting(k,String(e.target.type==='checkbox'?e.target.checked:e.target.value))}catch{};if(k==='volume')try{Android.preview()}catch{};e.target.blur();return}if(e.target.id==='jump'&&e.target.value){cur=e.target.value;render(true);turn(0)}});
 $('#view').addEventListener('focusout',()=>setTimeout(()=>{if(pend&&!busy()){clearTimeout(tmr);const a=$('#dnote')||$('#wgoal');if(a)a.dispatchEvent(new Event('input'));setTimeout(()=>render(),650)}},0));
 $('#view').addEventListener('keydown',e=>{if(e.key!=='Enter')return;
  if(e.target.id==='qtask'){const v=e.target.value.trim();if(!v)return;e.preventDefault();
@@ -556,7 +584,8 @@ $('#view').addEventListener('click',e=>{unlock();const b=e.target.closest('butto
  else if(D.snz){const it=items.get(D.snz),f=fireAt(it);put({...it,snooze:Math.max(f||0,Date.now())+36e5});toast('Pospuesto 1 hora')}
  else if(D.tmr){const it=items.get(D.tmr);put({...it,date:addD(today(),1),alerted:false,snooze:0});toast('Movido a mañana')}
  else if(D.new)open(null,{kind:'nota'});
- else if(D.fix){if(D.fix==='test'){try{Android.test();toast('Bloquea el teléfono: en 10 segundos debería sonar')}catch{toast('No se pudo programar la prueba')}}else try{Android.fix(D.fix)}catch{}}
+ else if(D.snd){try{if(D.snd==='play'){Android.preview();toast('Sonando 6 segundos')}else if(D.snd==='reset'){Android.setSetting('uri','');render(true);toast('Tono predeterminado')}else Android.pick(D.snd)}catch{}}
+ else if(D.fix){if(D.fix==='test'){try{Android.test();toast('Bloquea el teléfono: en 10 segundos sonará la alarma')}catch{toast('No se pudo programar la prueba')}}else try{Android.fix(D.fix)}catch{}}
  else if(b.id==='test'){beep();toast(ac?'Así suena el aviso':'Toca de nuevo para activar el sonido')}});
 /* deslizar para cambiar de día */
 let tx=0,ty=0;
@@ -576,7 +605,7 @@ $('#fab').onclick=()=>{unlock();
 let ac=null;const shown=new Set();
 function unlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}}
 function beep(){if(!ac)return;try{const t=ac.currentTime;[0,.22,.44,.9,1.12,1.34].forEach((o,k)=>{const g=ac.createGain(),s=ac.createOscillator();s.frequency.value=k%3===2?1175:880;g.gain.setValueAtTime(.0001,t+o);g.gain.exponentialRampToValueAtTime(.3,t+o+.02);g.gain.exponentialRampToValueAtTime(.0001,t+o+.18);s.connect(g).connect(ac.destination);s.start(t+o);s.stop(t+o+.2)})}catch{}}
-function check(){const now=Date.now();
+function check(){if(APP)return;const now=Date.now();
  for(const it of items.values()){const f=fireAt(it);
   if(f===null||now<f||now-f>72e5||shown.has(it.id))continue;
   shown.add(it.id);beep();try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch{}
@@ -592,7 +621,7 @@ setTimeout(check,1500);
 /* ---------- general ---------- */
 let tt;function toast(m,bt,fn){$('#tmsg').textContent=m;const b=$('#tbtn');b.hidden=!bt;b.textContent=bt||'';b.onclick=()=>{fn&&fn();$('#toast').classList.remove('on')};$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),bt?6000:2800)}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
-estado();render(true);nativeSync();
+estado();applyNative();render(true);nativeSync();
 }
 </script>
 </body>

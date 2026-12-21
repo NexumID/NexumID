@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.RingtoneManager
 import android.os.Build
 import android.os.PowerManager
@@ -37,7 +38,12 @@ object Alarms {
     /** Programa un aviso de prueba que pasa por el mismo camino que los reales. */
     fun test(ctx: Context) {
         val at = System.currentTimeMillis() + 10_000
-        set(ctx, at, intent(ctx, "prueba", "Aviso de prueba", "Si ves esto, los recordatorios funcionan"))
+        set(ctx, at, intent(ctx, "prueba", "Alarma de prueba", "Si suena, los recordatorios funcionan", true))
+    }
+
+    /** Vuelve a programar una alarma pospuesta desde la pantalla de alarma. */
+    fun snooze(ctx: Context, id: String, title: String, text: String, at: Long) {
+        set(ctx, at, intent(ctx, id, title, text, true))
     }
 
     fun status(ctx: Context): JSONObject {
@@ -62,6 +68,8 @@ object Alarms {
             .put("battery", pm.isIgnoringBatteryOptimizations(ctx.packageName))
             .put("count", count)
             .put("next", next)
+            .put("fullscreen", Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent())
+            .put("alarmVol", ctx.getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM))
             .put("maker", Build.MANUFACTURER ?: "")
             .put("sdk", Build.VERSION.SDK_INT)
     }
@@ -86,12 +94,13 @@ object Alarms {
 
     private fun parse(s: String?): JSONArray = try { JSONArray(s ?: "[]") } catch (e: Exception) { JSONArray() }
 
-    private fun intent(ctx: Context, id: String, title: String, text: String): PendingIntent {
+    private fun intent(ctx: Context, id: String, title: String, text: String, alarm: Boolean): PendingIntent {
         val i = Intent(ctx, ReminderReceiver::class.java)
             .setAction("com.miagenda.app.AVISO.$id")
             .putExtra("id", id)
             .putExtra("title", title)
             .putExtra("text", text)
+            .putExtra("alarm", alarm)
         return PendingIntent.getBroadcast(
             ctx, id.hashCode(), i,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -102,7 +111,7 @@ object Alarms {
         val am = ctx.getSystemService(AlarmManager::class.java)
         for (k in 0 until list.length()) {
             val o = list.optJSONObject(k) ?: continue
-            am.cancel(intent(ctx, o.optString("id"), o.optString("title"), o.optString("text")))
+            am.cancel(intent(ctx, o.optString("id"), o.optString("title"), o.optString("text"), true))
         }
     }
 
@@ -112,7 +121,7 @@ object Alarms {
             val o = list.optJSONObject(k) ?: continue
             val at = o.optLong("at")
             if (at <= now) continue
-            set(ctx, at, intent(ctx, o.optString("id"), o.optString("title"), o.optString("text")))
+            set(ctx, at, intent(ctx, o.optString("id"), o.optString("title"), o.optString("text"), o.optBoolean("alarm", true)))
         }
     }
 
