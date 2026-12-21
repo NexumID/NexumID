@@ -25,8 +25,7 @@
             android:name=".MainActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             android:exported="true"
-            android:launchMode="singleTask"
-            android:screenOrientation="sensorLandscape">
+            android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -38,9 +37,9 @@
             android:name=".PlayerActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             android:screenOrientation="sensorLandscape" />
-        <activity android:name=".SettingsActivity" android:screenOrientation="sensorLandscape" />
-        <activity android:name=".InfoActivity" android:screenOrientation="sensorLandscape" />
-        <activity android:name=".PluginsActivity" android:screenOrientation="sensorLandscape" />
+        <activity android:name=".SettingsActivity" />
+        <activity android:name=".InfoActivity" />
+        <activity android:name=".PluginsActivity" />
         <activity
             android:name=".WebActivity"
             android:configChanges="orientation|screenSize|keyboardHidden" />

@@ -16,6 +16,10 @@ object Prefs {
     private fun str(k: String, d: String = "") = sp.getString(k, d) ?: d
     private fun put(k: String, v: String) = sp.edit().putString(k, v).apply()
 
+    /** "" = todavía no se eligió (se pregunta al primer arranque) | tv | celular */
+    var mode: String get() = str("mode"); set(v) = put("mode", v)
+    var needsRecreate: Boolean get() = sp.getBoolean("recreate", false); set(v) = sp.edit().putBoolean("recreate", v).apply()
+
     /** "" = usar la paleta que manda el panel */
     var paletteId: String get() = str("palette"); set(v) = put("palette", v)
 

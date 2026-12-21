@@ -33,6 +33,7 @@ abstract class Screen : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Look.fullscreen(this)
+        Look.orientation(this)
         val root = FrameLayout(this)
         bg = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         shade = View(this)
@@ -40,7 +41,7 @@ abstract class Screen : AppCompatActivity() {
         root.addView(shade, FrameLayout.LayoutParams(MATCH, MATCH))
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(28), dp(16), dp(28), dp(16))
+            if (isPhone()) setPadding(dp(12), dp(10), dp(12), dp(10)) else setPadding(dp(28), dp(16), dp(28), dp(16))
         }
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         header.addView(ImageView(this).apply { setImageResource(R.drawable.boxi_logo) }, LinearLayout.LayoutParams(dp(42), dp(42)))
@@ -62,6 +63,8 @@ abstract class Screen : AppCompatActivity() {
         super.onResume()
         Look.fullscreen(this)
     }
+
+    protected fun isPhone() = !Look.isTv(this)
 
     abstract fun screenTitle(): String
     abstract fun build()

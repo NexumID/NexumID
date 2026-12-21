@@ -15,19 +15,27 @@ class InfoActivity : Screen() {
     override fun screenTitle() = "Ayuda · Redes · Donaciones"
 
     override fun build() {
-        val h = LinearLayout(this)
-        val left = column()
+        val phone = isPhone()
+        val h = LinearLayout(this).apply { orientation = if (phone) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL }
+        val left = if (phone) LinearLayout(this) else column()
         content = column()
-        h.addView(left, LinearLayout.LayoutParams(dp(250), MATCH))
-        h.addView(scroll(content).apply { background = Look.card(this@InfoActivity); setPadding(dp(18), dp(14), dp(18), dp(14)) },
-            LinearLayout.LayoutParams(0, MATCH, 1f).apply { leftMargin = dp(16) })
+        if (phone) {
+            h.addView(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(left) }, LinearLayout.LayoutParams(MATCH, WRAP))
+            h.addView(scroll(content).apply { background = Look.card(this@InfoActivity); setPadding(dp(12), dp(10), dp(12), dp(10)) },
+                LinearLayout.LayoutParams(MATCH, 0, 1f).apply { topMargin = dp(8) })
+        } else {
+            h.addView(left, LinearLayout.LayoutParams(dp(250), MATCH))
+            h.addView(scroll(content).apply { background = Look.card(this@InfoActivity); setPadding(dp(18), dp(14), dp(18), dp(14)) },
+                LinearLayout.LayoutParams(0, MATCH, 1f).apply { leftMargin = dp(16) })
+        }
         body.addView(h, LinearLayout.LayoutParams(MATCH, MATCH))
 
         val icons = listOf(R.drawable.ic_info, R.drawable.ic_tv, R.drawable.ic_heart, R.drawable.ic_settings)
         tabs.forEachIndexed { i, t ->
-            val r = row(left, t, "", icons[i]) { show(i) }
+            val r = row(left, t, "", if (phone) 0 else icons[i]) { show(i) }
+            if (phone) (r.layoutParams as LinearLayout.LayoutParams).apply { width = WRAP; rightMargin = dp(6) }
             r.setOnFocusChangeListener { _, f -> if (f) show(i) }
-            if (i == 0) r.post { r.requestFocus() }
+            if (i == 0 && !phone) r.post { r.requestFocus() }
         }
         show(0)
     }
@@ -80,14 +88,14 @@ class InfoActivity : Screen() {
                 setOnClickListener { openLink(l.url) }
             }
             if (l.url.isNotBlank()) {
-                qr(l.url, dp(120))?.let { bmp ->
+                if (!isPhone()) qr(l.url, dp(120))?.let { bmp ->
                     r.addView(ImageView(this).apply { setImageBitmap(bmp) }, LinearLayout.LayoutParams(dp(120), dp(120)).apply { rightMargin = dp(16) })
                 }
             }
             val t = column()
             t.addView(TextView(this).apply { text = l.nombre; textSize = 20f; setTextColor(Color.WHITE); setTypeface(null, android.graphics.Typeface.BOLD) })
             if (l.detalle.isNotBlank()) t.addView(TextView(this).apply { text = l.detalle; textSize = 15f; setTextColor(Color.WHITE); setLineSpacing(0f, 1.2f) })
-            if (l.url.isNotBlank()) t.addView(TextView(this).apply { text = "Escanea el código o presiona OK para abrir"; textSize = 13f; setTextColor(Look.accent) })
+            if (l.url.isNotBlank()) t.addView(TextView(this).apply { text = if (isPhone()) "Toca para abrir" else "Escanea el código o presiona OK para abrir"; textSize = 13f; setTextColor(Look.accent) })
             r.addView(t, LinearLayout.LayoutParams(0, WRAP, 1f))
             content.addView(r, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(10) })
         }

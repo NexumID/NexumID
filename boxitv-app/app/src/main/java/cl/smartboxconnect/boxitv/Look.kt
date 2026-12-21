@@ -62,7 +62,14 @@ object Look {
     fun dp(ctx: Context, v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.resources.displayMetrics)
     fun dpi(ctx: Context, v: Int) = dp(ctx, v.toFloat()).toInt()
 
-    fun isTv(ctx: Context): Boolean {
+    /** Modo elegido por el usuario; si aún no elige, se detecta el equipo. */
+    fun isTv(ctx: Context): Boolean = when (Prefs.mode) {
+        "tv" -> true
+        "celular" -> false
+        else -> detectTv(ctx)
+    }
+
+    fun detectTv(ctx: Context): Boolean {
         val ui = ctx.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
         if (ui?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION) return true
         val pm = ctx.packageManager
@@ -138,6 +145,12 @@ object Look {
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(Color.argb(170, 0, 4, 12), Color.argb(110, 0, 4, 12), Color.argb(190, 0, 4, 12))
         )
+    }
+
+    /** TV: siempre horizontal. Celular: libre (vertical u horizontal). */
+    fun orientation(act: Activity) {
+        act.requestedOrientation = if (isTv(act)) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
 
     fun fullscreen(act: Activity) {

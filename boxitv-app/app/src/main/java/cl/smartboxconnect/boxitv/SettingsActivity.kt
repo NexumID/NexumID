@@ -25,6 +25,13 @@ class SettingsActivity : Screen() {
         val p = Look.current()
 
         label(c, "APARIENCIA", 13f, Look.accent, true)
+        row(c, "Modo de uso", if (Look.isTv(this)) "TV o TV Box (control remoto)" else "Celular o tablet (táctil)", if (Look.isTv(this)) R.drawable.ic_tv else R.drawable.ic_phone) {
+            Dialogs.choose(this, "¿Dónde usas Boxi TV?", listOf("TV o TV Box", "Celular o tablet"), if (Look.isTv(this)) 0 else 1) { w ->
+                Prefs.mode = if (w == 0) "tv" else "celular"
+                Prefs.needsRecreate = true
+                restyle()
+            }
+        }
         row(c, "Paleta de colores", if (Prefs.paletteId.isEmpty()) "La del panel (${p.nombre})" else p.nombre, R.drawable.ic_settings) { choosePalette() }
         row(c, "Fondo de pantalla", bgLabel(), R.drawable.ic_tv) { chooseBackground() }
 

@@ -70,6 +70,8 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     private var adultUnlocked = false
     private var digits = ""
     private var lastBack = 0L
+    private var ready = false
+    private var phone = false
 
     private val chAdapter = ChannelAdapter()
     private val tabAdapter = TabAdapter()
@@ -83,8 +85,17 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Look.fullscreen(this)
-        setContentView(R.layout.activity_main)
+        if (Prefs.mode.isEmpty()) { askMode(); return }
+        phone = Prefs.mode == "celular"
+        requestedOrientation = if (phone) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        setContentView(if (phone) R.layout.activity_main_phone else R.layout.activity_main)
         bind()
+        if (phone) {
+            // Vista previa 16:9 a todo el ancho
+            val w = resources.displayMetrics.widthPixels - Look.dpi(this, 20)
+            previewFrame.layoutParams = previewFrame.layoutParams.apply { height = w * 9 / 16 }
+        }
 
         Repo.loadCachedConfig()
         section = Prefs.lastSection
@@ -107,7 +118,64 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
             override fun handleOnBackPressed() = onBack()
         })
 
+        ready = true
         startLoading()
+    }
+
+    /** Primer arranque: se pregunta UNA sola vez dónde se usará la app. */
+    private fun askMode() {
+        val root = android.widget.FrameLayout(this)
+        root.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(Look.current().bgTop, Look.current().bgBottom))
+        val narrow = resources.configuration.screenWidthDp < 600
+        val col = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            val p = Look.dpi(this@MainActivity, 24); setPadding(p, p, p, p)
+        }
+        col.addView(ImageView(this).apply { setImageResource(R.drawable.boxi_logo) },
+            android.widget.LinearLayout.LayoutParams(Look.dpi(this, 110), Look.dpi(this, 110)))
+        col.addView(TextView(this).apply {
+            text = "¿Dónde vas a usar Boxi TV?"; textSize = 26f; setTextColor(Color.WHITE)
+            setTypeface(null, android.graphics.Typeface.BOLD); gravity = android.view.Gravity.CENTER
+            setPadding(0, Look.dpi(this@MainActivity, 12), 0, Look.dpi(this@MainActivity, 4))
+        })
+        col.addView(TextView(this).apply {
+            text = "Te lo preguntamos solo esta vez. Puedes cambiarlo después en Ajustes."
+            textSize = 15f; setTextColor(Color.parseColor("#FFA9BCD0")); gravity = android.view.Gravity.CENTER
+        })
+        val row = android.widget.LinearLayout(this).apply {
+            orientation = if (narrow) android.widget.LinearLayout.VERTICAL else android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER
+            setPadding(0, Look.dpi(this@MainActivity, 20), 0, 0)
+        }
+        fun card(icon: Int, title: String, sub: String, mode: String): View {
+            val c = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+                val p = Look.dpi(this@MainActivity, 18); setPadding(p, p, p, p)
+                background = android.graphics.drawable.LayerDrawable(arrayOf<android.graphics.drawable.Drawable>(
+                    Look.card(this@MainActivity, 20f, 120), Look.focusable(this@MainActivity, 20f)))
+                isFocusable = true; isClickable = true
+                setOnClickListener { Prefs.mode = mode; recreate() }
+            }
+            c.addView(ImageView(this).apply { setImageResource(icon); Look.tint(this) },
+                android.widget.LinearLayout.LayoutParams(Look.dpi(this, 64), Look.dpi(this, 64)))
+            c.addView(TextView(this).apply { text = title; textSize = 21f; setTextColor(Color.WHITE); setTypeface(null, android.graphics.Typeface.BOLD); gravity = android.view.Gravity.CENTER })
+            c.addView(TextView(this).apply { text = sub; textSize = 14f; setTextColor(Color.parseColor("#FFA9BCD0")); gravity = android.view.Gravity.CENTER })
+            val lp = if (narrow) android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+            else android.widget.LinearLayout.LayoutParams(Look.dpi(this, 280), android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+            val m = Look.dpi(this, 10); lp.setMargins(m, m, m, m)
+            row.addView(c, lp)
+            return c
+        }
+        val tv = card(R.drawable.ic_tv, "TV o TV Box", "Se maneja con el control remoto", "tv")
+        val cel = card(R.drawable.ic_phone, "Celular o tablet", "Se maneja con el dedo", "celular")
+        col.addView(row)
+        val sc = android.widget.ScrollView(this).apply { isFillViewport = true; addView(col) }
+        root.addView(sc)
+        setContentView(root)
+        (if (Look.detectTv(this)) tv else cel).requestFocus()
     }
 
     private fun bind() {
@@ -194,7 +262,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
 
     private fun showData(first: Boolean) {
         val all = Repo.channels
-        sections = Repo.config.secciones.filter { s -> s.id == "live" || all.any { it.section == s.id } }
+        sections = Repo.config.secciones
         if (sections.none { it.id == section } || (isAdult(section) && !adultUnlocked)) section = "live"
         tabAdapter.notifyDataSetChanged()
 
@@ -240,12 +308,17 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
             else -> group
         }
         emptyText.visibility = if (shown.isEmpty() && Repo.channels.isNotEmpty()) View.VISIBLE else View.GONE
-        if (shown.isEmpty() && Repo.channels.isNotEmpty()) emptyText.text = if (group == FAVS) "No tienes favoritos aquí.\nMantén presionado OK sobre un canal para agregarlo." else "Sin resultados."
+        if (shown.isEmpty() && Repo.channels.isNotEmpty()) emptyText.text = when (group) {
+            FAVS -> if (phone) "No tienes favoritos aquí.\nToca el corazón de un canal para agregarlo." else "No tienes favoritos aquí.\nMantén presionado OK sobre un canal para agregarlo."
+            ALL -> "Todavía no hay contenido en ${sections.firstOrNull { it.id == section }?.nombre ?: "esta sección"}.\nSe agrega desde el panel de Boxi TV."
+            else -> "Sin resultados."
+        }
         chAdapter.notifyDataSetChanged()
         tabAdapter.notifyDataSetChanged()
     }
 
     private fun focusList() {
+        if (phone) { list.scrollToPosition(shown.indexOfFirst { it.url == playing?.url }.coerceAtLeast(0)); return }
         val idx = shown.indexOfFirst { it.url == playing?.url }.coerceAtLeast(0)
         if (shown.isEmpty()) return
         list.scrollToPosition(idx)
@@ -308,7 +381,8 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         val ch = playing
         if (ch == null) {
             infoChannel.text = ""; infoTitle.text = "Elige un canal"; progressRow.visibility = View.GONE
-            infoNext.text = "Usa ▲ ▼ para recorrer la lista y OK para ver. OK otra vez: pantalla completa."
+            infoNext.text = if (phone) "Toca un canal para verlo. Tócalo otra vez para pantalla completa."
+            else "Usa ▲ ▼ para recorrer la lista y OK para ver. OK otra vez: pantalla completa."
             liveBadge.visibility = View.GONE; hdBadge.visibility = View.GONE
             return
         }
@@ -338,6 +412,8 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     override fun onStart() {
         super.onStart()
         Look.fullscreen(this)
+        if (!ready) return
+        if (Prefs.needsRecreate) { Prefs.needsRecreate = false; recreate(); return }
         if (Prefs.needsRestyle) { Prefs.needsRestyle = false; applyStyle() }
         if (Prefs.needsReload) { Prefs.needsReload = false; reloadLists() }
         // Volver de pantalla completa: seguir con el último canal visto
@@ -356,6 +432,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
 
     override fun onStop() {
         super.onStop()
+        if (!ready) return
         ui.removeCallbacks(tick)
         player?.stop()
     }
@@ -394,6 +471,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (!ready) return super.onKeyDown(keyCode, event)
         if (keyCode == KeyEvent.KEYCODE_MENU) {
             focusedChannel()?.let { toggleFav(it); return true }
         }
@@ -484,6 +562,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
             val s = sections[position]
             val sel = s.id == section && group != SEARCH
             h.text.text = s.nombre
+            if (phone) h.text.textSize = 16f
             h.text.setTypeface(null, if (sel) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
             h.line.background = if (sel) Look.glowLine() else null
             h.lock.visibility = if (s.adulto && !adultUnlocked) View.VISIBLE else View.GONE
