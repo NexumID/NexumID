@@ -1,0 +1,39 @@
+{
+  "nombreApp": "Boxi TV",
+  "paleta": "cian",
+  "secciones": [
+    {
+      "id": "live",
+      "nombre": "TV en vivo",
+      "claves": [],
+      "adulto": false
+    },
+    {
+      "id": "anime",
+      "nombre": "Anime",
+      "claves": [
+        "anime",
+        "animes",
+        "crunchyroll",
+        "otaku"
+      ],
+      "adulto": false
+    }
+  ],
+  "listas": [],
+  "plugins": [
+    {
+      "id": "pmxx2yq5c",
+      "nombre": "AnimeAV1",
+      "tipo": "kino",
+      "url": "https://raw.githubusercontent.com/cuentademo051092/kino-plugin-animeav1/HEAD/kino-plugin.json",
+      "descripcion": "Catálogo nativo y episodios en visor web",
+      "icono": "",
+      "paquete": "",
+      "seccion": "anime",
+      "activo": true,
+      "proveedor": "animeav1",
+      "catalogo": "https://animeav1.com/catalogo"
+    }
+  ]
+}
