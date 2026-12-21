@@ -39,7 +39,7 @@ class CatalogActivity : Screen() {
     private lateinit var next: TextView
     private lateinit var retry: TextView
 
-    override fun screenTitle() = "AnimeAV1"
+    override fun screenTitle() = "Anime"
 
     override fun build() {
         val bar = LinearLayout(this)
@@ -132,13 +132,13 @@ class CatalogActivity : Screen() {
                 throw e
             } catch (e: Exception) {
                 val cause = when (e) {
-                    is java.net.UnknownHostException -> "No se encontró animeav1.com"
+                    is java.net.UnknownHostException -> "No se encontró el servidor de Anime"
                     is java.net.SocketTimeoutException -> "Se agotó el tiempo de espera"
                     is javax.net.ssl.SSLException -> "Falló la conexión segura"
                     is java.io.IOException -> e.message?.takeIf { it.matches(Regex("HTTP [0-9]{3}")) } ?: "Error de conexión"
                     else -> "Formato de datos inesperado"
                 }
-                status.text = "AnimeAV1 · $cause"
+                status.text = "Anime · $cause"
                 retry.visibility = View.VISIBLE
                 if (page > 1) prev.visibility = View.VISIBLE
                 retry.requestFocus()

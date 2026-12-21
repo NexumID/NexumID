@@ -376,10 +376,6 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
             // Anime puede tener canales M3U y catálogo a la vez. Atrás vuelve a los canales.
             if (catalogs.isNotEmpty() && (section == "anime" || shown.isEmpty())) {
                 openCatalog()
-            } else if (section == "anime" && catalogs.isEmpty() && BuildConfig.TEST_CATALOG) {
-                Dialogs.confirm(this, "AnimeAV1", "El panel no entregó un catálogo activo. ¿Abrir AnimeAV1 solo para esta prueba?", "Probar") {
-                    startActivity(Intent(this, CatalogActivity::class.java))
-                }
             } else if (catalogs.isNotEmpty() && !phone) {
                 chips.post { chips.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
             }

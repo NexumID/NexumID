@@ -95,11 +95,13 @@ class BoxiConfig(
             j.optJSONArray("plugins")?.let { a ->
                 for (i in 0 until a.length()) {
                     val o = a.optJSONObject(i) ?: continue
+                    val type = o.optString("tipo", "web").lowercase()
+                    val anime = type == "kino" && o.optString("proveedor") == "animeav1"
                     plugins.add(
                         Plugin(
-                            o.optString("id", "p$i"), o.optString("nombre", "Plugin"),
-                            o.optString("tipo", "web").lowercase(), o.optString("url").trim(),
-                            o.optString("descripcion"), o.optString("icono"), o.optString("paquete"),
+                            o.optString("id", "p$i"), if (anime) "Anime" else o.optString("nombre", "Plugin"),
+                            type, o.optString("url").trim(),
+                            if (anime) "" else o.optString("descripcion"), o.optString("icono"), o.optString("paquete"),
                             o.optString("seccion", "auto"), o.optBoolean("activo", true),
                             o.optString("proveedor"), o.optString("catalogo")
                         )

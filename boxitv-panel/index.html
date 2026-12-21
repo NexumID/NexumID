@@ -368,8 +368,8 @@ async function importKino(url,existing=null){
     const old=cfg.plugins.find(p=>kinoSource(p.url)?.repo.toLowerCase()===src.repo.toLowerCase()||
       (native&&p.tipo==="kino"&&p.proveedor==="animeav1"));
     if(existing&&existing!==old)throw Error("La lista cambió. Vuelve a intentarlo.");
-    const name=existing||form.nombre==="Plugin"?m.name:form.nombre;
-    const mode=native?"Catálogo nativo y episodios en visor web":"Solo catálogo web";
+    const name=native?"Anime":(existing||form.nombre==="Plugin"?m.name:form.nombre);
+    const mode=native?"AnimeAV1 · Catálogo nativo y episodios en visor web":"Solo catálogo web";
     if(!confirm(name+" · "+target.nombre+"\n"+mode+"\n"+catalog+"\n"+(old?"Reemplazar la entrada existente":"Agregar plugin")+" y dejarlo activo al publicar los cambios?"))
       return toast("Importación cancelada.");
     const plugin={...form,id:old?.id||form.id,nombre:name,tipo:"kino",proveedor:native?"animeav1":"web",

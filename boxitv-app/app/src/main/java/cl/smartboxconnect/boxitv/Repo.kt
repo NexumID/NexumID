@@ -24,6 +24,14 @@ object Repo {
     fun updateUrl() = Prefs.updateUrlOverride.ifEmpty { BuildConfig.UPDATE_URL }
 
     fun loadCachedConfig() {
+        // Retirar solo el servidor temporal usado en la prueba 1007.
+        val source = Prefs.configUrlOverride.trim().substringBefore('?').trimEnd('/')
+        if (source == "https://nexumid.cl/boxitv/anime.json" ||
+            source == "https://raw.githubusercontent.com/NexumID/NexumID/main/boxitv/anime.json") {
+            Prefs.configUrlOverride = ""
+            Prefs.cachedConfig = ""
+            config = BoxiConfig.empty()
+        }
         val c = Prefs.cachedConfig
         if (c.isNotEmpty()) try { config = BoxiConfig.parse(c) } catch (_: Exception) { }
     }

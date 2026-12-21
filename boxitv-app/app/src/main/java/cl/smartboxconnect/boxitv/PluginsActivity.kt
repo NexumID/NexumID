@@ -12,23 +12,15 @@ class PluginsActivity : Screen() {
         val c = column()
         body.addView(scroll(c), LinearLayout.LayoutParams(MATCH, MATCH))
         val plugins = Repo.config.plugins
-        if (BuildConfig.TEST_CATALOG && plugins.none { it.tipo == "kino" && it.provider == "animeav1" }) {
-            val reason = if (Repo.panelUpdated) "Sin activar en el panel" else "Panel sin actualizar"
-            val test = row(c, "Probar AnimeAV1", "$reason · Acceso local de prueba", R.drawable.ic_plugin) {
-                val launch: () -> Unit = { startActivity(Intent(this, CatalogActivity::class.java)) }
-                if (Repo.config.secciones.any { it.id == "anime" && it.adulto }) Dialogs.pin(this, launch)
-                else launch()
-            }
-            test.post { test.requestFocus() }
-            if (plugins.isEmpty()) return
-        }
         if (plugins.isEmpty()) {
             label(c, "Todavía no hay plugins. Se agregan desde el panel de Boxi TV (enlace o archivo) y aparecen aquí solos.", 17f)
             return
         }
         var first = true
         plugins.forEach { p ->
-            val r = row(c, p.nombre, typeLabel(p.tipo) + if (p.descripcion.isNotBlank()) " · " + p.descripcion else "", icon(p.tipo)) { open(p) }
+            val sub = if (p.tipo == "kino" && p.provider == "animeav1") ""
+                else typeLabel(p.tipo) + if (p.descripcion.isNotBlank()) " · " + p.descripcion else ""
+            val r = row(c, p.nombre, sub, icon(p.tipo)) { open(p) }
             if (first) { r.post { r.requestFocus() }; first = false }
         }
     }
