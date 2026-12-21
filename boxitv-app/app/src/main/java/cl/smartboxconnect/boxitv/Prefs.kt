@@ -48,6 +48,19 @@ object Prefs {
     var needsReload: Boolean get() = sp.getBoolean("reload", false); set(v) = sp.edit().putBoolean("reload", v).apply()
     var needsRestyle: Boolean get() = sp.getBoolean("restyle", false); set(v) = sp.edit().putBoolean("restyle", v).apply()
 
+    var nickname: String get() = str("phoneNickname", "Mi perfil"); set(v) = put("phoneNickname", v)
+    var audioLang: String get() = str("phoneAudio"); set(v) = put("phoneAudio", v)
+    var textLang: String get() = str("phoneSub"); set(v) = put("phoneSub", v)
+
+    // Solo identificadores locales. Evita duplicar enlaces de las listas en el historial.
+    fun history(): List<String> = str("phoneHistory").split(',').filter { it.isNotEmpty() }
+    fun historyKey(ch: Channel) = java.util.UUID.nameUUIDFromBytes(ch.url.toByteArray()).toString()
+    fun remember(ch: Channel) {
+        if (Repo.config.secciones.none { it.id == ch.section && !it.adulto }) return
+        put("phoneHistory", (listOf(historyKey(ch)) + history()).distinct().take(40).joinToString(","))
+    }
+    fun clearHistory() = put("phoneHistory", "")
+
     // ---------- Favoritos ----------
     fun favorites(): Set<String> = sp.getStringSet("favs", emptySet())?.toSet() ?: emptySet()
     fun isFav(url: String) = favorites().contains(url)

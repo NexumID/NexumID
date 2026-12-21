@@ -51,6 +51,13 @@ class BoxiPlayer(private val ctx: Context, private val listener: Listener) {
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
         exo = ExoPlayer.Builder(ctx, renderers).setLoadControl(load).build()
+        if (Prefs.mode == "celular") {
+            val tracks = exo.trackSelectionParameters.buildUpon()
+            if (Prefs.audioLang.isNotEmpty()) tracks.setPreferredAudioLanguage(Prefs.audioLang)
+            if (Prefs.textLang == "off") tracks.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            else if (Prefs.textLang.isNotEmpty()) tracks.setPreferredTextLanguage(Prefs.textLang)
+            exo.trackSelectionParameters = tracks.build()
+        }
         exo.playWhenReady = true
         exo.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {

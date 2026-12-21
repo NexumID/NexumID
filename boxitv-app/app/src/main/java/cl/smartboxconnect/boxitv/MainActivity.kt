@@ -72,6 +72,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     private var lastBack = 0L
     private var ready = false
     private var phone = false
+    private var mobile: PhoneUi? = null
 
     private lateinit var chips: RecyclerView
     private var catalogs = emptyMap<String, Plugin>()
@@ -93,13 +94,12 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         phone = Prefs.mode == "celular"
         requestedOrientation = if (phone) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
         else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        setContentView(if (phone) R.layout.activity_main_phone else R.layout.activity_main)
-        bind()
         if (phone) {
-            // Vista previa 16:9 a todo el ancho
-            val w = resources.displayMetrics.widthPixels - Look.dpi(this, 20)
-            previewFrame.layoutParams = previewFrame.layoutParams.apply { height = w * 9 / 16 }
+            mobile = PhoneUi(this).also { it.build() }
+            return
         }
+        setContentView(R.layout.activity_main)
+        bind()
 
         Repo.loadCachedConfig()
         section = Prefs.lastSection
@@ -509,6 +509,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
 
     override fun onStart() {
         super.onStart()
+        mobile?.let { it.start(); return }
         Look.fullscreen(this)
         if (!ready) return
         if (Prefs.needsRecreate) { Prefs.needsRecreate = false; recreate(); return }
@@ -530,12 +531,14 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
 
     override fun onStop() {
         super.onStop()
+        mobile?.stop()
         if (!ready) return
         ui.removeCallbacks(tick)
         player?.stop()
     }
 
     override fun onDestroy() {
+        mobile?.release()
         super.onDestroy()
         player?.release(); player = null
     }

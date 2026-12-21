@@ -62,6 +62,7 @@ class PlayerActivity : AppCompatActivity(), BoxiPlayer.Listener {
 
     private fun playIndex() {
         val ch = current()
+        if (Prefs.mode == "celular") Prefs.remember(ch)
         Prefs.lastChannelUrl = ch.url
         msg.visibility = View.GONE
         player.play(ch)
