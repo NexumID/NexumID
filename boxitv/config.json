@@ -17,6 +17,12 @@
       "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/boxitv/listas/mxx2r3tz_para_boxi_TV_2_.m3u",
       "seccion": "auto",
       "activo": true
+    },
+    {
+      "nombre": "boxiTV(+18)",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/boxitv/listas/mxx3i2ts_boxiTV_18_.m3u",
+      "seccion": "auto",
+      "activo": true
     }
   ],
   "plugins": [
