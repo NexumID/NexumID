@@ -357,6 +357,23 @@
       "tamano": "9.6 MB",
       "sha256": "86d71f134241c8355051622b01c6fadc85a182e9ff205bddc4d642c07a9af5bf",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/icono-512-png.png?v=1797820336993"
+    },
+    {
+      "id": "epictv-1",
+      "nombre": "EpicTV (1)",
+      "version": "7.36",
+      "descripcion": "",
+      "categoria": "Otras",
+      "plataforma": "movil",
+      "paquete": "com.streamapp.mirror",
+      "destacada": true,
+      "actualizado": "2026-12-20",
+      "versionCode": 188,
+      "archivo": "EpicTV-1.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/EpicTV-1.apk?v=86d71f134241",
+      "tamano": "9.6 MB",
+      "sha256": "86d71f134241c8355051622b01c6fadc85a182e9ff205bddc4d642c07a9af5bf",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/epictv-1.png?v=1797820407123"
     }
   ],
   "soporte": {
