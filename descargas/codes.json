@@ -1,35 +1,5 @@
 [
   {
-    "name": "EpicTV-tele",
-    "file": "EpicTV-tele.apk",
-    "path": "descargas/EpicTV-tele.apk",
-    "url": "https://nexumid.cl/descargas/EpicTV-tele.apk",
-    "raw": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/EpicTV-tele.apk",
-    "size": 17879690,
-    "date": "2026-12-20",
-    "code": ""
-  },
-  {
-    "name": "EpicTV-1",
-    "file": "EpicTV-1.apk",
-    "path": "descargas/EpicTV-1.apk",
-    "url": "https://nexumid.cl/descargas/EpicTV-1.apk",
-    "raw": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/EpicTV-1.apk",
-    "size": 10036428,
-    "date": "2026-12-20",
-    "code": ""
-  },
-  {
-    "name": "icono-512.png",
-    "file": "icono-512.png.apk",
-    "path": "descargas/icono-512.png.apk",
-    "url": "https://nexumid.cl/descargas/icono-512.png.apk",
-    "raw": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/icono-512.png.apk",
-    "size": 10036428,
-    "date": "2026-12-20",
-    "code": ""
-  },
-  {
     "name": "KawaiiAnimes",
     "file": "KawaiiAnimes.apk",
     "path": "descargas/KawaiiAnimes.apk",
@@ -37,7 +7,7 @@
     "raw": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/KawaiiAnimes.apk",
     "size": 26400692,
     "date": "2026-12-20",
-    "code": "9887158"
+    "code": ""
   },
   {
     "name": "AK47-Sports-SBC",
@@ -227,7 +197,7 @@
     "raw": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/vpnSBC-LAB10-Universal.apk",
     "size": 38452138,
     "date": "2026-12-16",
-    "code": ""
+    "code": "7273215"
   },
   {
     "name": "YouTube-premium-tv",
