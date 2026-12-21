@@ -268,6 +268,12 @@ async function upload(input,folder){
 }
 const ownPath=url=>{const p=raw("");return url&&url.startsWith(p)?url.slice(p.length):null};
 
+function fixUrl(u){
+  let m=u.match(/^https:\/\/github\.com\/([^/]+)\/([^/]+)\/(?:blob|raw)\/(.+)$/);
+  if(m)return "https://raw.githubusercontent.com/"+m[1]+"/"+m[2]+"/"+m[3];
+  if(/^https:\/\/github\.com\/[^/]+\/[^/]+\/?$/.test(u)){toast("Ese enlace es una página de GitHub, no un archivo. Abre el archivo .m3u en GitHub y copia el enlace de 'Raw'.",8000);return null}
+  return u;
+}
 // ---------- Sesión ----------
 function logout(){localStorage.removeItem("boxiPanel");location.reload()}
 async function connect(){
@@ -280,7 +286,7 @@ async function loadAll(){
   cfg=f?JSON.parse(dec(f.content)):{};cfgSha=f?f.sha:null;
   const d={nombreApp:"Boxi TV",paleta:"cian",colorPersonalizado:"#00E5FF",fondoTv:"",fondoCelular:"",fondos:[],listas:[],plugins:[],secciones:[],instrucciones:[],redes:[],donaciones:[],textoDonaciones:"",aviso:{id:"",titulo:"",texto:"",activo:false},soporte:"",moverA:""};
   cfg={...d,...cfg};
-  if(!cfg.secciones.length)cfg.secciones=[{id:"live",nombre:"TV en vivo",claves:[],adulto:false},{id:"anime",nombre:"Anime",claves:["anime","animes","crunchyroll","otaku"],adulto:false},{id:"peliculas",nombre:"Películas",claves:["pelicula","peliculas","movie","movies","cine","vod","estreno","film"],adulto:false},{id:"series",nombre:"Series",claves:["serie","series","temporada","season","tv show","novela"],adulto:false},{id:"deportes",nombre:"Deportes",claves:["deporte","deportes","sport","sports","futbol","football","espn","dsports","directv sports","tnt sports","fox sports","f1","nba","ufc","liga"],adulto:false},{id:"adultos",nombre:"+18",claves:["xxx","adult","adulto","adultos","+18","18+","for adults"],adulto:true}];
+  if(!cfg.secciones.length)cfg.secciones=[{id:"live",nombre:"TV en vivo",claves:[],adulto:false},{id:"anime",nombre:"Anime",claves:["anime","animes","crunchyroll","otaku"],adulto:false},{id:"peliculas",nombre:"Películas",claves:["pelicula","peliculas","movie","movies","cine","vod","estreno","film"],adulto:false},{id:"series",nombre:"Series",claves:["serie","series","temporada","season","tv show","novela"],adulto:false},{id:"adultos",nombre:"+18",claves:["xxx","adult","adulto","adultos","+18","18+","for adults"],adulto:true}];
   const u=await getFile(S.dir+"/update.json");upd=u?JSON.parse(dec(u.content)):{versionCode:0,versionName:"",apk:"",notas:"",obligatoria:false};updSha=u?u.sha:null;
   $("login").classList.add("hide");$("app").classList.remove("hide");$("btnSalir").classList.remove("hide");
   $("who").textContent=S.ow+"/"+S.rp+" · "+S.dir;
@@ -313,7 +319,7 @@ const secName=id=>id==="auto"||!id?"Automática":(cfg.secciones.find(s=>s.id===i
 function renderLists(){
   $("lists").innerHTML=cfg.listas.length?cfg.listas.map((l,i)=>`<div class="item"><div class="grow"><div class="t">${esc(l.nombre)} ${l.activo===false?'<span class="tag">pausada</span>':""}</div><div class="s">${esc(l.url)}</div></div><span class="tag">${esc(secName(l.seccion))}</span><button class="sm" onclick="toggleList(${i})">${l.activo===false?"Activar":"Pausar"}</button><button class="sm bad" onclick="removeList(${i})">Eliminar</button></div>`).join(""):'<p class="help">Aún no hay listas.</p>';
 }
-function addList(){const url=$("lUrl").value.trim();if(!/^https?:\/\//i.test(url)){toast("Pon un enlace válido (http…)");return}cfg.listas.push({nombre:$("lName").value.trim()||"Lista "+(cfg.listas.length+1),url,seccion:$("lSec").value,activo:true});$("lUrl").value="";$("lName").value="";renderLists();dirty()}
+function addList(){let url=$("lUrl").value.trim();if(!/^https?:\/\//i.test(url)){toast("Pon un enlace válido (http…)");return}url=fixUrl(url);if(!url)return;cfg.listas.push({nombre:$("lName").value.trim()||"Lista "+(cfg.listas.length+1),url,seccion:$("lSec").value,activo:true});$("lUrl").value="";$("lName").value="";renderLists();dirty()}
 async function uploadList(){try{const r=await upload($("lFile"),"listas");if(!r)return;cfg.listas.push({nombre:$("lName").value.trim()||r.name,url:r.url,seccion:$("lSec").value,activo:true});$("lName").value="";renderLists();dirty()}catch(e){toast("Error: "+e.message,6000)}}
 function toggleList(i){cfg.listas[i].activo=cfg.listas[i].activo===false;renderLists();dirty()}
 async function removeList(i){const l=cfg.listas[i];if(!confirm("¿Eliminar la lista \""+l.nombre+"\"?"))return;cfg.listas.splice(i,1);renderLists();dirty();const p=ownPath(l.url);if(p&&confirm("¿Borrar también el archivo subido del repositorio?")){try{await delFile(p);toast("Archivo borrado")}catch(e){toast("No se pudo borrar el archivo: "+e.message)}}}
@@ -323,7 +329,7 @@ function renderPlugins(){
 }
 function pluginFrom(url,fallback){return{id:"p"+Date.now().toString(36),nombre:$("pName").value.trim()||fallback||"Plugin",tipo:$("pType").value,url,descripcion:$("pDesc").value.trim(),icono:$("pIcon").value.trim(),paquete:$("pPkg").value.trim(),seccion:$("pSec").value,activo:true}}
 function clearPluginForm(){["pName","pDesc","pIcon","pPkg","pUrl"].forEach(i=>$(i).value="")}
-function addPlugin(){const url=$("pUrl").value.trim();if(!/^https?:\/\//i.test(url)){toast("Pon un enlace válido (http…)");return}cfg.plugins.push(pluginFrom(url));clearPluginForm();renderPlugins();dirty()}
+function addPlugin(){let url=$("pUrl").value.trim();if(!/^https?:\/\//i.test(url)){toast("Pon un enlace válido (http…)");return}if($("pType").value!=="web"){url=fixUrl(url);if(!url)return}cfg.plugins.push(pluginFrom(url));clearPluginForm();renderPlugins();dirty()}
 async function uploadPlugin(){try{const r=await upload($("pFile"),"plugins");if(!r)return;cfg.plugins.push(pluginFrom(r.url,r.name));clearPluginForm();renderPlugins();dirty()}catch(e){toast("Error: "+e.message,6000)}}
 function togglePlugin(i){cfg.plugins[i].activo=cfg.plugins[i].activo===false;renderPlugins();dirty()}
 async function removePlugin(i){const p=cfg.plugins[i];if(!confirm("¿Eliminar el plugin \""+p.nombre+"\"?"))return;cfg.plugins.splice(i,1);renderPlugins();dirty();const path=ownPath(p.url);if(path&&confirm("¿Borrar también el archivo subido?")){try{await delFile(path)}catch(e){}}}

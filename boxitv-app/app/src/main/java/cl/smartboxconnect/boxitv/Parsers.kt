@@ -13,6 +13,8 @@ import java.util.Locale
 import java.util.zip.GZIPInputStream
 
 object M3u {
+    /** Solo líneas que son un enlace real (evita leer páginas HTML como si fueran listas). */
+    private val URL_LINE = Regex("^(https?|rtmp|rtmps|rtsp|udp|rtp|mms|srt)://\\S+$", RegexOption.IGNORE_CASE)
     private val ATTR = Regex("([A-Za-z0-9_-]+)=\"([^\"]*)\"")
 
     private fun attrs(s: String): Map<String, String> {
@@ -62,7 +64,7 @@ object M3u {
                 l.startsWith("#EXTGRP:", true) -> grp = l.substringAfter(':').trim()
                 l.startsWith("#") -> { }
                 else -> {
-                    if (l.contains("://")) {
+                    if (URL_LINE.matches(l)) {
                         val finalName = name.ifEmpty { a["tvg-name"] ?: l.substringAfterLast('/').substringBefore('?') }
                         out.add(
                             Channel(

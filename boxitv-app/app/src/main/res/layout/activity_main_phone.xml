@@ -300,7 +300,14 @@
                     android:src="@drawable/ic_search" />
             </LinearLayout>
 
-            <View
+            <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/groupChips"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="4dp"
+                    android:clipToPadding="false" />
+
+                <View
                 android:id="@+id/leftLine"
                 android:layout_width="match_parent"
                 android:layout_height="1dp"

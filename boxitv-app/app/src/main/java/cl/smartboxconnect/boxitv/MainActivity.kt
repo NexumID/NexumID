@@ -73,6 +73,9 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     private var ready = false
     private var phone = false
 
+    private lateinit var chips: RecyclerView
+    private var groupItems: List<String> = emptyList()
+    private val chipAdapter = ChipAdapter()
     private val chAdapter = ChannelAdapter()
     private val tabAdapter = TabAdapter()
 
@@ -103,6 +106,9 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
 
         tabs.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         tabs.adapter = tabAdapter
+        chips.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        chips.adapter = chipAdapter
+        chips.itemAnimator = null
         list.layoutManager = LinearLayoutManager(this)
         list.adapter = chAdapter
         list.itemAnimator = null
@@ -189,6 +195,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         liveBadge = findViewById(R.id.liveBadge); hdBadge = findViewById(R.id.hdBadge); progressRow = findViewById(R.id.progressRow)
         progress = findViewById(R.id.progress); tStart = findViewById(R.id.tStart); tEnd = findViewById(R.id.tEnd)
         loading = findViewById(R.id.loading); loadingText = findViewById(R.id.loadingText)
+        chips = findViewById(R.id.groupChips)
     }
 
     /** Aplica la paleta y el fondo actuales a toda la pantalla. */
@@ -290,8 +297,12 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
 
     private fun isAdult(id: String) = Repo.config.secciones.any { it.id == id && it.adulto }
 
+    private val coll = java.text.Collator.getInstance(Locale("es", "CL")).apply { strength = java.text.Collator.PRIMARY }
+
     private fun filter() {
         val inSection = Repo.channels.filter { it.section == section }
+        // Categorías de la sección (en TV en vivo: Noticias, Deportes, Chile, etc.) en orden alfabético
+        groupItems = listOf(ALL, FAVS) + inSection.map { it.group }.distinct().sortedWith(coll)
         shown = when (group) {
             ALL -> inSection
             FAVS -> { val f = Prefs.favorites(); inSection.filter { f.contains(it.url) } }
@@ -315,6 +326,9 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         }
         chAdapter.notifyDataSetChanged()
         tabAdapter.notifyDataSetChanged()
+        chipAdapter.notifyDataSetChanged()
+        val gi = groupItems.indexOf(group)
+        if (gi >= 0) chips.scrollToPosition(gi)
     }
 
     private fun focusList() {
@@ -335,7 +349,6 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
     }
 
     private fun pickGroup() {
-        val coll = java.text.Collator.getInstance(Locale("es", "CL")).apply { strength = java.text.Collator.PRIMARY }
         val groups = Repo.channels.filter { it.section == section }.map { it.group }.distinct().sortedWith(coll)
         val items = listOf("Todos los canales", "★ Favoritos") + groups
         Dialogs.choose(this, "Categorías", items) { w ->
@@ -539,6 +552,43 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
             val fav = Prefs.isFav(ch.url)
             h.fav.setImageResource(if (fav) R.drawable.ic_heart else R.drawable.ic_heart_border)
             Look.tint(h.fav, if (fav) Look.accent else Color.WHITE)
+        }
+    }
+
+    /** Fila de categorías dentro de cada sección. */
+    inner class ChipAdapter : RecyclerView.Adapter<ChipAdapter.VH>() {
+        inner class VH(val tv: TextView) : RecyclerView.ViewHolder(tv)
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+            val tv = TextView(parent.context).apply {
+                textSize = if (phone) 14f else 15f
+                setTextColor(Color.WHITE)
+                maxLines = 1
+                gravity = android.view.Gravity.CENTER
+                val px = Look.dpi(context, 14); setPadding(px, 0, px, 0)
+                isFocusable = true; isClickable = true
+                layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Look.dpi(context, 36)).apply {
+                    rightMargin = Look.dpi(context, 6); topMargin = Look.dpi(context, 4)
+                }
+            }
+            val h = VH(tv)
+            tv.setOnClickListener {
+                val g = groupItems.getOrNull(h.bindingAdapterPosition) ?: return@setOnClickListener
+                group = g; filter(); list.scrollToPosition(0)
+            }
+            return h
+        }
+
+        override fun getItemCount() = groupItems.size
+
+        override fun onBindViewHolder(h: VH, position: Int) {
+            val g = groupItems[position]
+            val sel = g == group
+            h.tv.text = when (g) { ALL -> "Todos"; FAVS -> "★ Favoritos"; else -> g }
+            h.tv.setTypeface(null, if (sel) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            val base = if (sel) Look.pill(this@MainActivity, Look.alpha(Look.accent, 70), 18f).apply { setStroke(Look.dpi(this@MainActivity, 1), Look.accent) }
+            else Look.outline(this@MainActivity, Color.argb(70, 255, 255, 255), 18f)
+            h.tv.background = android.graphics.drawable.LayerDrawable(arrayOf<android.graphics.drawable.Drawable>(base, Look.focusable(this@MainActivity, 18f)))
         }
     }
 

@@ -29,7 +29,7 @@
       "icono": "",
       "paquete": "",
       "seccion": "auto",
-      "activo": true
+      "activo": false
     }
   ],
   "secciones": [
@@ -75,28 +75,6 @@
         "season",
         "tv show",
         "novela"
-      ],
-      "adulto": false
-    },
-    {
-      "id": "deportes",
-      "nombre": "Deportes",
-      "claves": [
-        "deporte",
-        "deportes",
-        "sport",
-        "sports",
-        "futbol",
-        "football",
-        "espn",
-        "dsports",
-        "directv sports",
-        "tnt sports",
-        "fox sports",
-        "f1",
-        "nba",
-        "ufc",
-        "liga"
       ],
       "adulto": false
     },
