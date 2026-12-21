@@ -39,6 +39,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            boxitv-app/**/*.gradle*
+            boxitv-app/**/gradle-wrapper.properties
 
       - name: Preparar firma
         env:
@@ -82,7 +86,7 @@ jobs:
             export BOXI_KEYSTORE_PASSWORD="$S_KSP" BOXI_KEY_ALIAS="$S_KA" BOXI_KEY_PASSWORD="$S_KP"
           fi
           chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
+          ./gradlew --no-daemon assembleRelease || { echo 'Reintentando en 30 s…'; sleep 30; ./gradlew --no-daemon assembleRelease; }
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/BoxiTV.apk"
           rm -f "$RUNNER_TEMP/boxi.jks"
 
