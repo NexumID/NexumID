@@ -51,6 +51,17 @@
       "activo": true,
       "proveedor": "futbol-libre",
       "catalogo": "https://futbollibrego.org/"
+    },
+    {
+      "id": "pmxxfyj1j",
+      "nombre": "moviep-yxhel-0.1.15",
+      "tipo": "m3u",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/boxitv/plugins/mxxfygnb_moviep-yxhel-0.1.15.kinoplugin",
+      "descripcion": "",
+      "icono": "",
+      "paquete": "",
+      "seccion": "auto",
+      "activo": true
     }
   ],
   "secciones": [
