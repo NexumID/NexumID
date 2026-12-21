@@ -28,11 +28,25 @@ object Repo {
         if (c.isNotEmpty()) try { config = BoxiConfig.parse(c) } catch (_: Exception) { }
     }
 
+    @Volatile var panelUpdated = false
+        private set
+
+    private fun readConfig(url: String): Pair<String, BoxiConfig> {
+        val raw = Net.text(Net.fresh(url))
+        return raw to BoxiConfig.parse(raw)
+    }
+
     /** Baja la configuración del panel. Si falla, sigue con la última guardada. */
     suspend fun refreshConfig(): Boolean = withContext(Dispatchers.IO) {
         try {
-            var text = Net.text(Net.fresh(configUrl()))
-            var cfg = BoxiConfig.parse(text)
+            val url = configUrl()
+            var (text, cfg) = try {
+                readConfig(url)
+            } catch (failure: Exception) {
+                // Solo para el servidor original. Respetar siempre las instalaciones personalizadas.
+                if (url != "https://raw.githubusercontent.com/NexumID/NexumID/main/boxitv/config.json") throw failure
+                readConfig("https://nexumid.cl/boxitv/config.json")
+            }
             // Si el panel indica que la configuración se mudó, la app se va sola a la nueva dirección
             if (cfg.moverA.startsWith("http") && cfg.moverA != configUrl()) {
                 try {
@@ -44,8 +58,10 @@ object Repo {
             }
             Prefs.cachedConfig = text
             config = cfg
+            panelUpdated = true
             true
         } catch (_: Exception) {
+            panelUpdated = false
             loadCachedConfig()
             false
         }

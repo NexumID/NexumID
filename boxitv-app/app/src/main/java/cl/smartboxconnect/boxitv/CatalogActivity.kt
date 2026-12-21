@@ -109,7 +109,7 @@ class CatalogActivity : Screen() {
                 val result = withContext(Dispatchers.IO) {
                     val req = Request.Builder().url(url).header("Accept", "application/json").build()
                     Net.client.newCall(req).execute().use { response ->
-                        check(response.isSuccessful)
+                        if (!response.isSuccessful) throw java.io.IOException("HTTP "+response.code)
                         val source = checkNotNull(response.body).source()
                         check(!source.request(2L * 1024 * 1024))
                         AnimeCatalog.parse(source.readUtf8(), slug)
@@ -130,8 +130,15 @@ class CatalogActivity : Screen() {
                 if (!isPhone() && items.isNotEmpty()) grid.requestFocus()
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                status.text = "No se pudo leer el catálogo de AnimeAV1."
+            } catch (e: Exception) {
+                val cause = when (e) {
+                    is java.net.UnknownHostException -> "No se encontró animeav1.com"
+                    is java.net.SocketTimeoutException -> "Se agotó el tiempo de espera"
+                    is javax.net.ssl.SSLException -> "Falló la conexión segura"
+                    is java.io.IOException -> e.message?.takeIf { it.matches(Regex("HTTP [0-9]{3}")) } ?: "Error de conexión"
+                    else -> "Formato de datos inesperado"
+                }
+                status.text = "AnimeAV1 · $cause"
                 retry.visibility = View.VISIBLE
                 if (page > 1) prev.visibility = View.VISIBLE
                 retry.requestFocus()

@@ -26,6 +26,8 @@ android {
         applicationId = "cl.smartboxconnect.boxitv"
         minSdk = 21
         targetSdk = 34
+        // Solo las pruebas automáticas de push ofrecen un acceso de diagnóstico sin panel.
+        buildConfigField("boolean", "TEST_CATALOG", (System.getenv("GITHUB_EVENT_NAME") == "push").toString())
         versionCode = vCode
         versionName = vName
         buildConfigField("String", "CONFIG_URL", "\"${boxi.getProperty("CONFIG_URL", "")}\"")

@@ -276,7 +276,7 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
 
         if (all.isEmpty()) {
             filter()
-            if (catalogs.isNotEmpty()) return
+            if (catalogs.isNotEmpty() || section == "anime") return
             emptyText.visibility = View.VISIBLE
             emptyText.text = "Aún no hay canales.\nAgrega listas desde el panel o en Ajustes → Mis listas."
             return
@@ -317,15 +317,29 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
             else -> inSection.filter { it.group == group }
         }
         groupName.text = when (group) {
-            ALL -> "Todos los canales"
+            ALL -> if (catalogs.isEmpty()) "Todos los canales" else "Catálogos y canales"
             FAVS -> "Favoritos"
             SEARCH -> "Buscar: $query"
             else -> group
         }
         emptyText.visibility = if (shown.isEmpty() && Repo.channels.isNotEmpty()) View.VISIBLE else View.GONE
-        if (shown.isEmpty() && catalogs.isNotEmpty() && group == ALL) {
+        emptyText.setOnClickListener(null)
+        emptyText.isFocusable = false
+        emptyText.isClickable = false
+        emptyText.background = null
+        if (shown.isEmpty() && group == ALL && (catalogs.isNotEmpty() || section == "anime")) {
             emptyText.visibility = View.VISIBLE
-            emptyText.text = "Abre un catálogo arriba para ver los títulos."
+            emptyText.isFocusable = true
+            emptyText.background = Look.focusable(this, 12f)
+            emptyText.text = when {
+                catalogs.size == 1 -> "Abrir " + catalogs.values.first().nombre
+                catalogs.isNotEmpty() -> "Elegir catálogo"
+                !Repo.panelUpdated -> "No se pudo actualizar el panel. Reintentar"
+                else -> "Sin catálogo activo en Anime. Recargar panel"
+            }
+            emptyText.setOnClickListener {
+                if (catalogs.isEmpty()) reloadLists() else openCatalog()
+            }
         } else if (shown.isEmpty() && Repo.channels.isNotEmpty()) emptyText.text = when (group) {
             FAVS -> if (phone) "No tienes favoritos aquí.\nToca el corazón de un canal para agregarlo." else "No tienes favoritos aquí.\nMantén presionado OK sobre un canal para agregarlo."
             ALL -> "Todavía no hay contenido en ${sections.firstOrNull { it.id == section }?.nombre ?: "esta sección"}.\nSe agrega desde el panel de Boxi TV."
@@ -346,13 +360,26 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
         list.post { list.findViewHolderForAdapterPosition(idx)?.itemView?.requestFocus() }
     }
 
+    private fun openCatalog() {
+        val options = catalogs.values.toList()
+        if (options.size == 1) CatalogActivity.open(this, options.first(), adultUnlocked)
+        else if (options.isNotEmpty()) Dialogs.choose(this, "Catálogos", options.map { it.nombre }) {
+            CatalogActivity.open(this, options[it], adultUnlocked)
+        }
+    }
+
     private fun selectSection(s: Section) {
         val go: () -> Unit = {
             section = s.id; group = ALL
             if (!s.adulto) Prefs.lastSection = s.id
             filter(); list.scrollToPosition(0)
-            if (catalogs.size == 1 && shown.isEmpty()) {
-                CatalogActivity.open(this, catalogs.values.first(), adultUnlocked)
+            // Anime puede tener canales M3U y catálogo a la vez. Atrás vuelve a los canales.
+            if (catalogs.isNotEmpty() && (section == "anime" || shown.isEmpty())) {
+                openCatalog()
+            } else if (section == "anime" && catalogs.isEmpty() && BuildConfig.TEST_CATALOG) {
+                Dialogs.confirm(this, "AnimeAV1", "El panel no entregó un catálogo activo. ¿Abrir AnimeAV1 solo para esta prueba?", "Probar") {
+                    startActivity(Intent(this, CatalogActivity::class.java))
+                }
             } else if (catalogs.isNotEmpty() && !phone) {
                 chips.post { chips.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
             }
@@ -362,8 +389,14 @@ class MainActivity : AppCompatActivity(), BoxiPlayer.Listener {
 
     private fun pickGroup() {
         val groups = Repo.channels.filter { it.section == section }.map { it.group }.distinct().sortedWith(coll)
-        val items = listOf("Todos los canales", "★ Favoritos") + groups
-        Dialogs.choose(this, "Categorías", items) { w ->
+        val options = catalogs.values.toList()
+        val items = options.map { "Abrir " + it.nombre } + listOf("Todos los canales", "★ Favoritos") + groups
+        Dialogs.choose(this, "Categorías", items) { index ->
+            if (index < options.size) {
+                CatalogActivity.open(this, options[index], adultUnlocked)
+                return@choose
+            }
+            val w = index - options.size
             group = when (w) { 0 -> ALL; 1 -> FAVS; else -> groups[w - 2] }
             filter(); list.scrollToPosition(0); focusList()
         }
