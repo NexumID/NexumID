@@ -62,6 +62,17 @@
       "paquete": "",
       "seccion": "auto",
       "activo": true
+    },
+    {
+      "id": "pmxxhapo3",
+      "nombre": "Telelatino-SBC",
+      "tipo": "apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/boxitv/plugins/mxxha5d7_Telelatino-SBC.apk",
+      "descripcion": "",
+      "icono": "",
+      "paquete": "",
+      "seccion": "auto",
+      "activo": true
     }
   ],
   "secciones": [
