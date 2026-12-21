@@ -5,7 +5,20 @@
   "fondoTv": "",
   "fondoCelular": "",
   "fondos": [],
-  "listas": [],
+  "listas": [
+    {
+      "nombre": "para TV sbc (1)",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/boxitv/listas/mxx2qq2l_para_TV_sbc_1_.m3u",
+      "seccion": "auto",
+      "activo": true
+    },
+    {
+      "nombre": "para boxi TV(2)",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/boxitv/listas/mxx2r3tz_para_boxi_TV_2_.m3u",
+      "seccion": "auto",
+      "activo": true
+    }
+  ],
   "plugins": [],
   "secciones": [
     {
