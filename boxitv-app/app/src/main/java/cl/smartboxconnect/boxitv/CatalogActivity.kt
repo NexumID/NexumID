@@ -20,6 +20,9 @@ class CatalogActivity : Screen() {
             val launch: () -> Unit = {
                 if (p.seccion == "eventos") {
                     a.startActivity(Intent(a, SportsActivity::class.java).putExtra("id", p.id))
+                } else if (p.isVideoCatalog) {
+                    a.startActivity(Intent(a, CatalogActivity::class.java)
+                        .putExtra("provider",p.provider).putExtra("section",p.seccion))
                 } else if (p.provider == "animeav1") a.startActivity(Intent(a, CatalogActivity::class.java))
                 else if (p.catalog.startsWith("https://")) {
                     a.startActivity(Intent(a, WebActivity::class.java).putExtra("url", p.catalog))
@@ -29,6 +32,10 @@ class CatalogActivity : Screen() {
         }
     }
 
+    private val provider by lazy { intent.getStringExtra("provider").orEmpty() }
+    private val sectionId by lazy { intent.getStringExtra("section") ?: "anime" }
+    private var video: VideoCatalog? = null
+    private var resolving: Job? = null
     private val slug by lazy { intent.getStringExtra("slug").orEmpty() }
     private val all = AnimeCatalog.Filter("Catálogo")
     private var selected = all
@@ -59,7 +66,7 @@ class CatalogActivity : Screen() {
     private lateinit var status: TextView
     private lateinit var retry: TextView
 
-    override fun screenTitle() = "Anime"
+    override fun screenTitle() = when(sectionId) { "peliculas" -> "Películas"; "series" -> "Series"; else -> "Anime" }
 
     override fun build() {
         val bar = LinearLayout(this)
@@ -76,9 +83,9 @@ class CatalogActivity : Screen() {
         }
         action("Volver") { finish() }
         if (slug.isBlank()) {
-            action("Categorías") { chooseCategory() }
-            action("Buscar") {
-                Dialogs.input(this, "Buscar anime", "Vacío para ver todo", query) {
+            if (provider.isEmpty()) action("Categorías") { chooseCategory() }
+            if (provider.isEmpty() || sectionId!="anime") action("Buscar") {
+                Dialogs.input(this, "Buscar en "+screenTitle(), "Vacío para ver todo", query) {
                     if (selected == latest) selected = all
                     query = it.trim()
                     loadPage(1)
@@ -106,7 +113,10 @@ class CatalogActivity : Screen() {
                 val item = items.getOrNull(pos) ?: return@setOnItemClickListener
                 if (item.episode == 0) {
                     startActivity(Intent(context, CatalogActivity::class.java)
+                        .putExtra("provider",provider).putExtra("section",sectionId).putExtra("cover",item.image)
                         .putExtra("slug", item.slug).putExtra("title", item.title))
+                } else if (video!=null) {
+                    playVideo(item)
                 } else {
                     val url = "${AnimeCatalog.BASE}/media/${item.slug}/${item.episode}"
                     startActivity(Intent(context, WebActivity::class.java).putExtra("url", url))
@@ -115,6 +125,31 @@ class CatalogActivity : Screen() {
         }
         body.addView(grid, LinearLayout.LayoutParams(MATCH, 0, 1f))
         loadPage(1)
+    }
+
+    private fun playVideo(item: AnimeCatalog.Item) {
+        val source = video ?: return
+        if (resolving?.isActive == true) return
+        resolving = lifecycleScope.launch {
+            try {
+                Dialogs.toast(this@CatalogActivity,"Preparando video…")
+                val url = withContext(Dispatchers.IO) { source.resolve(item.slug) }
+                if (url==null) {
+                    Dialogs.toast(this@CatalogActivity,"La fuente no entregó un video directo compatible.")
+                    return@launch
+                }
+                if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@launch
+                val title = listOfNotNull(intent.getStringExtra("title"),item.title).joinToString(" · ")
+                Repo.queue = listOf(Channel(title,url,item.image,screenTitle(),"","",null,null,
+                    section=sectionId,mediaType=if (item.episode>0) "episode" else "movie"))
+                startActivity(Intent(this@CatalogActivity,PlayerActivity::class.java)
+                    .putExtra("url",url).putExtra("transientVideo",true))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Dialogs.toast(this@CatalogActivity,"No se pudo obtener el video. Intenta nuevamente.")
+            }
+        }
     }
 
     private fun loadMore() {
@@ -126,6 +161,8 @@ class CatalogActivity : Screen() {
         val reset = number == 1
         if (reset) {
             job?.cancel()
+            resolving?.cancel()
+            if (provider.isNotEmpty()) video = VideoCatalog(provider, sectionId)
             page = 0
             grid.visibility = View.GONE
         }
@@ -134,22 +171,29 @@ class CatalogActivity : Screen() {
         status.text = if (reset) "Cargando…" else "${selected.title} · Cargando más…"
         job = lifecycleScope.launch {
             try {
-                val url = AnimeCatalog.BASE.toHttpUrl().newBuilder().apply {
-                    if (selected == latest) addPathSegment("__data.json")
-                    else if (slug.isEmpty()) {
-                        if (selected.key.isNotEmpty()) addQueryParameter(selected.key, selected.value)
-                        addPathSegments("catalogo/__data.json")
-                        if (query.isNotEmpty()) addQueryParameter("search", query)
-                        if (number > 1) addQueryParameter("page", number.toString())
-                    } else addPathSegment("media").addPathSegment(slug).addPathSegment("__data.json")
-                }.build()
-                val result = withContext(Dispatchers.IO) {
-                    val req = Request.Builder().url(url).header("Accept", "application/json").build()
-                    Net.client.newCall(req).execute().use { response ->
-                        if (!response.isSuccessful) throw java.io.IOException("HTTP "+response.code)
-                        val source = checkNotNull(response.body).source()
-                        check(!source.request(2L * 1024 * 1024))
-                        AnimeCatalog.parse(source.readUtf8(), slug)
+                val sourceCatalog = video
+                val result = if (sourceCatalog != null) {
+                    val search = query
+                    val cover = intent.getStringExtra("cover").orEmpty()
+                    withContext(Dispatchers.IO) { sourceCatalog.page(search,number,slug,cover) }
+                } else {
+                    val url = AnimeCatalog.BASE.toHttpUrl().newBuilder().apply {
+                        if (selected == latest) addPathSegment("__data.json")
+                        else if (slug.isEmpty()) {
+                            if (selected.key.isNotEmpty()) addQueryParameter(selected.key, selected.value)
+                            addPathSegments("catalogo/__data.json")
+                            if (query.isNotEmpty()) addQueryParameter("search", query)
+                            if (number > 1) addQueryParameter("page", number.toString())
+                        } else addPathSegment("media").addPathSegment(slug).addPathSegment("__data.json")
+                    }.build()
+                    withContext(Dispatchers.IO) {
+                        val req = Request.Builder().url(url).header("Accept", "application/json").build()
+                        Net.client.newCall(req).execute().use { response ->
+                            if (!response.isSuccessful) throw java.io.IOException("HTTP "+response.code)
+                            val source = checkNotNull(response.body).source()
+                            check(!source.request(2L * 1024 * 1024))
+                            AnimeCatalog.parse(source.readUtf8(), slug)
+                        }
                     }
                 }
                 if (result.filters.isNotEmpty()) filters = result.filters
@@ -159,6 +203,7 @@ class CatalogActivity : Screen() {
                 items = merged
                 status.text = when {
                     items.isEmpty() -> if (slug.isEmpty()) "${selected.title} · Sin resultados" else "Sin episodios disponibles"
+                    slug.isNotEmpty() && video!=null -> intent.getStringExtra("title").orEmpty()
                     slug.isNotEmpty() -> intent.getStringExtra("title").orEmpty() + " · Los episodios se abren en la web"
                     selected == latest -> selected.title
                     else -> listOf(selected.title, query, "${items.size} títulos").filter { it.isNotBlank() }.joinToString(" · ")
@@ -175,13 +220,13 @@ class CatalogActivity : Screen() {
                 throw e
             } catch (e: Exception) {
                 val cause = when (e) {
-                    is java.net.UnknownHostException -> "No se encontró el servidor de Anime"
+                    is java.net.UnknownHostException -> "No se encontró el servidor del catálogo"
                     is java.net.SocketTimeoutException -> "Se agotó el tiempo de espera"
                     is javax.net.ssl.SSLException -> "Falló la conexión segura"
                     is java.io.IOException -> e.message?.takeIf { it.matches(Regex("HTTP [0-9]{3}")) } ?: "Error de conexión"
                     else -> "Formato de datos inesperado"
                 }
-                status.text = "Anime · $cause"
+                status.text = screenTitle()+" · "+if (cause=="HTTP 403") "El proveedor rechazó la conexión (403)" else cause
                 retry.visibility = View.VISIBLE
                 if (reset) retry.requestFocus()
             }

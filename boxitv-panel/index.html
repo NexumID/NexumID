@@ -107,6 +107,7 @@ code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:6px}
   <button class="sm" onclick="addSports('epic-tv')">+ Epic+ TV</button>
   <button class="sm" onclick="$('pSec').value='eventos';$('pType').focus()">Agregar eventos deportivos</button>
   <p class="help">Elige <b>Eventos deportivos</b> como sección. Puedes subir listas M3U o JSON de Boxi, pegar un canal o una página web, o importar un catálogo Kino compatible por enlace. Los canales de Deportes siguen en TV. Los proveedores Kino externos necesitan catálogo web HTTPS y no se ejecuta su JavaScript.</p>
+  <p class="help"><b>Películas y Series</b> · Sube el archivo .kinoplugin original de Movie+ 0.1.15 o GnulaHD 0.2.0. Boxi detecta las secciones automáticamente. GnulaHD también agrega Anime. Se necesita una APK compatible y una fuente de video directa.</p>
   <p class="help"><b>Kino</b> · Pega el repositorio público o el enlace a kino-plugin.json. AnimeAV1 se abre en Anime con búsqueda y episodios. Otros proveedores requieren la URL de su catálogo web y una sección. Requiere una APK compatible.</p>
   <p class="help">Cualquier tipo, por enlace o archivo: <b>m3u</b> y <b>json</b> suman canales, <b>canal</b> agrega un canal suelto, <b>epg</b> carga la guía de programación (XMLTV .xml o .gz), <b>web</b> abre una página dentro de la app y <b>apk</b> instala otra aplicación.</p>
   <div class="row">
@@ -292,6 +293,7 @@ async function loadAll(){
   cfg=f?JSON.parse(dec(f.content)):{};cfgSha=f?f.sha:null;
   const d={nombreApp:"Boxi TV",paleta:"cian",colorPersonalizado:"#00E5FF",fondoTv:"",fondoCelular:"",fondos:[],listas:[],plugins:[],secciones:[],instrucciones:[],redes:[],donaciones:[],textoDonaciones:"",aviso:{id:"",titulo:"",texto:"",activo:false},soporte:"",moverA:""};
   cfg={...d,...cfg};
+  cfg.plugins=cfg.plugins.map(p=>vodInfo(p)?asCatalog(p,vodInfo(p)):p);
   if(!cfg.secciones.length)cfg.secciones=[{id:"live",nombre:"TV en vivo",claves:[],adulto:false},{id:"anime",nombre:"Anime",claves:["anime","animes","crunchyroll","otaku"],adulto:false},{id:"peliculas",nombre:"Películas",claves:["pelicula","peliculas","movie","movies","cine","vod","estreno","film"],adulto:false},{id:"series",nombre:"Series",claves:["serie","series","temporada","season","tv show","novela"],adulto:false},{id:"adultos",nombre:"+18",claves:["xxx","adult","adulto","adultos","+18","18+","for adults"],adulto:true}];
   const u=await getFile(S.dir+"/update.json");upd=u?JSON.parse(dec(u.content)):{versionCode:0,versionName:"",apk:"",notas:"",obligatoria:false};updSha=u?u.sha:null;
   $("login").classList.add("hide");$("app").classList.remove("hide");$("btnSalir").classList.remove("hide");
@@ -325,12 +327,43 @@ const secName=id=>id==="auto"||!id?"Automática":(cfg.secciones.find(s=>s.id===i
 function renderLists(){
   $("lists").innerHTML=cfg.listas.length?cfg.listas.map((l,i)=>`<div class="item"><div class="grow"><div class="t">${esc(l.nombre)} ${l.activo===false?'<span class="tag">pausada</span>':""}</div><div class="s">${esc(l.url)}</div></div><span class="tag">${esc(secName(l.seccion))}</span><button class="sm" onclick="toggleList(${i})">${l.activo===false?"Activar":"Pausar"}</button><button class="sm bad" onclick="removeList(${i})">Eliminar</button></div>`).join(""):'<p class="help">Aún no hay listas.</p>';
 }
-function addList(){let url=$("lUrl").value.trim();if(!/^https?:\/\//i.test(url)){toast("Pon un enlace válido (http…)");return}url=fixUrl(url);if(!url)return;cfg.listas.push({nombre:$("lName").value.trim()||"Lista "+(cfg.listas.length+1),url,seccion:$("lSec").value,activo:true});$("lUrl").value="";$("lName").value="";renderLists();dirty()}
-async function uploadList(){try{const r=await upload($("lFile"),"listas");if(!r)return;cfg.listas.push({nombre:$("lName").value.trim()||r.name,url:r.url,seccion:$("lSec").value,activo:true});$("lName").value="";renderLists();dirty()}catch(e){toast("Error: "+e.message,6000)}}
+function addList(){if(isPackage($("lUrl").value))return toast("Usa Subir archivo en Plugins.");let url=$("lUrl").value.trim();if(!/^https?:\/\//i.test(url)){toast("Pon un enlace válido (http…)");return}url=fixUrl(url);if(!url)return;cfg.listas.push({nombre:$("lName").value.trim()||"Lista "+(cfg.listas.length+1),url,seccion:$("lSec").value,activo:true});$("lUrl").value="";$("lName").value="";renderLists();dirty()}
+async function uploadList(){if(isPackage($("lFile").files[0]?.name))return toast("Usa Subir archivo en Plugins.");try{const r=await upload($("lFile"),"listas");if(!r)return;cfg.listas.push({nombre:$("lName").value.trim()||r.name,url:r.url,seccion:$("lSec").value,activo:true});$("lName").value="";renderLists();dirty()}catch(e){toast("Error: "+e.message,6000)}}
 function toggleList(i){cfg.listas[i].activo=cfg.listas[i].activo===false;renderLists();dirty()}
 async function removeList(i){const l=cfg.listas[i];if(!confirm("¿Eliminar la lista \""+l.nombre+"\"?"))return;cfg.listas.splice(i,1);renderLists();dirty();const p=ownPath(l.url);if(p&&confirm("¿Borrar también el archivo subido del repositorio?")){try{await delFile(p);toast("Archivo borrado")}catch(e){toast("No se pudo borrar el archivo: "+e.message)}}}
 
 // El manifiesto es público. No enviar el token del panel ni ejecutar el JS del repositorio.
+const vodSources=[
+  {id:"gnulahdx",version:"0.2.0",name:"GnulaHD",repo:"xuper-plugin/kino-plugin-gnulahd",sections:"Películas, Series y Anime",hash:"2924e999c71e1f737c4c95ee118240a0cf7aacb99b74a99ecf1e16c04559cdb7"},
+  {id:"moviep-yxhel",version:"0.1.15",name:"Movie+",repo:"yxhelzvl/Movie-",sections:"Películas y Series",hash:"f702fb030bddab136bc98a2e9eaed774470de1696b0e2107d92a8a5adcc8fe6b"}
+];
+const isPackage=value=>/\.kinoplugin(?:[?#]|$)/i.test(String(value||"").trim());
+function vodInfo(p){
+  const path=String(p.url||"").split(/[?#]/)[0].toLowerCase();
+  return vodSources.find(v=>v.id===p.proveedor||path.endsWith(v.id+"-"+v.version+".kinoplugin"));
+}
+function asCatalog(p,v){
+  return {...p,tipo:"kino",nombre:v.name,proveedor:v.id,version:v.version,seccion:"peliculas",descripcion:v.sections};
+}
+function registerVod(v,existing){
+  const old=existing||cfg.plugins.find(p=>vodInfo(p)===v);
+  const plugin=asCatalog(old||pluginFrom("https://github.com/"+v.repo),v);
+  plugin.activo=true;
+  if(old)cfg.plugins[cfg.plugins.indexOf(old)]=plugin;
+  else cfg.plugins.push(plugin);
+  clearPluginForm();$("pFile").value="";renderPlugins();dirty();
+  toast(v.name+" listo. Pulsa Publicar cambios para activar "+v.sections+".");
+}
+async function importPackage(file){
+  try{
+    if(file.size>4194304)throw Error("Archivo demasiado grande.");
+    // El paquete identifica el adaptador local. No se publica ni se ejecuta su JavaScript.
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await file.arrayBuffer())),x=>x.toString(16).padStart(2,"0")).join("");
+    const v=vodSources.find(x=>x.hash===hash);
+    if(!v)throw Error("Paquete desconocido. Usa GnulaHD 0.2.0 o Movie+ 0.1.15 originales.");
+    registerVod(v);
+  }catch(e){toast(e.message)}
+}
 function kinoSource(value){
   const m=String(value||"").trim().match(/^https:\/\/(github\.com|raw\.githubusercontent\.com)\/([\w.-]+)\/([\w.-]+)(?:\/(?:blob\/|raw\/)?([\w.-]+)\/kino-plugin\.json)?\/?$/i);
   if(!m||[m[2],m[3],m[4]].some(v=>v==="."||v===".."))return null;
@@ -367,6 +400,11 @@ async function importKino(url,existing=null){
        typeof m.entry!=="string"||!m.entry.endsWith(".js")||!Array.isArray(m.capabilities)||
        !m.capabilities.some(c=>["home","browse","search","section"].includes(c)))
       throw Error("El manifiesto Kino no declara un catálogo compatible.");
+    const vod=vodSources.find(v=>v.id===m.id && v.repo.toLowerCase()===src.repo.toLowerCase());
+    if(vod){
+      if(m.version!==vod.version)throw Error("Versión sin adaptador. Usa el archivo "+vod.name+" "+vod.version);
+      return registerVod(vod,existing);
+    }
     const native=m.id==="animeav1"&&Array.isArray(m.hosts)&&m.hosts.includes("animeav1.com");
     const sports=Object.keys(sportsPlugins).find(id=>src.repo.toLowerCase()==="xuper-plugin/kino-plugin-"+id);
     const adapter=sports&&sportsPlugins[sports];
@@ -417,7 +455,7 @@ function zoneSignals(i){
   renderPlugins();dirty();
 }
 function renderPlugins(){
-  $("plugins").innerHTML=cfg.plugins.length?cfg.plugins.map((p,i)=>`<div class="item">${p.icono?`<img src="${esc(p.icono)}" style="width:40px;height:40px;object-fit:contain">`:""}<div class="grow"><div class="t">${esc(p.nombre)} ${p.activo===false?'<span class="tag">pausado</span>':""}</div><div class="s">${esc(p.seccion==="eventos"&&p.tipo==="kino"?(p.senales?"Lista propia":"Señales de Boxi"):p.descripcion||"")} · ${esc(p.url)}</div></div><span class="tag">${esc(p.tipo)}${p.seccion==="eventos"?" · Eventos deportivos":p.tipo==="kino"?" · "+esc(p.seccion):""}</span>${p.seccion==="eventos"&&["kino","web"].includes(p.tipo)?`<button class="sm" onclick="zoneSignals(${i})">Señales</button>`:""}${p.tipo!=="kino"&&kinoSource(p.url)?.repo.toLowerCase().includes("/kino-plugin-")?`<button class="sm" onclick="importKino(cfg.plugins[${i}].url,cfg.plugins[${i}])">Importar Kino</button>`:`<button class="sm" onclick="togglePlugin(${i})">${p.activo===false?"Activar":"Pausar"}</button>`}<button class="sm bad" onclick="removePlugin(${i})">Eliminar</button></div>`).join(""):'<p class="help">Aún no hay plugins.</p>';
+  $("plugins").innerHTML=cfg.plugins.length?cfg.plugins.map((p,i)=>`<div class="item">${p.icono?`<img src="${esc(p.icono)}" style="width:40px;height:40px;object-fit:contain">`:""}<div class="grow"><div class="t">${esc(p.nombre)} ${p.activo===false?'<span class="tag">pausado</span>':""}</div><div class="s">${esc(p.seccion==="eventos"&&p.tipo==="kino"?(p.senales?"Lista propia":"Señales de Boxi"):p.descripcion||"")} · ${esc(p.url)}</div></div><span class="tag">${esc(p.tipo)}${p.seccion==="eventos"?" · Eventos deportivos":p.tipo==="kino"?" · "+esc(vodInfo(p)?.sections||p.seccion):""}</span>${p.seccion==="eventos"&&["kino","web"].includes(p.tipo)?`<button class="sm" onclick="zoneSignals(${i})">Señales</button>`:""}${p.tipo!=="kino"&&kinoSource(p.url)?.repo.toLowerCase().includes("/kino-plugin-")?`<button class="sm" onclick="importKino(cfg.plugins[${i}].url,cfg.plugins[${i}])">Importar Kino</button>`:`<button class="sm" onclick="togglePlugin(${i})">${p.activo===false?"Activar":"Pausar"}</button>`}<button class="sm bad" onclick="removePlugin(${i})">Eliminar</button></div>`).join(""):'<p class="help">Aún no hay plugins.</p>';
 }
 function pluginFrom(url,fallback){return{id:"p"+Date.now().toString(36),nombre:$("pName").value.trim()||fallback||"Plugin",tipo:$("pType").value,url,descripcion:$("pDesc").value.trim(),icono:$("pIcon").value.trim(),paquete:$("pPkg").value.trim(),seccion:$("pSec").value,activo:true}}
 function validPluginTarget(){
@@ -425,10 +463,10 @@ function validPluginTarget(){
   toast("Eventos deportivos admite M3U, JSON, canal, web o Kino.");return false;
 }
 function clearPluginForm(){$("pSec").value="auto";["pName","pDesc","pIcon","pPkg","pUrl"].forEach(i=>$(i).value="")}
-function addPlugin(){if(!validPluginTarget())return;let url=$("pUrl").value.trim();
+function addPlugin(){if(isPackage($("pUrl").value))return toast("Descarga el .kinoplugin y usa Subir archivo en Plugins.");if(!validPluginTarget())return;let url=$("pUrl").value.trim();
   if($("pType").value==="kino"||kinoSource(url)?.repo.toLowerCase().includes("/kino-plugin-"))return importKino(url);
   if(!/^https?:\/\//i.test(url)){toast("Pon un enlace válido (http…)");return}if($("pType").value!=="web"){url=fixUrl(url);if(!url)return}cfg.plugins.push(pluginFrom(url));clearPluginForm();renderPlugins();dirty()}
-async function uploadPlugin(){if(!validPluginTarget())return;if($("pSec").value==="eventos"&&!["m3u","json","kino"].includes($("pType").value))return toast("Para canal o web, pega el enlace.");if($("pType").value==="kino")return toast("Kino requiere el enlace del repositorio.");try{const r=await upload($("pFile"),"plugins");if(!r)return;cfg.plugins.push(pluginFrom(r.url,r.name));clearPluginForm();renderPlugins();dirty()}catch(e){toast("Error: "+e.message,6000)}}
+async function uploadPlugin(){const file=$("pFile").files[0];if(isPackage(file?.name))return importPackage(file);if(!validPluginTarget())return;if($("pSec").value==="eventos"&&!["m3u","json","kino"].includes($("pType").value))return toast("Para canal o web, pega el enlace.");if($("pType").value==="kino")return toast("Kino requiere el enlace del repositorio.");try{const r=await upload($("pFile"),"plugins");if(!r)return;cfg.plugins.push(pluginFrom(r.url,r.name));clearPluginForm();renderPlugins();dirty()}catch(e){toast("Error: "+e.message,6000)}}
 function togglePlugin(i){cfg.plugins[i].activo=cfg.plugins[i].activo===false;renderPlugins();dirty()}
 async function removePlugin(i){const p=cfg.plugins[i];if(!confirm("¿Eliminar el plugin \""+p.nombre+"\"?"))return;cfg.plugins.splice(i,1);renderPlugins();dirty();const path=ownPath(p.url);if(path&&confirm("¿Borrar también el archivo subido?")){try{await delFile(path)}catch(e){}}}
 

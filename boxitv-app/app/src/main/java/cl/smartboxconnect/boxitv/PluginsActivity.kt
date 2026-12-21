@@ -11,7 +11,7 @@ class PluginsActivity : Screen() {
     override fun build() {
         val c = column()
         body.addView(scroll(c), LinearLayout.LayoutParams(MATCH, MATCH))
-        val plugins = Repo.config.plugins
+        val plugins = Repo.config.plugins.filter { !it.isVideoCatalog || it.seccion=="peliculas" }
         if (plugins.isEmpty()) {
             label(c, "Todavía no hay plugins. Se agregan desde el panel de Boxi TV (enlace o archivo) y aparecen aquí solos.", 17f)
             return
@@ -45,6 +45,11 @@ class PluginsActivity : Screen() {
 
     private fun open(p: Plugin) {
         if (p.seccion == "eventos" && p.isCatalog) return CatalogActivity.open(this,p)
+        if (p.isVideoCatalog) {
+            val choices=Repo.config.secciones.filter { section -> Repo.config.plugins.any { it.provider==p.provider && it.seccion==section.id } }
+            Dialogs.choose(this,p.nombre,choices.map { it.nombre }) { CatalogActivity.open(this,p.copy(seccion=choices[it].id)) }
+            return
+        }
         when (p.tipo) {
             "kino" -> CatalogActivity.open(this, p)
             "web" -> startActivity(Intent(this, WebActivity::class.java).putExtra("url", p.url))

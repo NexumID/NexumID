@@ -35,6 +35,8 @@ data class Plugin(
     val sourceName: String = "",
 )
 
+val Plugin.isVideoCatalog: Boolean get() = provider == "gnulahdx" || provider == "moviep-yxhel"
+
 val Plugin.isCatalog: Boolean
     get() = tipo == "kino" || (seccion == "eventos" && tipo in listOf("web","m3u","json","canal"))
 
@@ -101,6 +103,25 @@ class BoxiConfig(
             j.optJSONArray("plugins")?.let { a ->
                 for (i in 0 until a.length()) {
                     val o = a.optJSONObject(i) ?: continue
+                    val url = o.optString("url").trim()
+                    val archive = url.substringBefore('?').endsWith(".kinoplugin", true)
+                    val gnula = o.optString("proveedor") == "gnulahdx" ||
+                        (archive && url.substringBefore('?').endsWith("gnulahdx-0.2.0.kinoplugin", true))
+                    val moviePlus = o.optString("proveedor") == "moviep-yxhel" ||
+                        (archive && url.substringBefore('?').endsWith("moviep-yxhel-0.1.15.kinoplugin", true))
+                    if (gnula || moviePlus) {
+                        val provider = if (gnula) "gnulahdx" else "moviep-yxhel"
+                        val label = if (gnula) "GnulaHD" else "Movie+"
+                        val sections = if (gnula) listOf("peliculas","series","anime") else listOf("peliculas","series")
+                        if (o.optBoolean("activo", true) && plugins.none { it.provider == provider }) {
+                            for (section in sections) {
+                                plugins.add(Plugin(o.optString("id","p$i")+"-"+section, label, "kino",url,
+                                    if (gnula) "Películas, series y anime" else "Películas y series",o.optString("icono"),"",section,true,provider))
+                            }
+                        }
+                        continue
+                    }
+                    if (archive && o.optString("tipo") != "kino") continue
                     val type = o.optString("tipo", "web").lowercase()
                     val anime = type == "kino" && o.optString("proveedor") == "animeav1"
                     plugins.add(

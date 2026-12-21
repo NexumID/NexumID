@@ -59,7 +59,12 @@ internal class PhoneHome(private val ui:PhoneUi) {
             box.addView(ui.label(title,17,if(on) ui.blue else ui.gray),ui.lp(-2,ui.dp(39)))
             if(on) box.addView(View(a).apply { background=Look.pill(a,ui.blue,3f) },ui.lp(ui.dp(38),ui.dp(3)))
             box.setOnClickListener {
-                if(key=="anime" && native!=null) native?.let { CatalogActivity.open(a,it) }
+                val sources=plugins.filter { it.seccion==key }
+                if(key=="anime" && sources.size>1) {
+                    Dialogs.choose(a,"Anime",sources.map { it.nombre }) { CatalogActivity.open(a,sources[it]) }
+                } else if(key=="anime" && native!=null) native?.let { CatalogActivity.open(a,it) }
+                else if(sources.size==1 && sources.first().isVideoCatalog && Repo.channels.none { it.section==key })
+                    CatalogActivity.open(a,sources.first())
                 else { selected=key; refresh() }
             }
             tabs.addView(box,ui.lp(-2,ui.dp(46)).apply { leftMargin=ui.dp(17); rightMargin=ui.dp(12) })
