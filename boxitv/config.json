@@ -51,6 +51,17 @@
       "activo": true,
       "proveedor": "futbol-libre",
       "catalogo": "https://futbollibrego.org/"
+    },
+    {
+      "id": "pmxxesfmo",
+      "nombre": "gnulahdx-0.2.0",
+      "tipo": "m3u",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/boxitv/plugins/mxxesdie_gnulahdx-0.2.0.kinoplugin",
+      "descripcion": "",
+      "icono": "",
+      "paquete": "",
+      "seccion": "auto",
+      "activo": true
     }
   ],
   "secciones": [
