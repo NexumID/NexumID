@@ -28,14 +28,16 @@
   "plugins": [
     {
       "id": "pmxx2yq5c",
-      "nombre": "Plugin",
-      "tipo": "m3u",
-      "url": "https://github.com/cuentademo051092/kino-plugin-animeav1",
-      "descripcion": "",
+      "nombre": "AnimeAV1",
+      "tipo": "kino",
+      "url": "https://raw.githubusercontent.com/cuentademo051092/kino-plugin-animeav1/HEAD/kino-plugin.json",
+      "descripcion": "Catálogo nativo y episodios en visor web",
       "icono": "",
       "paquete": "",
-      "seccion": "auto",
-      "activo": false
+      "seccion": "anime",
+      "activo": true,
+      "proveedor": "animeav1",
+      "catalogo": "https://animeav1.com/catalogo"
     }
   ],
   "secciones": [
