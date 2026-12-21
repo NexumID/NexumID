@@ -38,6 +38,32 @@
       "activo": true,
       "proveedor": "animeav1",
       "catalogo": "https://animeav1.com/catalogo"
+    },
+    {
+      "id": "pmxxdvjm6",
+      "nombre": "Epic+ TV",
+      "tipo": "kino",
+      "url": "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-epic-tv/HEAD/kino-plugin.json",
+      "descripcion": "Abrir Epic+ TV en Android · Requiere su app externa",
+      "icono": "",
+      "paquete": "com.streamapp.mirror",
+      "seccion": "eventos",
+      "activo": true,
+      "proveedor": "epic-tv",
+      "catalogo": "https://playlatam.site/"
+    },
+    {
+      "id": "pmxxdvppu",
+      "nombre": "Fútbol Libre",
+      "tipo": "kino",
+      "url": "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-futbol-libre/HEAD/kino-plugin.json",
+      "descripcion": "Agenda y canales · Reproducción web",
+      "icono": "",
+      "paquete": "",
+      "seccion": "eventos",
+      "activo": true,
+      "proveedor": "futbol-libre",
+      "catalogo": "https://futbollibrego.org/"
     }
   ],
   "secciones": [
