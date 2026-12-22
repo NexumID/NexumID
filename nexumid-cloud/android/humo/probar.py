@@ -101,7 +101,7 @@ for _ in range(6):
 tocar(buscar("^Camera$")); captura("carpeta-elegida")
 adb("shell", "input", "swipe", "500", "600", "500", "1800", "300"); time.sleep(1)
 adb("shell", "input", "swipe", "500", "600", "500", "1800", "300"); time.sleep(1)
-tocar(buscar("^Respaldar ahora$"))
+tocar(buscar("^Respaldar ahora$")); captura("respaldando")
 fin = time.time() + 90
 while time.time() < fin:
     r = urllib.request.Request("http://127.0.0.1:2283/api/estado", headers={"Authorization": "Bearer T"})
@@ -109,7 +109,12 @@ while time.time() < fin:
     if len(e["subidos"]) >= 3: break
     time.sleep(3)
 print(e)
-if len(e["subidos"]) != 3 or e["fallas"]: captura("FALLO"); sys.exit("El respaldo no subió los 3 archivos íntegros")
+if len(e["subidos"]) != 3 or e["fallas"]:
+    captura("FALLO")
+    print("EN PANTALLA:", [(x.get("text"), x.get("checked"), x.get("enabled")) for x in nodos() if x.get("text") or x.get("checkable") == "true"])
+    print("TRABAJOS:", "\n".join(l for l in adb("logcat", "-d").splitlines() if "WM-" in l or "AndroidRuntime" in l or "nexumid" in l)[-5000:])
+    print("JOBS:", "\n".join(l.strip() for l in adb("shell", "dumpsys", "jobscheduler", PKG).splitlines() if "constraints" in l or "Ready" in l or "JOB #" in l)[:2500])
+    sys.exit("El respaldo no subió los 3 archivos íntegros")
 buscar("^3 respaldados · 0 en espera · 0 con error"); captura("respaldo-completo")
 tocar(buscar("^Ajustes$")); buscar("^Personas$"); captura("ajustes")
 tocar(buscar("^Agregar persona$")); buscar("^Crear cuenta$")
