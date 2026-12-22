@@ -80,7 +80,11 @@ tocar(buscar("^IMG_0001")); buscar("Descargar original"); time.sleep(2); captura
 tocar(buscar("Descargar original")); time.sleep(4); captura("descarga")
 if "IMG_0001" not in adb("shell", "ls", "/sdcard/Download/NexumID\\ Cloud/"): sys.exit("La descarga no quedó guardada")
 tocar(buscar("^Volver$")); tocar(buscar("^Favoritos$")); time.sleep(3); captura("favoritos")
-tocar(buscar("^Archivos$")); captura("archivos")
+tocar(buscar("^Archivos$")); buscar("^Conectar$"); captura("archivos-conectar")
+escribir(0, "10.0.2.2:2283"); adb("shell", "input", "keyevent", "4"); time.sleep(1)
+tocar(buscar("^Conectar$")); time.sleep(8)
+adb("shell", "am", "start", "-n", f"{PKG}/cl.nexumid.cloud.MainActivity"); buscar("^informe.pdf$"); buscar("^Proyectos$"); captura("archivos")
+tocar(buscar("^Agregar$")); tocar(buscar("^Nueva carpeta$")); escribir(0, "Respaldo"); tocar(buscar("^Crear$")); buscar("^Respaldo$"); captura("carpeta-creada")
 
 tocar(buscar("^Respaldos$")); captura("respaldos-sin-permiso"); tocar(buscar("^Permitir$"))
 for _ in range(4):
@@ -111,6 +115,11 @@ for i, valor in enumerate(["Pareja", "pareja@nexumid.cl", "inicial123"]): escrib
 captura("agregar-persona"); tocar(buscar("^Crear cuenta$")); buscar("^pareja@nexumid.cl$"); captura("persona-creada")
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/cl.nexumid.cloud.MainActivity")
 buscar("^Conectado$"); captura("reabierta-con-sesion")
+
+print("ACTUALIZACION:", adb("install", "-r", sys.argv[2]).strip())
+v = adb("shell", "dumpsys", "package", PKG); print([l.strip() for l in v.splitlines() if "versionCode" in l])
+adb("shell", "am", "start", "-W", "-n", f"{PKG}/cl.nexumid.cloud.MainActivity")
+buscar("^Conectado$"); tocar(buscar("^Archivos$")); buscar("^informe.pdf$"); captura("actualizada-encima")
 
 log = adb("logcat", "-d"); open("capturas/logcat.txt", "w").write(log)
 if "FATAL EXCEPTION" in log and PKG in log[log.index("FATAL EXCEPTION"):][:400]: sys.exit("La app se cerró")

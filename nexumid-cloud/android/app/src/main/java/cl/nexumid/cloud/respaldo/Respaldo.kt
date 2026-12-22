@@ -33,6 +33,7 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import java.security.MessageDigest
 import java.time.Instant
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 data class Avance(val activo: Boolean = false, val nombre: String = "", val enviado: Long = 0, val total: Long = 0, val aviso: String? = null)
@@ -194,14 +195,15 @@ class Trabajo(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
         }
     }
 
-    private fun notificacion(texto: String): ForegroundInfo {
-        val nm = applicationContext.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("respaldo", "Respaldo", NotificationManager.IMPORTANCE_LOW))
-        val n = NotificationCompat.Builder(applicationContext, "respaldo")
-            .setSmallIcon(R.drawable.ic_mono).setContentTitle("NexumID Cloud: respaldando")
-            .setContentText(texto).setOngoing(true).setSilent(true)
-            .addAction(0, "Detener", WorkManager.getInstance(applicationContext).createCancelPendingIntent(id))
-            .build()
-        return if (Build.VERSION.SDK_INT >= 29) ForegroundInfo(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else ForegroundInfo(7, n)
-    }
+    private fun notificacion(texto: String) = notificacionDe(applicationContext, id, 7, "NexumID Cloud: respaldando", texto)
+}
+
+internal fun notificacionDe(c: Context, trabajo: UUID, numero: Int, titulo: String, texto: String): ForegroundInfo {
+    val nm = c.getSystemService(NotificationManager::class.java)
+    nm.createNotificationChannel(NotificationChannel("respaldo", "Respaldo y archivos", NotificationManager.IMPORTANCE_LOW))
+    val n = NotificationCompat.Builder(c, "respaldo")
+        .setSmallIcon(R.drawable.ic_mono).setContentTitle(titulo).setContentText(texto).setOngoing(true).setSilent(true)
+        .addAction(0, "Detener", WorkManager.getInstance(c).createCancelPendingIntent(trabajo))
+        .build()
+    return if (Build.VERSION.SDK_INT >= 29) ForegroundInfo(numero, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else ForegroundInfo(numero, n)
 }

@@ -16,6 +16,7 @@ import cl.nexumid.cloud.red.Immich
 import cl.nexumid.cloud.red.Sesion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Response
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -112,18 +113,30 @@ class Medios(private val c: Context) {
         return c.contentResolver.openInputStream(exacto) ?: throw FileNotFoundException("El archivo ya no está en el teléfono.")
     }
 
-    suspend fun descargar(e: Elemento, api: Immich) = withContext(Dispatchers.IO) {
-        api.original(e.id).use { r ->
+    suspend fun descargar(e: Elemento, api: Immich) = api.original(e.id).use { guardarDescarga(e.nombre, e.mime, it) { } }
+
+    /** Guarda en Descargas/NexumID Cloud. Si algo falla, no deja archivos a medias. */
+    suspend fun guardarDescarga(nombre: String, mime: String?, r: Response, avance: (Long) -> Unit) = withContext(Dispatchers.IO) {
+        run {
             val cuerpo = r.body ?: throw IOException("Respuesta vacía.")
             val esperado = cuerpo.contentLength()
             fun copiar(salida: java.io.OutputStream) {
-                val n = cuerpo.byteStream().copyTo(salida, 64 * 1024)
+                val b = ByteArray(64 * 1024)
+                val entrada = cuerpo.byteStream()
+                var n = 0L
+                while (true) {
+                    val x = entrada.read(b)
+                    if (x < 0) break
+                    salida.write(b, 0, x)
+                    n += x
+                    avance(n)
+                }
                 if (esperado >= 0 && n != esperado) throw IOException("La descarga quedó incompleta.")
             }
             if (Build.VERSION.SDK_INT >= 29) {
                 val v = ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, e.nombre)
-                    e.mime?.let { put(MediaStore.MediaColumns.MIME_TYPE, it) }
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, nombre)
+                    mime?.let { put(MediaStore.MediaColumns.MIME_TYPE, it) }
                     put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/NexumID Cloud")
                     put(MediaStore.MediaColumns.IS_PENDING, 1)
                 }
@@ -140,7 +153,7 @@ class Medios(private val c: Context) {
                 @Suppress("DEPRECATION")
                 val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "NexumID Cloud")
                 dir.mkdirs()
-                val limpio = e.nombre.replace(Regex("[/\\\\]"), "_")
+                val limpio = nombre.replace(Regex("[/\\\\]"), "_")
                 var f = File(dir, limpio)
                 var n = 1
                 while (f.exists()) f = File(dir, "${limpio.substringBeforeLast('.')} (${n++}).${limpio.substringAfterLast('.', "")}")

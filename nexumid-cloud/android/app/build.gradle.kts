@@ -17,12 +17,13 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = (System.getenv("NXC_VERSION_CODE") ?: "1").toInt()
-        versionName = "0.2.0"
+        versionName = "0.3.0"
     }
 
     signingConfigs {
         if (llave != null) create("oficial") {
             storeFile = file(llave)
+            storeType = "pkcs12"
             storePassword = System.getenv("NXC_KEYSTORE_PASS")
             keyAlias = System.getenv("NXC_KEY_ALIAS")
             keyPassword = System.getenv("NXC_KEYSTORE_PASS")

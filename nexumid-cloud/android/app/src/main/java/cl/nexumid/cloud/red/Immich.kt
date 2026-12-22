@@ -304,7 +304,7 @@ class Immich(base: OkHttpClient, private val sesion: () -> Sesion?) {
     }
 }
 
-private suspend fun Call.esperar(): Response = suspendCancellableCoroutine { c ->
+internal suspend fun Call.esperar(): Response = suspendCancellableCoroutine { c ->
     c.invokeOnCancellation { cancel() }
     enqueue(object : Callback {
         override fun onFailure(call: Call, e: IOException) {

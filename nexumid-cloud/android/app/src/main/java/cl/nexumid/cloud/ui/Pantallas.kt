@@ -149,7 +149,7 @@ fun Raiz(m: Modelo) {
                     when (p) {
                         0 -> Inicio(m, { f -> m.abrirGaleria(f, ""); pestana = 1 }, { pestana = it })
                         1 -> Galeria(m)
-                        2 -> Archivos()
+                        2 -> ArchivosPantalla(m)
                         3 -> Respaldos(m)
                         else -> AjustesPantalla(m)
                     }
@@ -277,7 +277,7 @@ fun BotonMarca(texto: String, modifier: Modifier = Modifier, activo: Boolean = t
 }
 
 @Composable
-private fun Pagina(titulo: String?, contenido: @Composable () -> Unit) {
+fun Pagina(titulo: String?, contenido: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 110.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -443,15 +443,6 @@ private fun Atajo(texto: String, icono: Int, modifier: Modifier, abrir: () -> Un
 }
 
 @Composable
-private fun Archivos() = Pagina("Archivos") {
-    Tarjeta {
-        Boxi(210.dp, Modifier.align(Alignment.CenterHorizontally))
-        Text("Todavía no disponible", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 6.dp))
-        Text("Esta sección usará Nextcloud en tu servidor. Se conectará en una próxima versión de la app, cuando Nextcloud esté instalado y probado.")
-    }
-}
-
-@Composable
 private fun Respaldos(m: Modelo) {
     val a by m.ajustes.collectAsStateWithLifecycle()
     val av by m.avance.collectAsStateWithLifecycle()
@@ -598,6 +589,12 @@ private fun AjustesPantalla(m: Modelo) {
         Tarjeta("Servidor") {
             Text(s?.servidor.toString().trimEnd('/'))
             Text("Immich ${e.version ?: "—"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val nube by m.cuentaNube.collectAsStateWithLifecycle()
+            nube?.let { n ->
+                Text(n.servidor.toString().trimEnd('/'), Modifier.padding(top = 10.dp))
+                Text("Nextcloud, cuenta ${n.usuario}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton({ m.pedirDesconexionNube() }, Modifier.padding(top = 8.dp)) { Text("Desconectar archivos") }
+            }
             if (s?.servidor?.isHttps == false) {
                 Text("Conexión local sin cifrar. Úsala solo en el Wi-Fi de tu casa.", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall)
             }
@@ -639,14 +636,14 @@ private fun AjustesPantalla(m: Modelo) {
     }
 }
 
-private class Campo(val nombre: String, val secreto: Boolean = false, val correo: Boolean = false)
+class Campo(val nombre: String, val secreto: Boolean = false, val correo: Boolean = false)
 
 @Composable
-private fun Formulario(
+fun Formulario(
     titulo: String, ayuda: String, campos: List<Campo>, accion: String,
-    revisar: (List<String>) -> String?, enviar: (List<String>, (String?) -> Unit) -> Unit, cerrar: () -> Unit,
+    revisar: (List<String>) -> String?, enviar: (List<String>, (String?) -> Unit) -> Unit, inicial: String = "", cerrar: () -> Unit,
 ) {
-    val valores = remember { mutableStateListOf(*Array(campos.size) { "" }) }
+    val valores = remember { mutableStateListOf(*Array(campos.size) { if (it == 0) inicial else "" }) }
     var error by remember { mutableStateOf<String?>(null) }
     var ocupado by remember { mutableStateOf(false) }
     AlertDialog(
@@ -654,7 +651,7 @@ private fun Formulario(
         title = { Text(titulo) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                Text(ayuda)
+                if (ayuda.isNotEmpty()) Text(ayuda)
                 campos.forEachIndexed { i, c ->
                     OutlinedTextField(
                         valores[i], { valores[i] = it }, Modifier.fillMaxWidth(), label = { Text(c.nombre) }, singleLine = true, shape = RoundedCornerShape(16.dp),

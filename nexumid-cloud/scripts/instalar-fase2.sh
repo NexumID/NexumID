@@ -24,7 +24,7 @@ morir() { printf '\n[ERROR] %s\n' "$1" >&2; exit 1; }
 confirmar() {
   local r=""
   read -r -p "$1 Escribe SI para continuar: " r || true
-  [ "$r" = "SI" ] || morir "Cancelado. No se hizo este paso."
+  [ "${r^^}" = "SI" ] || morir "Cancelado. No se hizo este paso."
 }
 trap 'printf "\n[ERROR] Se detuvo en la línea %s. Copia este texto y envíalo.\n" "$LINENO" >&2' ERR
 

@@ -1,6 +1,7 @@
 package cl.nexumid.cloud.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import cl.nexumid.cloud.NexumApp
@@ -17,7 +18,11 @@ import cl.nexumid.cloud.red.ErrorServidor
 import cl.nexumid.cloud.red.Filtro
 import cl.nexumid.cloud.red.Perfil
 import cl.nexumid.cloud.red.Recuerdo
+import cl.nexumid.cloud.red.Archivo
+import cl.nexumid.cloud.red.Solicitud
+import cl.nexumid.cloud.respaldo.Archivos
 import cl.nexumid.cloud.respaldo.Respaldo
+import cl.nexumid.cloud.respaldo.Transferencia
 import coil.annotation.ExperimentalCoilApi
 import coil.imageLoader
 import kotlinx.coroutines.CancellationException
@@ -34,6 +39,9 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 import java.time.LocalDate
 
@@ -115,6 +123,8 @@ class Modelo(aplicacion: Application) : AndroidViewModel(aplicacion) {
     fun salir() {
         viewModelScope.launch {
             Respaldo.detener(app)
+            Archivos.cancelarTodo(app)
+            if (app.almacen.nube.value != null) desconectarNube()
             try {
                 app.immich.salir()
             } catch (e: CancellationException) {
@@ -299,4 +309,182 @@ class Modelo(aplicacion: Application) : AndroidViewModel(aplicacion) {
         Respaldo.detener(app)
         app.almacen.cambiar { it.copy(automatico = false) }
     }
+
+    // ---------- Archivos (Nextcloud) ----------
+
+    val cuentaNube = app.almacen.nube
+    val archivos = MutableStateFlow(EstadoArchivos())
+    val abrirPagina = MutableStateFlow<String?>(null)
+    val abrirArchivo = MutableStateFlow<Pair<File, String>?>(null)
+    val transferencias: StateFlow<List<Transferencia>> = Archivos.lista(app).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    private var conexionNube: Job? = null
+    private var cargaArchivos: Job? = null
+
+    init {
+        viewModelScope.launch { app.cambiosNube.collect { if (it > 0 && cuentaNube.value != null) listar() } }
+    }
+
+    fun servidorNubeSugerido() = sesion.value?.servidor?.takeIf { !it.isHttps }?.let { "${it.host}:8080" }.orEmpty()
+
+    fun vistaArchivo(id: String) = app.nube.vista(id)
+
+    /** Abre la página oficial de Nextcloud en el navegador y espera la autorización. */
+    fun conectarNube(servidor: String) {
+        conexionNube?.cancel()
+        archivos.update { it.copy(conectando = true, error = null) }
+        conexionNube = viewModelScope.launch {
+            try {
+                val s: Solicitud = app.nube.solicitar(Direccion.normalizar(servidor))
+                abrirPagina.value = s.paginaEntrada
+                val fin = System.currentTimeMillis() + 15 * 60_000
+                while (System.currentTimeMillis() < fin) {
+                    delay(2500)
+                    val c = try {
+                        app.nube.consultar(s)
+                    } catch (_: IOException) {
+                        null // corte breve de red: se sigue esperando
+                    }
+                    if (c != null) {
+                        app.almacen.guardarNube(c)
+                        archivos.value = EstadoArchivos()
+                        listar("")
+                        return@launch
+                    }
+                }
+                archivos.update { it.copy(conectando = false, error = "Se acabó el tiempo para autorizar. Inténtalo otra vez.") }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                archivos.update { it.copy(conectando = false, error = explicar(e)) }
+            }
+        }
+    }
+
+    fun cancelarConexion() {
+        conexionNube?.cancel()
+        archivos.value = EstadoArchivos()
+    }
+
+    suspend fun desconectarNube() {
+        try {
+            app.nube.revocar()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            avisos.send("Archivos desconectado. Puedes borrar el acceso desde Nextcloud, en Seguridad.")
+        }
+        app.almacen.guardarNube(null)
+        archivos.value = EstadoArchivos()
+    }
+
+    fun pedirDesconexionNube() {
+        viewModelScope.launch {
+            Archivos.cancelarTodo(app)
+            desconectarNube()
+        }
+    }
+
+    fun listar(ruta: String = archivos.value.ruta) {
+        cargaArchivos?.cancel()
+        val misma = archivos.value.ruta == ruta
+        archivos.update { it.copy(ruta = ruta, lista = if (misma) it.lista else null, cargando = true, error = null) }
+        cargaArchivos = viewModelScope.launch {
+            try {
+                val l = app.nube.listar(ruta)
+                archivos.update { it.copy(lista = l, cargando = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                archivos.update { it.copy(cargando = false, error = explicar(e)) }
+            }
+        }
+    }
+
+    private fun accionNube(exito: String?, accion: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                accion()
+                exito?.let { avisos.send(it) }
+                listar()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                avisos.send(explicar(e))
+            }
+        }
+    }
+
+    private fun unir(carpeta: String, nombre: String) = if (carpeta.isEmpty()) nombre else "$carpeta/$nombre"
+
+    fun crearCarpeta(nombre: String) = archivos.value.ruta.let { r -> accionNube(null) { app.nube.crearCarpeta(unir(r, nombre.trim())) } }
+    fun renombrar(a: Archivo, nombre: String) = accionNube(null) { app.nube.mover(a.ruta, unir(a.padre, nombre.trim())) }
+    fun eliminar(a: Archivo) = accionNube("«${a.nombre}» quedó en la papelera de Nextcloud") { app.nube.eliminar(a.ruta) }
+
+    fun tomar(a: Archivo?, copiar: Boolean = false) = archivos.update { it.copy(tomado = a, copiar = copiar) }
+
+    fun pegar() {
+        val e = archivos.value
+        val a = e.tomado ?: return
+        if (a.carpeta && (e.ruta == a.ruta || e.ruta.startsWith(a.ruta + "/"))) {
+            avisos.trySend("No se puede poner una carpeta dentro de sí misma.")
+            return
+        }
+        tomar(null)
+        accionNube(if (e.copiar) "Copiado" else "Movido") {
+            if (e.copiar) app.nube.copiar(a.ruta, unir(e.ruta, app.nube.nombreLibre(e.ruta, a.nombre))) else app.nube.mover(a.ruta, unir(e.ruta, a.nombre))
+        }
+    }
+
+    fun subir(lista: List<Uri>) {
+        val ruta = archivos.value.ruta
+        viewModelScope.launch(Dispatchers.IO) { lista.forEach { Archivos.subir(app, it, ruta) } }
+    }
+
+    fun bajar(a: Archivo) = Archivos.bajar(app, a)
+    fun cancelarTransferencia(t: Transferencia) { Archivos.cancelar(app, t.id) }
+    fun limpiarTransferencias() { Archivos.limpiar(app) }
+
+    /** Copia temporal para verlo con otra app. Los APK y archivos grandes van a Descargas. */
+    fun ver(a: Archivo) {
+        if (a.nombre.endsWith(".apk", true) || a.tamano > 100L * 1024 * 1024) {
+            bajar(a)
+            avisos.trySend("Se guardará en Descargas/NexumID Cloud para que lo abras desde ahí.")
+            return
+        }
+        viewModelScope.launch {
+            avisos.send("Abriendo ${a.nombre}…")
+            try {
+                val f = withContext(Dispatchers.IO) {
+                    val dir = File(app.cacheDir, "abrir").apply { deleteRecursively(); mkdirs() }
+                    val f = File(dir, a.nombre.replace(Regex("[/\\\\]"), "_"))
+                    app.nube.abrir(a.ruta).use { r -> f.outputStream().use { s -> r.body!!.byteStream().copyTo(s) } }
+                    f
+                }
+                abrirArchivo.value = f to (a.mime ?: "*/*")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                avisos.send(explicar(e))
+            }
+        }
+    }
+
+    fun avisar(t: String) { avisos.trySend(t) }
+
+    fun compartir(a: Archivo, clave: String, dias: Long, listo: (String?, String?) -> Unit) {
+        viewModelScope.launch {
+            try {
+                listo(app.nube.compartir(a.ruta, clave, LocalDate.now().plusDays(dias).toString()), null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                listo(null, explicar(e))
+            }
+        }
+    }
 }
+
+data class EstadoArchivos(
+    val conectando: Boolean = false, val ruta: String = "", val lista: List<Archivo>? = null, val cargando: Boolean = false,
+    val error: String? = null, val tomado: Archivo? = null, val copiar: Boolean = false,
+)

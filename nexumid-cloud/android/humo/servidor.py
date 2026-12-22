@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw
 subidos = {}
 fallas = []
 personas = []
+carpetas = ['Proyectos']
 
 def foto(i, lado):
     im = Image.new("RGB", (lado, lado * 3 // 4), ((i * 53) % 200 + 30, (i * 97) % 200 + 30, 200))
@@ -32,6 +33,23 @@ class M(BaseHTTPRequestHandler):
             j = json.loads(c)
             if j["password"] != "clave123": return self.enviar(401, {"message": "Incorrect email or password"})
             return self.enviar(201, {"accessToken": "T", "userId": "u1", "name": "Gerardo", "userEmail": j["email"]})
+        # --- Nextcloud simulado ---
+        if r == "/status.php": return self.enviar(200, {"installed": True})
+        yo_url = "http://" + self.headers["Host"]
+        if r == "/index.php/login/v2": return self.enviar(200, {"poll": {"token": "x", "endpoint": yo_url + "/poll"}, "login": yo_url + "/entrar"})
+        if r == "/entrar": return self.enviar(200, b"<h1>Autorizar</h1>", "text/html")
+        if r == "/poll": return self.enviar(200, {"server": yo_url, "loginName": "gerardo", "appPassword": "app"})
+        if r.startswith(("/remote.php", "/ocs")):
+            if self.headers.get("Authorization") != "Basic Z2VyYXJkbzphcHA=": return self.enviar(401, {})
+            if r == "/ocs/v2.php/cloud/user": return self.enviar(200, {"ocs": {"data": {"id": "gerardo"}}})
+            b = "/remote.php/dav/files/gerardo"
+            if m == "MKCOL": carpetas.append(r[len(b):].strip("/")); return self.enviar(201, b"")
+            if m == "PROPFIND":
+                x = '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">'
+                for n in [""] + [c + "/" for c in carpetas]:
+                    x += f'<d:response><d:href>{b}/{n}</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype><oc:size>5</oc:size></d:prop></d:propstat></d:response>'
+                x += f'<d:response><d:href>{b}/informe.pdf</d:href><d:propstat><d:prop><d:resourcetype/><d:getcontentlength>20480</d:getcontentlength><d:getcontenttype>application/pdf</d:getcontenttype></d:prop></d:propstat></d:response></d:multistatus>'
+                return self.enviar(207, x.encode(), "application/xml")
         if self.headers.get("Authorization") != "Bearer T": return self.enviar(401, {"message": "Authentication required"})
         if r == "/api/server/version": return self.enviar(200, {"major": 4, "minor": 0, "patch": 1})
         if r == "/api/server/storage": return self.enviar(200, {"diskSizeRaw": 738000000000, "diskUseRaw": 340000000, "diskAvailableRaw": 701000000000})
@@ -65,6 +83,6 @@ class M(BaseHTTPRequestHandler):
         if x: return self.enviar(200, foto(int(x[1]), 1200 if "preview" in self.path or x[2] == "original" else 250), "image/jpeg")
         if r == "/api/estado": return self.enviar(200, {"subidos": list(subidos.values()), "fallas": fallas})
         return self.enviar(404, {"message": "no simulado"})
-    do_GET = do_POST = do_PATCH = todo
+    do_GET = do_POST = do_PATCH = do_PROPFIND = do_MKCOL = todo
 
 ThreadingHTTPServer(("0.0.0.0", int(sys.argv[1])), M).serve_forever()

@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import cl.nexumid.cloud.red.CuentaNube
 import cl.nexumid.cloud.red.Direccion
 import cl.nexumid.cloud.red.Sesion
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +33,29 @@ class Almacen(contexto: Context) {
     val sesion: StateFlow<Sesion?> = _sesion
     private val _ajustes = MutableStateFlow(leerAjustes())
     val ajustes: StateFlow<Ajustes> = _ajustes
+
+    private val _nube = MutableStateFlow(leerNube())
+    val nube: StateFlow<CuentaNube?> = _nube
+
+    @Synchronized
+    fun guardarNube(c: CuentaNube?) {
+        if (c == null) {
+            prefs.edit().remove("nube").commit()
+        } else {
+            val j = JSONObject().put("s", c.servidor.toString()).put("u", c.usuario).put("c", c.clave)
+            prefs.edit().putString("nube", cifrar(j.toString())).commit()
+        }
+        _nube.value = c
+    }
+
+    private fun leerNube(): CuentaNube? = try {
+        prefs.getString("nube", null)?.let {
+            val j = JSONObject(descifrar(it))
+            CuentaNube(Direccion.normalizar(j.getString("s")), j.getString("u"), j.getString("c"))
+        }
+    } catch (_: Exception) {
+        null
+    }
 
     fun ultimoServidor(): String = prefs.getString("servidor", "").orEmpty()
 
