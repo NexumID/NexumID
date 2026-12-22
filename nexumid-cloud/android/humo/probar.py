@@ -53,16 +53,22 @@ adb("logcat", "-c")
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/cl.nexumid.cloud.MainActivity"); time.sleep(6)
 buscar("^Entrar$"); captura("entrada")
 
-def llenar(clave):
-    campos = [x for x in nodos() if x.get("class") == "android.widget.EditText"]
-    for campo, valor in zip(campos, ["10.0.2.2:2283", "gerardo@nexumid.cl", clave]):
-        if valor == clave or not campo.get("text") or campo.get("text") == "Servidor":
-            tocar(campo); adb("shell", "input", "text", valor); adb("shell", "input", "keyevent", "111"); time.sleep(1)
-llenar("mala")
+def campos(): return [x for x in nodos() if x.get("class") == "android.widget.EditText"]
+def escribir(i, valor):
+    """Ubica el campo de nuevo cada vez (el teclado mueve la pantalla) y confirma lo escrito."""
+    for _ in range(4):
+        c = campos()
+        if len(c) <= i: time.sleep(2); continue
+        tocar(c[i]); time.sleep(1)
+        adb("shell", "input", "keyevent", "123"); adb("shell", "input", "keyevent", *["67"] * 25)
+        adb("shell", "input", "text", valor); time.sleep(1.5)
+        c = campos()
+        if len(c) > i and len(c[i].get("text", "")) == len(valor): return
+    captura("FALLO"); sys.exit(f"No pude escribir en el campo {i}")
+
+escribir(0, "10.0.2.2:2283"); escribir(1, "gerardo@nexumid.cl"); escribir(2, "mala"); captura("con-teclado")
 tocar(buscar("^Entrar$")); buscar("incorrectos"); captura("clave-incorrecta")
-campo = [x for x in nodos() if x.get("class") == "android.widget.EditText"][2]
-tocar(campo); adb("shell", "input", "keyevent", "123"); [adb("shell", "input", "keyevent", "67") for _ in range(5)]
-adb("shell", "input", "text", "clave123"); adb("shell", "input", "keyevent", "111"); time.sleep(1)
+escribir(2, "clave123")
 tocar(buscar("^Entrar$")); buscar("^Conectado$"); time.sleep(3); captura("inicio")
 adb("shell", "input", "swipe", "500", "1700", "500", "600", "500"); time.sleep(2); captura("inicio-abajo")
 
@@ -98,9 +104,7 @@ if len(e["subidos"]) != 3 or e["fallas"]: captura("FALLO"); sys.exit("El respald
 buscar("^3 respaldados · 0 en espera · 0 con error"); captura("respaldo-completo")
 tocar(buscar("^Ajustes$")); buscar("^Personas$"); captura("ajustes")
 tocar(buscar("^Agregar persona$")); buscar("^Crear cuenta$")
-for i, valor in enumerate(["Pareja", "pareja@nexumid.cl", "inicial123"]):
-    # El teclado mueve el diálogo: se ubica cada campo otra vez
-    tocar([x for x in nodos() if x.get("class") == "android.widget.EditText"][i]); adb("shell", "input", "text", valor); time.sleep(1)
+for i, valor in enumerate(["Pareja", "pareja@nexumid.cl", "inicial123"]): escribir(i, valor)
 adb("shell", "input", "keyevent", "111"); time.sleep(1); captura("agregar-persona"); tocar(buscar("^Crear cuenta$")); buscar("^pareja@nexumid.cl$"); captura("persona-creada")
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/cl.nexumid.cloud.MainActivity")
 buscar("^Conectado$"); captura("reabierta-con-sesion")
