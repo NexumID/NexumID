@@ -51,6 +51,8 @@ adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_vo
 time.sleep(20)  # deja que el emulador termine de arrancar
 print(adb("install", "-r", sys.argv[1]))
 adb("logcat", "-c")
+# El teclado del emulador a veces se traga las teclas: se escribe como con un teclado físico
+for t in adb("shell", "ime", "list", "-s").split(): print(adb("shell", "ime", "disable", t).strip())
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/cl.nexumid.cloud.MainActivity"); time.sleep(6)
 buscar("^Entrar$"); captura("entrada")
 
@@ -81,7 +83,7 @@ tocar(buscar("Descargar original")); time.sleep(4); captura("descarga")
 if "IMG_0001" not in adb("shell", "ls", "/sdcard/Download/NexumID\\ Cloud/"): sys.exit("La descarga no quedó guardada")
 tocar(buscar("^Volver$")); tocar(buscar("^Favoritos$")); time.sleep(3); captura("favoritos")
 tocar(buscar("^Archivos$")); buscar("^Conectar$"); captura("archivos-conectar")
-escribir(0, "10.0.2.2:2283"); adb("shell", "input", "keyevent", "4"); time.sleep(1)
+escribir(0, "10.0.2.2:2283")
 tocar(buscar("^Conectar$")); time.sleep(8)
 adb("shell", "am", "start", "-n", f"{PKG}/cl.nexumid.cloud.MainActivity"); buscar("^informe.pdf$"); buscar("^Proyectos$"); captura("archivos")
 tocar(buscar("^Agregar$")); tocar(buscar("^Nueva carpeta$")); escribir(0, "Respaldo"); tocar(buscar("^Crear$")); buscar("^Respaldo$"); captura("carpeta-creada")
