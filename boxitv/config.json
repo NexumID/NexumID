@@ -92,20 +92,6 @@
       "proveedor": "rblive",
       "senales": "",
       "catalogo": "https://www.rbtvplus18.website/es"
-    },
-    {
-      "id": "pmxy18v1c",
-      "nombre": "Epic+ TV",
-      "tipo": "kino",
-      "url": "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-epic-tv/HEAD/kino-plugin.json",
-      "descripcion": "Zona para tus señales · Sin catálogo propio de Epic+",
-      "icono": "",
-      "paquete": "com.streamapp.mirror",
-      "seccion": "eventos",
-      "activo": true,
-      "proveedor": "epic-tv",
-      "senales": "",
-      "catalogo": "https://playlatam.site/"
     }
   ],
   "secciones": [
