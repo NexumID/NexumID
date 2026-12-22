@@ -59,6 +59,5 @@ if tap('More options|Customize and control Google Chrome'):
             if 'launcher' in n.get('package','') and re.fullmatch('EPIC[+]? *(TV)?',label(n),re.I):
                 x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
                 sh('input','tap',(x+r)//2,(y+b)//2)
-                tap('Add automatically|Add to Home screen|Add',4)
-        read(20)
+                read(10)
                 break
