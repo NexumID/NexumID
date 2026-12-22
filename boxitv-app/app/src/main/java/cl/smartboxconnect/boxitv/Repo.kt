@@ -75,6 +75,12 @@ object Repo {
         }
     }
 
+    private fun absLogo(logo: String, base: String): String {
+        val l = logo.trim()
+        if (l.isEmpty() || l.startsWith("http", true)) return l
+        return try { java.net.URI(base).resolve(l).toString() } catch (_: Exception) { "" }
+    }
+
     private fun cacheDir(ctx: Context) = File(ctx.filesDir, "listas").apply { mkdirs() }
     private fun cacheFile(ctx: Context, url: String) = File(cacheDir(ctx), "l" + Integer.toHexString(url.hashCode()) + ".dat")
 
@@ -116,6 +122,8 @@ object Repo {
                         if (s.tipo == "json") M3u.parseJson(f.readText(), list)
                         else f.bufferedReader().use { M3u.parse(it, list, localEpg) }
                     } catch (_: Exception) { errors.incrementAndGet() }
+                    // Logos relativos (tvg-logo="logos/x.png") se resuelven contra la dirección de la lista
+                    list.forEach { it.logo = absLogo(it.logo, s.url) }
                     if (s.seccion.isNotEmpty() && s.seccion != "auto") list.forEach { it.section = s.seccion; fixed.add(it) }
                     synchronized(epgUrls) { epgUrls.addAll(localEpg) }
                     list

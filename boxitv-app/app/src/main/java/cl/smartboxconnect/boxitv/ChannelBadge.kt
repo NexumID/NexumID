@@ -7,14 +7,20 @@ import coil.load
 
 internal fun ImageView.showChannelIcon(ch: Channel) = showChannelIcon(ch.name, ch.logo)
 
+/** Logo del canal; si no hay o no carga, se muestra el logo de respaldo de Boxi TV (nunca letras genéricas). */
 internal fun ImageView.showChannelIcon(name: String, url: String) {
-    val icon = ChannelBadge(name)
-    load(url.ifBlank { null }) {
+    val backup = R.drawable.boxi_logo
+    scaleType = ImageView.ScaleType.FIT_CENTER
+    if (!url.startsWith("http", ignoreCase = true)) {
+        setImageResource(backup)
+        return
+    }
+    load(url) {
         size(180, 140)
-        crossfade(false)
-        placeholder(icon)
-        fallback(icon)
-        error(icon)
+        crossfade(true)
+        placeholder(backup)
+        fallback(backup)
+        error(backup)
     }
 }
 
