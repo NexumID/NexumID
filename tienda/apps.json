@@ -1,6 +1,6 @@
 {
   "tienda": "Smart Box Connect",
-  "actualizado": "2026-12-20",
+  "actualizado": "2026-12-22",
   "apps": [
     {
       "id": "sbc-tienda",
@@ -374,6 +374,23 @@
       "tamano": "17.1 MB",
       "sha256": "181ed37830c71934d38c30368a6938bc5470225bf24e7a90da33f9c7e27c028a",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/epictv-tele.png?v=1797821218932"
+    },
+    {
+      "id": "animeav1-sbc",
+      "nombre": "AnimeAV1 sbc",
+      "version": "1.7.259",
+      "descripcion": "Aplicación adaptada por Smartboxconnect",
+      "categoria": "Otras",
+      "plataforma": "todas",
+      "paquete": "cl.smartboxconnect.animeav1.sbc",
+      "destacada": false,
+      "actualizado": "2026-12-22",
+      "versionCode": 188,
+      "archivo": "AnimeAV1-sbc.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/AnimeAV1-sbc.apk?v=28501b48f66d",
+      "tamano": "34.1 MB",
+      "sha256": "28501b48f66d065fea9383bdb148630a53a1593c8f059fe860ac69678cefc5ef",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/animeav1-sbc.png?v=1797964780008"
     }
   ],
   "soporte": {
