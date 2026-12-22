@@ -22,6 +22,10 @@ button{background:#00a7d6;border:0;font-weight:700}
   <select id="pt"><option value="pwa">PWA / página web</option><option value="canal">Canal suelto</option></select>
   <input id="pn" placeholder="Nombre"><input id="pu" placeholder="Enlace https://">
   <select id="ps"></select><button id="addp">Agregar</button>
+  <h2>Importar PWA exportada</h2>
+  <label>WebIncrustadaActivity.kt o el .zip<input id="xf" type="file" accept=".kt,.zip"></label>
+  <input id="xn" placeholder="Nombre (opcional)">
+  <select id="xs"></select><button id="addx">Importar</button>
   <h2>Contenido cargado</h2><div id="cont"></div>
 </div>
 <p id="msg"></p>
@@ -30,7 +34,7 @@ const API='https://api.github.com/repos/NexumID/NexumID/contents/', RAMA='claude
 const SECC=[['auto','Ordenar automáticamente'],['live','TV en vivo'],['peliculas','Películas'],['series','Series'],['anime','Anime'],['deportes','Deportes'],['apps','Apps web'],['adultos','+18']];
 const $=id=>document.getElementById(id), msg=t=>$('msg').textContent=t;
 let cfg, sha;
-for(const s of [$('ls'),$('ps')]) for(const [v,t] of SECC) s.add(new Option(t,v));
+for(const s of [$('ls'),$('ps'),$('xs')]) for(const [v,t] of SECC) s.add(new Option(t,v));
 try{$('token').value=localStorage.getItem('tk')||''}catch(e){}
 const b64=t=>{const b=new TextEncoder().encode(t);let s='';for(const c of b)s+=String.fromCharCode(c);return btoa(s)};
 const texto=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g,'')),c=>c.charCodeAt(0)));
@@ -75,5 +79,42 @@ $('addp').onclick=async()=>{
   if(!nombre||!/^https?:\/\//.test(url)) return msg('Falta el nombre o el enlace no es válido.');
   await cambiar(()=>cfg.plugins.push({tipo:$('pt').value,nombre,url,seccion:$('ps').value}));
   $('pn').value=$('pu').value='';
+};
+// --- Importar lo que exporta Navegador SBC ---
+async function sacarDelZip(buf,buscado){
+  const v=new DataView(buf), dec=new TextDecoder();
+  let fin=buf.byteLength-22;
+  while(fin>=0 && v.getUint32(fin,true)!==0x06054b50) fin--;
+  if(fin<0) throw new Error('El zip está dañado.');
+  let p=v.getUint32(fin+16,true);
+  for(let i=v.getUint16(fin+10,true);i>0;i--){
+    const metodo=v.getUint16(p+10,true), largo=v.getUint32(p+20,true), n=v.getUint16(p+28,true), local=v.getUint32(p+42,true);
+    if(dec.decode(new Uint8Array(buf,p+46,n)).endsWith(buscado)){
+      const ini=local+30+v.getUint16(local+26,true)+v.getUint16(local+28,true);
+      const datos=new Blob([new Uint8Array(buf,ini,largo)]);
+      if(metodo===0) return datos.text();
+      return new Response(datos.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    }
+    p+=46+n+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+  }
+  throw new Error('El zip no trae WebIncrustadaActivity.kt.');
+}
+function urlDelKt(codigo){
+  const m=codigo.match(/loadUrl\("((?:[^"\\\n]|\\.)*)"\)/);
+  const url=m?m[1].replace(/\\(.)/g,'$1'):'';
+  if(!/^https?:\/\//.test(url)) throw new Error('No encontré el enlace de la web en el archivo.');
+  return url;
+}
+$('addx').onclick=async()=>{
+  const f=$('xf').files[0];
+  if(!f) return msg('Elige el archivo .kt o .zip.');
+  try{
+    const esZip=/\.zip$/i.test(f.name);
+    const url=urlDelKt(esZip?await sacarDelZip(await f.arrayBuffer(),'WebIncrustadaActivity.kt'):await f.text());
+    const delZip=esZip?(f.name.match(/^PWA_(.+?)( ?\(\d+\))?\.zip$/i)||[])[1]:'';
+    const nombre=$('xn').value.trim()||(delZip||'').replace(/_/g,' ')||new URL(url).hostname.replace(/^www\./,'');
+    await cambiar(()=>cfg.plugins.push({tipo:'pwa',nombre,url,seccion:$('xs').value}));
+    $('xf').value=$('xn').value='';
+  }catch(e){msg(e.message)}
 };
 </script></body></html>
