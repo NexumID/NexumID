@@ -1,6 +1,8 @@
 package com.nexumid.navegador
 
 import android.app.Activity
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import android.app.AlertDialog
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
@@ -116,13 +118,18 @@ open class MainActivity : Activity() {
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            userAgentString = uaSafari
+            // En modo instalado, iOS no incluye "Safari" en su identidad
+            userAgentString = if (modoApp) "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) " +
+            "AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148" else uaSafari
             useWideViewPort = true
             loadWithOverviewMode = true
             builtInZoomControls = true
             displayZoomControls = false
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(web, guionIphone(), setOf("*"))
+        }
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
@@ -188,20 +195,21 @@ open class MainActivity : Activity() {
     }
 
     // Le dice a la página que es un iPhone (y si está instalada)
-    private fun emularIphone(v: WebView) {
-        v.evaluateJavascript("""(function(){
+    private fun guionIphone() = """(function(){
             var app = $modoApp;
-            Object.defineProperty(navigator,'standalone',{get:function(){return app},configurable:true});
-            Object.defineProperty(navigator,'platform',{get:function(){return 'iPhone'},configurable:true});
+            function fijar(n, v){ try { Object.defineProperty(navigator, n, {get:function(){return v}, configurable:true}) } catch(e){} }
+            fijar('standalone', app);
+            fijar('platform', 'iPhone');
             if(app && !window.__sbc){
                 window.__sbc = true;
                 var original = window.matchMedia.bind(window);
                 window.matchMedia = function(q){
-                    return original(q.indexOf('display-mode: standalone') >= 0 ? 'all' : q);
+                    return original(String(q).indexOf('display-mode: standalone') >= 0 ? 'all' : q);
                 };
             }
-        })()""", null)
-    }
+        })()"""
+
+    private fun emularIphone(v: WebView) = v.evaluateJavascript(guionIphone(), null)
 
     private fun menuCompartir() {
         AlertDialog.Builder(this)

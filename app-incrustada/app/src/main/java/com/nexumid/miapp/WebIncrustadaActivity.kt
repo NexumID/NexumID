@@ -2,6 +2,8 @@ package com.nexumid.miapp
 
 import android.app.Activity
 import android.app.AlertDialog
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -22,7 +24,22 @@ class WebIncrustadaActivity : Activity() {
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.userAgentString = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) " +
-            "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+            "AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(web, """(function(){
+            var app = true;
+            function fijar(n, v){ try { Object.defineProperty(navigator, n, {get:function(){return v}, configurable:true}) } catch(e){} }
+            fijar('standalone', app);
+            fijar('platform', 'iPhone');
+            if(app && !window.__sbc){
+                window.__sbc = true;
+                var original = window.matchMedia.bind(window);
+                window.matchMedia = function(q){
+                    return original(String(q).indexOf('display-mode: standalone') >= 0 ? 'all' : q);
+                };
+            }
+        })()""", setOf("*"))
+        }
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
