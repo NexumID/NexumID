@@ -52,6 +52,8 @@ jobs:
       - name: Pruebas y APK de pruebas
         run: |
           chmod +x gradlew
+          # Los repositorios de complementos a veces fallan un momento
+          for i in 1 2 3 4; do ./gradlew -q help --no-daemon && break; sleep $((i * 20)); done
           ./gradlew testDebugUnitTest assembleDebug lintDebug --stacktrace --no-daemon
 
       - name: APK oficial
@@ -176,7 +178,10 @@ jobs:
         working-directory: nexumid-cloud/android
         run: |
           chmod +x gradlew
+          for i in 1 2 3 4; do ./gradlew -q help --no-daemon && break; sleep $((i * 20)); done
           ./gradlew testDebugUnitTest --tests '*IntegracionTest*' --no-daemon --stacktrace
+          grep -h "<testsuite" app/build/test-results/testDebugUnitTest/*Integracion*.xml | tee /tmp/r
+          grep -q 'tests="2" skipped="0" failures="0" errors="0"' /tmp/r
       - name: Registros
         if: failure()
         run: |
