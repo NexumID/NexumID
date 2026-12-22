@@ -1,0 +1,67 @@
+name: Compilar NexumID Cloud
+
+# Compila nexumid-cloud/android, ejecuta las pruebas y deja el APK como artefacto.
+# No publica nada en nexumid.cl ni modifica el repositorio.
+#
+# - Pruebas (siempre): cl.nexumid.cloud.pruebas, firmado con una llave temporal.
+# - Oficial: solo si existen los secretos NEXUMID_CLOUD_KEYSTORE_B64,
+#   NEXUMID_CLOUD_KEYSTORE_PASS y NEXUMID_CLOUD_KEY_ALIAS.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['nexumid-cloud-dev']
+    paths:
+      - 'nexumid-cloud/android/**'
+      - '.github/workflows/nexumid-cloud-apk.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexumid-cloud-apk
+  cancel-in-progress: true
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: nexumid-cloud/android
+    env:
+      NXC_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: nexumid-cloud
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Pruebas y APK de pruebas
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleDebug lintDebug --stacktrace --no-daemon
+
+      - name: APK oficial
+        env:
+          B64: ${{ secrets.NEXUMID_CLOUD_KEYSTORE_B64 }}
+          NXC_KEYSTORE_PASS: ${{ secrets.NEXUMID_CLOUD_KEYSTORE_PASS }}
+          NXC_KEY_ALIAS: ${{ secrets.NEXUMID_CLOUD_KEY_ALIAS }}
+        run: |
+          if [ -z "$B64" ]; then echo "Sin llave oficial: solo se entrega la versión de pruebas."; exit 0; fi
+          export NXC_KEYSTORE="$RUNNER_TEMP/nxc.jks"
+          trap 'rm -f "$NXC_KEYSTORE"' EXIT
+          echo "$B64" | base64 -d > "$NXC_KEYSTORE"
+          ./gradlew assembleRelease --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: NexumID-Cloud
+          path: |
+            nexumid-cloud/android/app/build/outputs/apk/**/*.apk
+            nexumid-cloud/android/app/build/reports/**
+          if-no-files-found: ignore

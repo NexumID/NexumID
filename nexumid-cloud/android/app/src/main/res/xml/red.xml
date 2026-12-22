@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android no permite declarar rangos de IP. HTTP se habilita aquí y el código
+     (Direccion.kt) lo acepta solo para direcciones de red privada. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
