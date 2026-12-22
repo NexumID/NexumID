@@ -28,6 +28,8 @@ internal class VideoCatalog(private val provider:String, private val section:Str
     }
 
     fun page(query:String, number:Int, slug:String, cover:String):AnimeCatalog.Page {
+        if(provider=="kinoratv") return PublicVod.kinora(section,query,number,slug,cover)
+        if(provider=="hdfull-local") return PublicVod.hd(section,query,slug,cover)
         if (provider=="gnulahdx") {
             if (slug.isNotBlank()) return GnulaCatalog.episodes(fetch(slug),slug,cover)
             return GnulaCatalog.cards(fetch(GnulaCatalog.url(section,query,number)),section,query,number)
@@ -49,10 +51,35 @@ internal class VideoCatalog(private val provider:String, private val section:Str
             .callTimeout(4,java.util.concurrent.TimeUnit.SECONDS).build()
     }
 
+    private var players = emptyList<String>()
+
+    suspend fun rendered(activity:android.app.Activity):List<KinoResolver.Stream> {
+        for (page in players.take(2)) {
+            val sources=org.json.JSONArray(RbPage.render(activity,page))
+            val streams=(0 until sources.length()).mapNotNull {
+                val url=sources.optString(it)
+                if(KinoResolver.rank(url)!=100) return@mapNotNull null
+                KinoResolver.Stream(url,"Video HTML5",referer=page)
+            }
+            if(streams.isNotEmpty()) return streams.distinctBy { it.url }
+        }
+        return emptyList()
+    }
+
     fun resolve(ref:String,episode:Int):List<KinoResolver.Stream> {
+        players=emptyList()
         val origin:String
         val links:List<KinoResolver.Embed>
         when(provider) {
+            "kinoratv" -> {
+                origin=ref
+                links=PublicVod.kinoraLinks(ref) { players=listOf(it) }
+            }
+            "hdfull-local" -> {
+                origin="https://hdfull.org/"
+                links=PublicVod.hdLinks(ref)
+                players=links.map { it.url }.distinct()
+            }
             "moviep-yxhel" -> return KinoResolver.streamSet(fetch("resolve",
                 JSONObject().put("ref",ref).put("options",JSONObject.NULL)))
             "gnulahdx" -> {

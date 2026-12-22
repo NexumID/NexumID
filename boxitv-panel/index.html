@@ -116,7 +116,7 @@ code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:6px}
   <p class="help"><b>Películas y Series</b> · Sube el archivo .kinoplugin original de Movie+ 0.1.15 o GnulaHD 0.2.0. Boxi detecta las secciones automáticamente. GnulaHD también agrega Anime. Se necesita una APK compatible y una fuente de video directa.</p>
   <button class="sm" onclick="importKino('https://github.com/leandrot36/KinoraTV')">+ KinoraTV</button>
   <button class="sm" onclick="importKino('https://github.com/xuper-plugin/kino-plugin-hdfull')">+ HDFull</button>
-  <p class="help"><b>Importación Kino</b> · Pega uno o varios repositorios públicos de GitHub, uno por línea. Boxi lee kino-plugin.json y detecta las categorías. Los plugins sin adaptador, incluidos KinoraTV y HDFull, quedan pendientes y no aparecen en la app. Puedes revisar su versión y requisitos aquí.</p>
+  <p class="help"><b>Importación Kino</b> · Pega uno o varios repositorios públicos de GitHub, uno por línea. Boxi lee kino-plugin.json y detecta las categorías. KinoraTV y HDFull requieren la APK 1028 o posterior y admiten videos HTML5 compatibles. HDFull muestra la selección de portada. Los plugins sin adaptador quedan pendientes y no aparecen en la app. Puedes revisar su versión y requisitos aquí.</p>
   <div id="kinoReport" class="help" role="status" style="white-space:pre-line;overflow-wrap:anywhere"></div>
   <p class="help">Cualquier tipo, por enlace o archivo: <b>m3u</b> y <b>json</b> suman canales, <b>canal</b> agrega un canal suelto, <b>epg</b> carga la guía de programación (XMLTV .xml o .gz), <b>web</b> abre una página dentro de la app y <b>apk</b> instala otra aplicación.</p>
   <div class="row">
@@ -351,6 +351,8 @@ async function removeList(i){const l=cfg.listas[i];if(!confirm("¿Eliminar la li
 
 // El manifiesto es público. No enviar el token del panel ni ejecutar el JS del repositorio.
 const vodSources=[
+  {id:"kinoratv",name:"KinoraTV",version:"1.7.11",repo:"leandrot36/KinoraTV",sections:"Películas y Series",native:true},
+  {id:"hdfull-local",name:"HDFull",version:"0.10.0",repo:"xuper-plugin/kino-plugin-hdfull",sections:"Películas y Series",native:true},
   {id:"gnulahdx",version:"0.2.0",name:"GnulaHD",repo:"xuper-plugin/kino-plugin-gnulahd",sections:"Películas, Series y Anime",hash:"2924e999c71e1f737c4c95ee118240a0cf7aacb99b74a99ecf1e16c04559cdb7"},
   {id:"moviep-yxhel",version:"0.1.15",name:"Movie+",repo:"yxhelzvl/Movie-",sections:"Películas y Series",hash:"f702fb030bddab136bc98a2e9eaed774470de1696b0e2107d92a8a5adcc8fe6b"}
 ];
@@ -360,10 +362,11 @@ function vodInfo(p){
   return vodSources.find(v=>v.id===p.proveedor||path.endsWith(v.id+"-"+v.version+".kinoplugin"));
 }
 function asCatalog(p,v){
+  if(v.native)return {...p,tipo:"kino",nombre:v.name,proveedor:v.id,pendiente:false,version:v.version,seccion:"auto",secciones:["peliculas","series"],descripcion:"APK 1028+ · "+v.sections+" · Solo video directo compatible"};
   return {...p,tipo:"kino",nombre:v.name,proveedor:v.id,version:v.version,seccion:"peliculas",descripcion:v.sections};
 }
 function registerVod(v,existing){
-  const old=existing||cfg.plugins.find(p=>vodInfo(p)===v);
+  const old=existing||cfg.plugins.find(p=>vodInfo(p)===v||(p.pendiente&&kinoSource(p.url)?.repo.toLowerCase()===v.repo.toLowerCase()));
   const plugin=asCatalog(old||pluginFrom("https://github.com/"+v.repo),v);
   plugin.activo=true;
   if(old)cfg.plugins[cfg.plugins.indexOf(old)]=plugin;
@@ -454,7 +457,7 @@ async function importKino(url,existing=null,batch=false){
     }
     const vod=vodSources.find(v=>v.id===m.id && v.repo.toLowerCase()===src.repo.toLowerCase());
     if(vod){
-      if(m.version!==vod.version)throw Error("Versión sin adaptador. Usa el archivo "+vod.name+" "+vod.version);
+      if(m.version!==vod.version)throw Error("Versión sin adaptador. Se requiere "+vod.name+" "+vod.version);
       {registerVod(vod,existing);report(vod.name+" listo para publicar");return;}
     }
     const native=m.id==="animeav1"&&Array.isArray(m.hosts)&&m.hosts.includes("animeav1.com");

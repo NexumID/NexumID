@@ -103,7 +103,7 @@ class CatalogActivity : Screen() {
         action("Volver") { finish() }
         if (slug.isBlank()) {
             if (provider.isEmpty()) action("Categorías") { chooseCategory() }
-            if (provider.isEmpty() || sectionId!="anime") action("Buscar") {
+            if (provider.isEmpty() || sectionId!="anime") action(if(provider=="hdfull-local") "Filtrar" else "Buscar") {
                 Dialogs.input(this, "Buscar en "+screenTitle(), "Vacío para ver todo", query) {
                     if (selected == latest) selected = all
                     query = it.trim()
@@ -152,7 +152,10 @@ class CatalogActivity : Screen() {
         resolving = lifecycleScope.launch {
             try {
                 Dialogs.toast(this@CatalogActivity,"Preparando video…")
-                val streams = runInterruptible(Dispatchers.IO) { source.resolve(item.slug,item.episode) }
+                val direct = runInterruptible(Dispatchers.IO) { source.resolve(item.slug,item.episode) }
+                if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@launch
+                val streams = if(direct.isEmpty() && (provider=="kinoratv" || provider=="hdfull-local"))
+                    source.rendered(this@CatalogActivity) else direct
                 if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@launch
                 if (streams.isEmpty()) {
                     Dialogs.toast(this@CatalogActivity,"Ningún servidor entregó un video compatible.")

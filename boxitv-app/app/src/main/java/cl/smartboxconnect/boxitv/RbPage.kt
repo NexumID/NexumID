@@ -33,9 +33,12 @@ internal object RbPage {
         return out.slice(0,8);
     })()"""
 
+    private val vod=Regex("""https://(?:pelispedia\.mov/vidurl/tt\d+(?:-\d+x\d+)?/?|vidmoly\.biz/embed-[A-Za-z0-9]+\.html|(?:mixdrop\.bz|streamtape\.com)/e/[A-Za-z0-9]+|vidoza\.net/embed-[A-Za-z0-9]+\.html|gamovideo\.com/[A-Za-z0-9]+)""")
+
     @SuppressLint("SetJavaScriptEnabled")
     suspend fun render(activity:Activity,url:String):String {
-        require(url==SportsFeeds.RB || SportsFeeds.rbMatch(url))
+        val isVod=vod.matches(url)
+        require(isVod || url==SportsFeeds.RB || SportsFeeds.rbMatch(url))
         val web=WebView(activity)
         try {
             web.settings.apply {
@@ -52,11 +55,11 @@ internal object RbPage {
             }
             web.loadUrl(url)
             val js=if(url==SportsFeeds.RB) MATCHES else VIDEO
-            return withTimeoutOrNull(11000L) {
+            return withTimeoutOrNull(if(isVod) 5500L else 11000L) {
                 var data="[]"
                 repeat(12) {
                     delay(800)
-                    if (web.url?.trimEnd('/') != url) return@repeat
+                    if (web.url?.trimEnd('/') != url.trimEnd('/')) return@repeat
                     val result=suspendCancellableCoroutine<String> { cont ->
                         web.evaluateJavascript(js) { if(cont.isActive) cont.resume(it ?: "[]") }
                     }

@@ -16,7 +16,8 @@ internal object KinoResolver {
     data class Embed(val url:String, val lang:String="")
     private val video = Regex("""\.(m3u8|mp4|mkv|webm|m4v)$""",RegexOption.IGNORE_CASE)
     private val hosts = listOf("mp4upload.com","yourupload.com","voe.sx","streamtape.com",
-        "playlatinsrc.co","gnulahd.ws","animeav1.com","byselapuix.com","player.zilla-networks.com")
+        "playlatinsrc.co","gnulahd.ws","animeav1.com","byselapuix.com","player.zilla-networks.com",
+        "vidmoly.biz","mixdrop.bz","vidoza.net","gamovideo.com")
 
     fun normalizeHost(url:String):String? {
         if (!url.startsWith("https://") || '|' in url) return null

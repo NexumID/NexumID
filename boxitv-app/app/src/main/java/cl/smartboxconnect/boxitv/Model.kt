@@ -36,7 +36,7 @@ data class Plugin(
     val sourceName: String = "",
 )
 
-val Plugin.isVideoCatalog: Boolean get() = provider == "gnulahdx" || provider == "moviep-yxhel"
+val Plugin.isVideoCatalog: Boolean get() = provider in listOf("gnulahdx","moviep-yxhel","kinoratv","hdfull-local")
 
 val Plugin.isCatalog: Boolean
     get() = tipo == "kino" || (seccion == "eventos" && tipo in listOf("web","m3u","json","canal"))
@@ -110,9 +110,14 @@ class BoxiConfig(
                         (archive && url.substringBefore('?').endsWith("gnulahdx-0.2.0.kinoplugin", true))
                     val moviePlus = o.optString("proveedor") == "moviep-yxhel" ||
                         (archive && url.substringBefore('?').endsWith("moviep-yxhel-0.1.15.kinoplugin", true))
-                    if (gnula || moviePlus) {
-                        val provider = if (gnula) "gnulahdx" else "moviep-yxhel"
-                        val label = if (gnula) "GnulaHD" else "Movie+"
+                    val publicVod = when (o.optString("proveedor")) {
+                        "kinoratv" -> "KinoraTV"
+                        "hdfull-local" -> "HDFull"
+                        else -> null
+                    }
+                    if (gnula || moviePlus || publicVod!=null) {
+                        val provider = if(publicVod!=null) o.getString("proveedor") else if (gnula) "gnulahdx" else "moviep-yxhel"
+                        val label = publicVod ?: if (gnula) "GnulaHD" else "Movie+"
                         val sections = if (gnula) listOf("peliculas","series","anime") else listOf("peliculas","series")
                         if (o.optBoolean("activo", true) && plugins.none { it.provider == provider }) {
                             for (section in sections) {
