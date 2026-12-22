@@ -108,7 +108,7 @@ buscar("^3 respaldados · 0 en espera · 0 con error"); captura("respaldo-comple
 tocar(buscar("^Ajustes$")); buscar("^Personas$"); captura("ajustes")
 tocar(buscar("^Agregar persona$")); buscar("^Crear cuenta$")
 for i, valor in enumerate(["Pareja", "pareja@nexumid.cl", "inicial123"]): escribir(i, valor)
-adb("shell", "input", "keyevent", "111"); time.sleep(1); captura("agregar-persona"); tocar(buscar("^Crear cuenta$")); buscar("^pareja@nexumid.cl$"); captura("persona-creada")
+captura("agregar-persona"); tocar(buscar("^Crear cuenta$")); buscar("^pareja@nexumid.cl$"); captura("persona-creada")
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/cl.nexumid.cloud.MainActivity")
 buscar("^Conectado$"); captura("reabierta-con-sesion")
 
