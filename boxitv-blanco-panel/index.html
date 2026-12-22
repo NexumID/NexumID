@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel Boxi TV Blanco</title>
+<style>
+body{background:#0b0f17;color:#e8f4ff;font:16px system-ui;margin:0 auto;max-width:600px;padding:16px}
+h1,h2{color:#00e5ff;font-size:20px}
+input,select,button{box-sizing:border-box;width:100%;padding:12px;margin:4px 0;border-radius:8px;border:1px solid #1e3a55;background:#111a28;color:#fff;font:inherit}
+button{background:#00a7d6;border:0;font-weight:700}
+.fila{display:flex;gap:8px;align-items:center;border-bottom:1px solid #1e3a55;padding:6px 0}
+.fila span{flex:1;overflow-wrap:anywhere}.fila button{width:auto;background:#a33}
+#msg{position:sticky;bottom:0;background:#111a28;padding:10px}
+</style></head><body>
+<h1>Panel Boxi TV Blanco</h1>
+<input id="token" type="password" placeholder="Token de GitHub">
+<button id="conectar">Conectar</button>
+<div id="panel" hidden>
+  <h2>Agregar lista M3U</h2>
+  <input id="ln" placeholder="Nombre"><input id="lu" placeholder="Enlace .m3u">
+  <label>o sube un archivo<input id="lf" type="file" accept=".m3u,.m3u8,.txt"></label>
+  <select id="ls"></select><button id="addl">Agregar lista</button>
+  <h2>Agregar PWA o canal</h2>
+  <select id="pt"><option value="pwa">PWA / página web</option><option value="canal">Canal suelto</option></select>
+  <input id="pn" placeholder="Nombre"><input id="pu" placeholder="Enlace https://">
+  <select id="ps"></select><button id="addp">Agregar</button>
+  <h2>Contenido cargado</h2><div id="cont"></div>
+</div>
+<p id="msg"></p>
+<script>
+const API='https://api.github.com/repos/NexumID/NexumID/contents/', RAMA='claude/boxitv-blanco', CFG='boxitv-blanco/config.json';
+const SECC=[['auto','Ordenar automáticamente'],['live','TV en vivo'],['peliculas','Películas'],['series','Series'],['anime','Anime'],['deportes','Deportes'],['apps','Apps web'],['adultos','+18']];
+const $=id=>document.getElementById(id), msg=t=>$('msg').textContent=t;
+let cfg, sha;
+for(const s of [$('ls'),$('ps')]) for(const [v,t] of SECC) s.add(new Option(t,v));
+try{$('token').value=localStorage.getItem('tk')||''}catch(e){}
+const b64=t=>{const b=new TextEncoder().encode(t);let s='';for(const c of b)s+=String.fromCharCode(c);return btoa(s)};
+const texto=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g,'')),c=>c.charCodeAt(0)));
+async function gh(ruta,opc={}){
+  const r=await fetch(API+ruta,{...opc,cache:'no-store',headers:{Authorization:'Bearer '+$('token').value.trim(),Accept:'application/vnd.github+json'}});
+  if(!r.ok) throw new Error('GitHub respondió '+r.status);
+  return r.json();
+}
+const subir=(ruta,contenido,extra)=>gh(ruta,{method:'PUT',body:JSON.stringify({message:'Panel Boxi TV Blanco',branch:RAMA,content:b64(contenido),...extra})});
+async function leer(){
+  const d=await gh(CFG+'?ref='+encodeURIComponent(RAMA));
+  sha=d.sha; cfg=JSON.parse(texto(d.content)); cfg.listas||=[]; cfg.plugins||=[]; pintar();
+}
+function pintar(){
+  $('cont').replaceChildren();
+  for(const clave of ['listas','plugins']) cfg[clave].forEach((x,i)=>{
+    const f=document.createElement('div'); f.className='fila';
+    const s=document.createElement('span'); s.textContent=(clave==='listas'?'Lista':x.tipo.toUpperCase())+' · '+x.nombre;
+    const b=document.createElement('button'); b.textContent='Quitar';
+    b.onclick=()=>{ if(confirm('¿Quitar '+x.nombre+'?')) cambiar(()=>cfg[clave].splice(i,1)) };
+    f.append(s,b); $('cont').append(f);
+  });
+  if(!$('cont').children.length) $('cont').textContent='Está en blanco.';
+}
+async function cambiar(hacer){
+  try{ msg('Guardando…'); hacer(); const r=await subir(CFG,JSON.stringify(cfg,null,2),{sha}); sha=r.content.sha; pintar(); msg('Guardado. La app lo toma al tocar Actualizar (puede tardar unos 5 min).'); }
+  catch(e){ msg(e.message); await leer().catch(()=>{}); }
+}
+$('conectar').onclick=async()=>{ try{ msg('Conectando…'); await leer(); $('panel').hidden=false; try{localStorage.setItem('tk',$('token').value)}catch(e){} msg('Conectado.'); }catch(e){msg(e.message)} };
+$('addl').onclick=async()=>{
+  const nombre=$('ln').value.trim(), archivo=$('lf').files[0]; let url=$('lu').value.trim();
+  if(!nombre||(!url&&!archivo)) return msg('Falta el nombre y el enlace o archivo.');
+  try{
+    if(archivo){ msg('Subiendo archivo…'); const ruta='boxitv-blanco/listas/'+Date.now()+'.m3u';
+      await subir(ruta,await archivo.text()); url='https://raw.githubusercontent.com/NexumID/NexumID/'+RAMA+'/'+ruta; }
+    await cambiar(()=>cfg.listas.push({nombre,url,seccion:$('ls').value}));
+    $('ln').value=$('lu').value=$('lf').value='';
+  }catch(e){msg(e.message)}
+};
+$('addp').onclick=async()=>{
+  const nombre=$('pn').value.trim(), url=$('pu').value.trim();
+  if(!nombre||!/^https?:\/\//.test(url)) return msg('Falta el nombre o el enlace no es válido.');
+  await cambiar(()=>cfg.plugins.push({tipo:$('pt').value,nombre,url,seccion:$('ps').value}));
+  $('pn').value=$('pu').value='';
+};
+</script></body></html>
