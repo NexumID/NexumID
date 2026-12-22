@@ -19,7 +19,13 @@ def nodos():
         adb("shell", "uiautomator", "dump", "/sdcard/v.xml")
         t = adb("shell", "cat", "/sdcard/v.xml")
         if "<hierarchy" in t:
-            try: return list(ET.fromstring(t[t.index("<?xml"):]).iter("node"))
+            try:
+                l = list(ET.fromstring(t[t.index("<?xml"):]).iter("node"))
+                aviso = next((x.get("text") for x in l if "isn't responding" in x.get("text", "")), None)
+                if aviso is None: return l
+                # El emulador es lento: solo se tolera el aviso si es de otra app
+                if "NexumID" in aviso: captura("FALLO"); sys.exit(aviso)
+                tocar(next(x for x in l if x.get("text") == "Wait"))
             except ET.ParseError: pass
         time.sleep(1)
     return []
