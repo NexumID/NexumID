@@ -8,4 +8,4 @@ Java 17, SDK 34 y Gradle 8.9. En AndroidIDE configura android.aapt2FromMavenOver
 
 En el repositorio la carpeta del proyecto es epictv-ios-lab4 y el flujo va en .github/workflows en la raíz del repositorio. El ZIP incluye una copia del flujo como referencia.
 
-El menú iOS incluye Ayuda de instalación y Cerrar guía del sitio. El cierre solo solicita un botón visible de la página. Si no existe, la guía permanece. Mantén pulsado iOS para moverlo.
+El menú iOS incluye Ayuda de instalación y Avanzar guía del sitio. Cada toque busca un botón visible para cerrar la guía o avanzar un paso. Si no existe, la guía permanece. Mantén pulsado iOS para moverlo.

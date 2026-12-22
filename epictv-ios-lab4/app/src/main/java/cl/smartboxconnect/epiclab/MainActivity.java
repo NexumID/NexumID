@@ -96,7 +96,7 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Smartboxconnect · LAB4")
             .setItems(new String[]{"Android WebView" + (!ios?"  ✓":""),
                 "Safari móvil · solo User-Agent" + (ios?"  ✓":""),
-                "Diagnóstico", "Recargar", "Volver al inicio", "Limpiar registro","Ayuda de instalación","Cerrar guía del sitio"},
+                "Diagnóstico", "Recargar", "Volver al inicio", "Limpiar registro","Ayuda de instalación","Avanzar guía del sitio"},
                 (d,i) -> {
                     switch (i) {
                         case 0: case 1: open(i==1); break;
@@ -105,7 +105,7 @@ public final class MainActivity extends Activity {
                         case 4: open(ios); break;
                         case 5: events.clear(); break;
                         case 6: help(); break;
-                        case 7: closeGuide(); break;
+                        case 7: advanceGuide(); break;
                     }
                 }).setNegativeButton("Cerrar", null).show();
     }
@@ -123,26 +123,30 @@ public final class MainActivity extends Activity {
             """,v->{
                 if(page!=browser) return;
                 record("Página · "+v);
+                if (android.os.Build.FINGERPRINT.contains("generic") || android.os.Build.MODEL.contains("sdk")) android.util.Log.i("EpicGuide",v);
                 
             });
     }
-    void closeGuide() {
+    void advanceGuide() {
         if(!internal(host(Uri.parse(String.valueOf(browser.getUrl()))))) return;
         browser.evaluateJavascript("""
             (() => {
               const visible=e=>{const r=e.getBoundingClientRect();
                 if(!r.width||!r.height) return false;
                 return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));};
-              if(!document.body.innerText.includes('Guárdala como app')) return false;
+              if(!document.body.innerText.includes('Guárdala como app')) return 'sin guía';
               const controls=[...document.querySelectorAll('button,a,[role=button],[aria-label],span,div')];
-              const button=controls.find(el=>/^(cerrar|omitir|ahora no|más tarde|continuar sin instalar)$/i.test(
-                (el.innerText || el.getAttribute('aria-label') || '').trim()) && visible(el));
-              if(!button) return false;
-              button.click(); return true;
+              const name=el=>(el.innerText || el.getAttribute('aria-label') || '').trim();
+              const button=controls.find(el=>/^(cerrar|omitir|ahora no|más tarde|continuar sin instalar|entendido|finalizar|listo)$/i.test(name(el)) && visible(el))
+                || controls.find(el=>/^siguiente$/i.test(name(el)) && visible(el));
+              if(!button) return 'sin botón';
+              const label=name(button);
+              button.click(); return label;
             })()
             """,v->{
-                record("Control de cierre visible · "+v);
-                if(!"true".equals(v)) Toast.makeText(this,"Sin cierre visible. Consulta la ayuda del sitio.",Toast.LENGTH_LONG).show();
+                record("Paso de la guía · "+v);
+                if (android.os.Build.FINGERPRINT.contains("generic") || android.os.Build.MODEL.contains("sdk")) android.util.Log.i("EpicGuide","Paso "+v);
+                if(v.contains("sin ")) Toast.makeText(this,"Sin paso disponible. Consulta la ayuda del sitio.",Toast.LENGTH_LONG).show();
                 browser.postDelayed(this::inspectPage,1500);
             });
     }
