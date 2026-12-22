@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cambia aquí el nombre y la web de tu app -->
+    <string name="app_name">NexumID</string>
+    <string name="web_url">https://nexumid.cl</string>
+</resources>
