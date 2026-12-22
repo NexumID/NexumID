@@ -108,6 +108,23 @@ public final class MainActivity extends Activity {
                     }
                 }).setNegativeButton("Cerrar", null).show();
     }
+    void inspectPage() {
+        WebView page=browser;
+        if(page==null || !internal(host(Uri.parse(String.valueOf(page.getUrl()))))) return;
+        page.evaluateJavascript("""
+            (() => {
+              const text=(document.body?.innerText || '').toLowerCase();
+              const labels=['guárdala como app','no te sale la opción','instalar','safari','siguiente',
+                'continuar','más tarde','ahora no','omitir','cerrar','en vivo','canales','vpn','solo en el celular',
+                'pantalla de inicio','seguir','navegador','sin instalar','error','android'];
+              return labels.filter(x=>text.includes(x));
+            })()
+            """,v->{
+                if(page!=browser) return;
+                record("Página · "+v);
+                
+            });
+    }
     void help() {
         new AlertDialog.Builder(this).setTitle("Guárdala como app")
             .setMessage("LAB4 ya está instalada en Android. Ábrela desde su ícono. Si el sitio muestra su guía para iPhone, consulta las opciones del sitio. Mantén pulsado el botón flotante para moverlo.")
@@ -121,6 +138,7 @@ public final class MainActivity extends Activity {
                         el.click(); return true;
                     })()
                     """,v->{
+                        browser.postDelayed(this::inspectPage,1500);
                         if(!"true".equals(v)) Toast.makeText(this,"No hay ayuda visible en esta página",Toast.LENGTH_SHORT).show();
                     });
             }).setNegativeButton("Cerrar",null).show();
@@ -221,6 +239,7 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView v,String url) {
                 if (v!=browser) return;
+                v.postDelayed(MainActivity.this::inspectPage,2500);
                 v.evaluateJavascript(PROBE, value -> {
                     if(v==browser) record("Prueba JS " + value);
                 });
