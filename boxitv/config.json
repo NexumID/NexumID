@@ -64,6 +64,20 @@
       "activo": true,
       "proveedor": "moviep-yxhel",
       "version": "0.1.15"
+    },
+    {
+      "id": "pmxxyjjmv",
+      "nombre": "DeporTV",
+      "tipo": "kino",
+      "url": "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-deportv/HEAD/kino-plugin.json",
+      "descripcion": "Agenda y señales compatibles · APK 1024+",
+      "icono": "",
+      "paquete": "",
+      "seccion": "eventos",
+      "activo": true,
+      "proveedor": "deportv",
+      "senales": "",
+      "catalogo": "https://elcanaldeportivo.org/"
     }
   ],
   "secciones": [
