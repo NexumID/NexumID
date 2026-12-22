@@ -84,40 +84,6 @@
       "proveedor": "nuvio-sports",
       "senales": "",
       "catalogo": "https://nuviosports.xyz/"
-    },
-    {
-      "id": "pmxym38vo-1",
-      "nombre": "KinoraTv",
-      "version": "1.7.11",
-      "url": "https://raw.githubusercontent.com/leandrot36/KinoraTV/HEAD/kino-plugin.json",
-      "tipo": "kino",
-      "proveedor": "pendiente",
-      "kinoId": "kinoratv",
-      "seccion": "peliculas",
-      "secciones": [
-        "peliculas",
-        "series"
-      ],
-      "activo": false,
-      "pendiente": true,
-      "descripcion": "1.7.11 · Navegador integrado y resolución de video · Sin reproducción en esta APK"
-    },
-    {
-      "id": "pmxym3cgm-2",
-      "nombre": "HDFull",
-      "version": "0.10.0",
-      "url": "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-hdfull/HEAD/kino-plugin.json",
-      "tipo": "kino",
-      "proveedor": "pendiente",
-      "kinoId": "hdfull-local",
-      "seccion": "peliculas",
-      "secciones": [
-        "peliculas",
-        "series"
-      ],
-      "activo": false,
-      "pendiente": true,
-      "descripcion": "0.10.0 · Sincronización de catálogo, almacenamiento local y resolución de video · Sin reproducción en esta APK"
     }
   ],
   "secciones": [
