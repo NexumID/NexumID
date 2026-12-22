@@ -1,4 +1,11 @@
 {
   "listas": [],
-  "plugins": []
+  "plugins": [
+    {
+      "tipo": "pwa",
+      "nombre": "epictvparaiphone.top",
+      "url": "https://epictvparaiphone.top/iphone/",
+      "seccion": "auto"
+    }
+  ]
 }
