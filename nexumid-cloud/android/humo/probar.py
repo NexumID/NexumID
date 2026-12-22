@@ -15,6 +15,7 @@ def captura(nombre):
     open(f"capturas/{n:02d}-{nombre}.png", "wb").write(adb("exec-out", "screencap", "-p", binario=True))
 def nodos():
     for _ in range(5):
+        adb("shell", "rm", "-f", "/sdcard/v.xml")
         adb("shell", "uiautomator", "dump", "/sdcard/v.xml")
         t = adb("shell", "cat", "/sdcard/v.xml")
         if "<hierarchy" in t:
@@ -29,7 +30,9 @@ def buscar(texto, espera=25, clase=None):
             if (clase is None and (re.search(texto, x.get("text", "")) or re.search(texto, x.get("content-desc", "")))) or (clase and x.get("class") == clase):
                 return x
         time.sleep(1)
-    captura("FALLO"); sys.exit(f"No apareció: {texto or clase}")
+    captura("FALLO")
+    print("EN PANTALLA:", [(x.get("text") or x.get("content-desc"), x.get("bounds")) for x in nodos() if x.get("text") or x.get("content-desc")])
+    sys.exit(f"No apareció: {texto or clase}")
 def centro(x):
     a, b, c, d = map(int, re.findall(r"\d+", x.get("bounds"))); return (a + c) // 2, (b + d) // 2
 def tocar(x): adb("shell", "input", "tap", *map(str, centro(x))); time.sleep(1.5)
