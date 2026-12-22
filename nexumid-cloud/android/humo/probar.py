@@ -64,9 +64,10 @@ def escribir(i, valor):
         if len(c) <= i: time.sleep(2); continue
         tocar(c[i]); time.sleep(1)
         adb("shell", "input", "keyevent", "123"); adb("shell", "input", "keyevent", *["67"] * 25)
-        adb("shell", "input", "text", valor); time.sleep(2)
+        t0 = time.time(); r = adb("shell", "input", "text", valor); print("input:", round(time.time() - t0, 1), "s", r.strip()[:300]); time.sleep(2)
         c = campos(); print("campo", i, [x.get("text") for x in c], flush=True)
         if len(c) > i and len(c[i].get("text", "")) == len(valor): return
+    print("TECLAS:", "\n".join(l for l in adb("logcat", "-d").splitlines() if any(k in l for k in ("InputDispatcher", "InputMethod", "ImeTracker", "nexumid", "ANR", "Compose", "Choreographer")))[-4500:])
     captura("FALLO"); print("FOCO:", [l.strip() for l in adb("shell", "dumpsys", "window").splitlines() if "mCurrentFocus" in l or "mFocusedApp" in l])
     print("EN PANTALLA:", [(x.get("package"), x.get("text") or x.get("content-desc"), x.get("focused"), x.get("bounds")) for x in nodos() if x.get("text") or x.get("content-desc") or x.get("focused") == "true"])
     sys.exit(f"No pude escribir en el campo {i}")
