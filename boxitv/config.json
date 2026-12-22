@@ -23,6 +23,12 @@
       "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/boxitv/listas/mxx3i2ts_boxiTV_18_.m3u",
       "seccion": "auto",
       "activo": true
+    },
+    {
+      "nombre": "canales-que-funcionan3",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/boxitv/listas/mxym5rgv_canales-que-funcionan3.m3u",
+      "seccion": "auto",
+      "activo": true
     }
   ],
   "plugins": [
