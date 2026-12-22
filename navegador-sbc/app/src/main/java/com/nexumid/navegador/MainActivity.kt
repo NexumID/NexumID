@@ -12,6 +12,13 @@ import org.json.JSONTokener
 import java.net.URL
 import kotlin.concurrent.thread
 import android.app.DownloadManager
+import android.content.ContentValues
+import android.provider.MediaStore
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.OutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -198,13 +205,18 @@ open class MainActivity : Activity() {
 
     private fun menuCompartir() {
         AlertDialog.Builder(this)
-            .setItems(arrayOf("Agregar a pantalla de inicio", "Compartir enlace")) { _, cual ->
-                if (cual == 0) prepararInstalacion() else compartir()
+            .setItems(arrayOf("Agregar a pantalla de inicio", "Exportar para mi app",
+                    "Compartir enlace")) { _, cual ->
+                when (cual) {
+                    0 -> prepararInstalacion()
+                    1 -> leerDatos { url, nombre, icono -> exportar(url, nombre, icono) }
+                    else -> compartir()
+                }
             }.show()
     }
 
     // Lee el nombre e ícono que la página define para iPhone
-    private fun prepararInstalacion() {
+    private fun leerDatos(listo: (String, String, String) -> Unit) {
         val url = web.url ?: return
         val js = """(function(){
             var m = document.querySelector('meta[name="apple-mobile-web-app-title"]');
@@ -217,16 +229,125 @@ open class MainActivity : Activity() {
         web.evaluateJavascript(js) { r ->
             try {
                 val datos = JSONObject(JSONTokener(r).nextValue() as String)
-                val campo = EditText(this).apply { setText(datos.getString("nombre")) }
-                AlertDialog.Builder(this)
-                    .setTitle("Agregar a inicio")
-                    .setView(campo)
-                    .setNegativeButton("Cancelar", null)
-                    .setPositiveButton("Agregar") { _, _ ->
-                        instalar(url, campo.text.toString().ifBlank { "Web" }, datos.getString("icono"))
-                    }.show()
+                listo(url, datos.getString("nombre").ifBlank { "Web" }, datos.getString("icono"))
             } catch (e: Exception) {
                 aviso("Espera a que cargue la página")
+            }
+        }
+    }
+
+    private fun prepararInstalacion() {
+        leerDatos { url, nombre, icono ->
+            val campo = EditText(this).apply { setText(nombre) }
+            AlertDialog.Builder(this)
+                .setTitle("Agregar a inicio")
+                .setView(campo)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Agregar") { _, _ ->
+                    instalar(url, campo.text.toString().ifBlank { "Web" }, icono)
+                }.show()
+        }
+    }
+
+    private fun bajarIcono(iconoUrl: String): Bitmap? = try {
+        val c = URL(iconoUrl).openConnection()
+        c.connectTimeout = 8000
+        c.readTimeout = 8000
+        c.setRequestProperty("User-Agent", uaSafari)
+        c.getInputStream().use { BitmapFactory.decodeStream(it) }
+    } catch (e: Exception) { null }
+
+    // Genera un zip con el código para incrustar la web en otra app
+    private fun exportar(url: String, nombre: String, iconoUrl: String) {
+        aviso("Exportando…")
+        thread {
+            val mensaje = try {
+                val icono = bajarIcono(iconoUrl)
+                val limpio = nombre.replace(Regex("[^A-Za-z0-9]+"), "_").trim('_').take(30)
+                val archivo = "PWA_" + limpio.ifEmpty { "web" } + ".zip"
+                if (Build.VERSION.SDK_INT >= 29) {
+                    val datos = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, archivo)
+                        put(MediaStore.Downloads.MIME_TYPE, "application/zip")
+                    }
+                    val destino = contentResolver.insert(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI, datos)!!
+                    contentResolver.openOutputStream(destino)!!.use {
+                        escribirZip(it, url, nombre, icono)
+                    }
+                    "Guardado en Descargas: $archivo"
+                } else {
+                    val f = File(getExternalFilesDir(null), archivo)
+                    f.outputStream().use { escribirZip(it, url, nombre, icono) }
+                    "Guardado en ${f.absolutePath}"
+                }
+            } catch (e: Exception) {
+                "No se pudo exportar"
+            }
+            runOnUiThread { Toast.makeText(this, mensaje, Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    private fun escribirZip(salida: OutputStream, url: String, nombre: String, icono: Bitmap?) {
+        fun literal(t: String) = t.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$")
+
+        val codigo = """package com.ejemplo.app  // cambia por el paquete de tu app
+
+import android.app.Activity
+import android.os.Bundle
+import android.webkit.WebView
+import android.webkit.WebViewClient
+
+class WebIncrustadaActivity : Activity() {
+    private lateinit var web: WebView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        web = WebView(this)
+        web.fitsSystemWindows = true
+        web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
+        web.settings.userAgentString = "__UA__"
+        web.webViewClient = WebViewClient()
+        setContentView(web)
+        web.loadUrl("__URL__")
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        @Suppress("DEPRECATION")
+        if (web.canGoBack()) web.goBack() else super.onBackPressed()
+    }
+}
+""".replace("__UA__", literal(uaSafari)).replace("__URL__", literal(url))
+
+        val leeme = """Cómo incrustar: __NOMBRE__
+
+1. Copia WebIncrustadaActivity.kt a tu proyecto y ajusta la línea package.
+2. En AndroidManifest.xml agrega:
+   <uses-permission android:name="android.permission.INTERNET" />
+   y dentro de <application>:
+   <activity android:name=".WebIncrustadaActivity" android:exported="false" />
+3. Ábrela desde tu app:
+   startActivity(Intent(this, WebIncrustadaActivity::class.java))
+4. Si viene icono.png, puedes usarlo en res/drawable.
+
+La app carga la web en línea: no copia sus archivos.
+Incrusta solo sitios tuyos o con permiso de su dueño.
+""".replace("__NOMBRE__", nombre)
+
+        ZipOutputStream(salida).use { zip ->
+            fun agregar(archivo: String, bytes: ByteArray) {
+                zip.putNextEntry(ZipEntry(archivo))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            agregar("WebIncrustadaActivity.kt", codigo.toByteArray())
+            agregar("LEEME.txt", leeme.toByteArray())
+            if (icono != null) {
+                val png = ByteArrayOutputStream()
+                icono.compress(Bitmap.CompressFormat.PNG, 100, png)
+                agregar("icono.png", png.toByteArray())
             }
         }
     }
@@ -234,13 +355,7 @@ open class MainActivity : Activity() {
     private fun instalar(url: String, nombre: String, iconoUrl: String) {
         if (Build.VERSION.SDK_INT < 26) { aviso("Requiere Android 8 o superior"); return }
         thread {
-            val imagen = try {
-                val c = URL(iconoUrl).openConnection()
-                c.connectTimeout = 8000
-                c.readTimeout = 8000
-                c.setRequestProperty("User-Agent", uaSafari)
-                c.getInputStream().use { BitmapFactory.decodeStream(it) }
-            } catch (e: Exception) { null }
+            val imagen = bajarIcono(iconoUrl)
 
             runOnUiThread {
                 val gestor = getSystemService(ShortcutManager::class.java)
