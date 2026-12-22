@@ -65,3 +65,36 @@ jobs:
             nexumid-cloud/android/app/build/outputs/apk/**/*.apk
             nexumid-cloud/android/app/build/reports/**
           if-no-files-found: ignore
+
+  emulador:
+    needs: compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: nexumid-cloud
+      - uses: actions/download-artifact@v4
+        with:
+          name: NexumID-Cloud
+          path: apk
+      - name: Activar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: sudo apt-get install -y -q python3-pil
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          working-directory: nexumid-cloud/android
+          script: humo/correr.sh "$(find ${{ github.workspace }}/apk -name '*debug.apk' | head -1)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas
+          path: nexumid-cloud/android/capturas

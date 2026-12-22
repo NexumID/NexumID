@@ -1,0 +1,95 @@
+"""Recorre la app en un emulador y falla si se cierra, falta una pantalla o el respaldo no llega."""
+import json, os, re, subprocess, sys, time, urllib.request
+import xml.etree.ElementTree as ET
+from PIL import Image
+
+PKG = "cl.nexumid.cloud.pruebas"
+os.makedirs("capturas", exist_ok=True)
+n = 0
+
+def adb(*a, binario=False):
+    r = subprocess.run(["adb", *a], capture_output=True, timeout=90)
+    return r.stdout if binario else r.stdout.decode(errors="replace") + r.stderr.decode(errors="replace")
+def captura(nombre):
+    global n; n += 1
+    open(f"capturas/{n:02d}-{nombre}.png", "wb").write(adb("exec-out", "screencap", "-p", binario=True))
+def nodos():
+    for _ in range(5):
+        adb("shell", "uiautomator", "dump", "/sdcard/v.xml")
+        t = adb("shell", "cat", "/sdcard/v.xml")
+        if "<hierarchy" in t:
+            try: return list(ET.fromstring(t[t.index("<?xml"):]).iter("node"))
+            except ET.ParseError: pass
+        time.sleep(1)
+    return []
+def buscar(texto, espera=25, clase=None):
+    fin = time.time() + espera
+    while time.time() < fin:
+        for x in nodos():
+            if (clase is None and (re.search(texto, x.get("text", "")) or re.search(texto, x.get("content-desc", "")))) or (clase and x.get("class") == clase):
+                return x
+        time.sleep(1)
+    captura("FALLO"); sys.exit(f"No apareció: {texto or clase}")
+def centro(x):
+    a, b, c, d = map(int, re.findall(r"\d+", x.get("bounds"))); return (a + c) // 2, (b + d) // 2
+def tocar(x): adb("shell", "input", "tap", *map(str, centro(x))); time.sleep(1.5)
+
+for i in range(3):
+    Image.effect_noise((900, 700), 60 + i).convert("RGB").save(f"/tmp/p{i}.jpg")
+    adb("push", f"/tmp/p{i}.jpg", f"/sdcard/DCIM/Camera/prueba_{i}.jpg")
+adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary")
+
+print(adb("install", "-r", sys.argv[1]))
+adb("logcat", "-c")
+adb("shell", "am", "start", "-W", "-n", f"{PKG}/cl.nexumid.cloud.MainActivity"); time.sleep(6)
+buscar("^Entrar$"); captura("entrada")
+
+def llenar(clave):
+    campos = [x for x in nodos() if x.get("class") == "android.widget.EditText"]
+    for campo, valor in zip(campos, ["10.0.2.2:2283", "gerardo@nexumid.cl", clave]):
+        if valor == clave or not campo.get("text") or campo.get("text") == "Servidor":
+            tocar(campo); adb("shell", "input", "text", valor); adb("shell", "input", "keyevent", "111"); time.sleep(1)
+llenar("mala")
+tocar(buscar("^Entrar$")); buscar("incorrectos"); captura("clave-incorrecta")
+campo = [x for x in nodos() if x.get("class") == "android.widget.EditText"][2]
+tocar(campo); adb("shell", "input", "keyevent", "123"); [adb("shell", "input", "keyevent", "67") for _ in range(5)]
+adb("shell", "input", "text", "clave123"); adb("shell", "input", "keyevent", "111"); time.sleep(1)
+tocar(buscar("^Entrar$")); buscar("^Conectado$"); captura("inicio")
+
+tocar(buscar("^Galería$")); buscar("^IMG_0000"); time.sleep(3); captura("galeria")
+tocar(buscar("^IMG_0001")); buscar("Descargar original"); time.sleep(2); captura("foto")
+tocar(buscar("Descargar original")); time.sleep(4); captura("descarga")
+if "IMG_0001" not in adb("shell", "ls", "/sdcard/Download/NexumID\\ Cloud/"): sys.exit("La descarga no quedó guardada")
+tocar(buscar("^Volver$")); tocar(buscar("^Favoritos$")); time.sleep(3); captura("favoritos")
+tocar(buscar("^Archivos$")); captura("archivos")
+
+tocar(buscar("^Respaldos$")); captura("respaldos-sin-permiso"); tocar(buscar("^Permitir$"))
+for _ in range(4):
+    b = [x for x in nodos() if re.search("permission_allow(_all)?_button$|permission_allow_all_button", x.get("resource-id", ""))]
+    if not b: break
+    tocar(b[0])
+buscar("Carpetas del teléfono"); captura("respaldos")
+for _ in range(6):
+    c = [x for x in nodos() if x.get("text") == "Camera"]
+    if c: break
+    adb("shell", "input", "swipe", "500", "1500", "500", "700", "400"); time.sleep(1)
+tocar(buscar("^Camera$")); captura("carpeta-elegida")
+adb("shell", "input", "swipe", "500", "600", "500", "1800", "300"); time.sleep(1)
+adb("shell", "input", "swipe", "500", "600", "500", "1800", "300"); time.sleep(1)
+tocar(buscar("^Respaldar ahora$"))
+fin = time.time() + 90
+while time.time() < fin:
+    r = urllib.request.Request("http://127.0.0.1:2283/api/estado", headers={"Authorization": "Bearer T"})
+    e = json.load(urllib.request.urlopen(r))
+    if len(e["subidos"]) >= 3: break
+    time.sleep(3)
+print(e)
+if len(e["subidos"]) != 3 or e["fallas"]: captura("FALLO"); sys.exit("El respaldo no subió los 3 archivos íntegros")
+buscar("^3 respaldados · 0 en espera · 0 con error"); captura("respaldo-completo")
+tocar(buscar("^Ajustes$")); captura("ajustes")
+adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/cl.nexumid.cloud.MainActivity")
+buscar("^Conectado$"); captura("reabierta-con-sesion")
+
+log = adb("logcat", "-d"); open("capturas/logcat.txt", "w").write(log)
+if "FATAL EXCEPTION" in log and PKG in log[log.index("FATAL EXCEPTION"):][:400]: sys.exit("La app se cerró")
+print("PRUEBA COMPLETA")

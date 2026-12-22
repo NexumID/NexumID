@@ -1,0 +1,61 @@
+"""Servidor simulado con la forma de la API de Immich 4.0.1. Solo para la prueba automática."""
+import email.parser, email.policy, hashlib, io, json, re, sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from PIL import Image, ImageDraw
+
+subidos = {}
+fallas = []
+
+def foto(i, lado):
+    im = Image.new("RGB", (lado, lado * 3 // 4), ((i * 53) % 200 + 30, (i * 97) % 200 + 30, 200))
+    ImageDraw.Draw(im).ellipse((lado // 4, lado // 6, lado * 3 // 4, lado * 3 // 5), fill=(240, 240, 250))
+    b = io.BytesIO(); im.save(b, "JPEG"); return b.getvalue()
+
+def activo(i):
+    return {"id": f"00000000-0000-4000-8000-{i:012d}", "type": "VIDEO" if i % 7 == 3 else "IMAGE",
+            "originalFileName": f"IMG_{i:04d}.jpg", "originalMimeType": "image/jpeg",
+            "localDateTime": f"2026-12-{22 - i // 12:02d}T10:00:00.000Z",
+            "duration": 61000 if i % 7 == 3 else None, "isFavorite": i % 9 == 0}
+
+class M(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    def log_message(self, f, *a): print(f % a, flush=True)
+    def enviar(self, cod, d, tipo="application/json"):
+        b = d if isinstance(d, bytes) else json.dumps(d).encode()
+        self.send_response(cod); self.send_header("Content-Type", tipo); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    def cuerpo(self): return self.rfile.read(int(self.headers.get("Content-Length") or 0))
+    def todo(self):
+        c = self.cuerpo(); r = self.path.split("?")[0]; m = self.command
+        if r == "/api/server/ping": return self.enviar(200, {"res": "pong"})
+        if r == "/api/auth/login":
+            j = json.loads(c)
+            if j["password"] != "clave123": return self.enviar(401, {"message": "Incorrect email or password"})
+            return self.enviar(201, {"accessToken": "T", "userId": "u1", "name": "Gerardo", "userEmail": j["email"]})
+        if self.headers.get("Authorization") != "Bearer T": return self.enviar(401, {"message": "Authentication required"})
+        if r == "/api/server/version": return self.enviar(200, {"major": 4, "minor": 0, "patch": 1})
+        if r == "/api/server/storage": return self.enviar(200, {"diskSizeRaw": 738000000000, "diskUseRaw": 340000000, "diskAvailableRaw": 701000000000})
+        if r == "/api/assets/statistics": return self.enviar(200, {"images": 34, "videos": 6, "total": 40})
+        if r == "/api/search/metadata":
+            f = json.loads(c)["filter"]; l = [activo(i) for i in range(40)]
+            if "type" in f: l = [a for a in l if a["type"] == f["type"]["eq"]]
+            if "isFavorite" in f: l = [a for a in l if a["isFavorite"]]
+            if "originalFileName" in f: l = [a for a in l if f["originalFileName"]["like"].lower() in a["originalFileName"].lower()]
+            return self.enviar(200, {"assets": {"count": len(l), "items": l, "nextCursor": None}})
+        if r == "/api/assets/bulk-upload-check":
+            a = json.loads(c)["assets"][0]
+            return self.enviar(200, {"results": [{"id": a["id"], **({"action": "reject", "reason": "duplicate"} if a["checksum"] in subidos else {"action": "accept"})}]})
+        if r == "/api/assets" and m == "POST":
+            msg = email.parser.BytesParser(policy=email.policy.HTTP).parsebytes(b"Content-Type: " + self.headers["Content-Type"].encode() + b"\r\n\r\n" + c)
+            p = {x.get_param("name", header="content-disposition"): x for x in msg.iter_parts()}
+            datos = p["assetData"].get_payload(decode=True); sha = hashlib.sha1(datos).hexdigest()
+            if sha != self.headers["x-immich-checksum"]: fallas.append("sha1 distinto")
+            subidos[sha] = p["assetData"].get_filename()
+            print("SUBIDO", subidos[sha], len(datos), flush=True)
+            return self.enviar(201, {"id": "x", "status": "created"})
+        x = re.match(r"/api/assets/[0-9a-f-]*?(\d+)/(thumbnail|original)$", r)
+        if x: return self.enviar(200, foto(int(x[1]), 1200 if "preview" in self.path or x[2] == "original" else 250), "image/jpeg")
+        if r == "/api/estado": return self.enviar(200, {"subidos": list(subidos.values()), "fallas": fallas})
+        return self.enviar(404, {"message": "no simulado"})
+    do_GET = do_POST = do_PATCH = todo
+
+ThreadingHTTPServer(("0.0.0.0", int(sys.argv[1])), M).serve_forever()
