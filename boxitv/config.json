@@ -29,6 +29,12 @@
       "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/boxitv/listas/mxymdqfn_canales-que-funcionan_1_.m3u",
       "seccion": "auto",
       "activo": true
+    },
+    {
+      "nombre": "canalesnubex",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/boxitv/listas/mxyp7n4x_canalesnubex.m3u",
+      "seccion": "auto",
+      "activo": true
     }
   ],
   "plugins": [
