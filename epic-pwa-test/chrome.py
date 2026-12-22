@@ -38,16 +38,27 @@ if tap('More options|Customize and control Google Chrome'):
         sh('input','swipe',800,1450,800,450,400)
         read()
         tap('Add to Home screen|Install app|Install and create shortcut')
-    if tap('Install|Install app',9):
-        read(10)
+    if tap('Install',8):
+        tap('Add automatically|Add to Home screen|Add',4)
+        read(20)
         print('WebAPK packages',sh('pm','list','packages','webapk'))
         sh('input','keyevent','3')
         read()
+        sh('input','swipe',950,960,90,960,400)
+        read()
+        if any(re.fullmatch('EPIC[+]? *(TV)?',label(n),re.I) for n in items):
+            for n in items:
+                if re.fullmatch('EPIC[+]? *(TV)?',label(n),re.I):
+                    x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
+                    sh('input','tap',(x+r)//2,(y+b)//2)
+                    read(10)
+                    raise SystemExit(0)
         sh('input','swipe',510,1880,510,300,400)
         read()
         for n in items:
             if 'launcher' in n.get('package','') and re.fullmatch('EPIC[+]? *(TV)?',label(n),re.I):
                 x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
                 sh('input','tap',(x+r)//2,(y+b)//2)
-                read(10)
+                tap('Add automatically|Add to Home screen|Add',4)
+        read(20)
                 break
