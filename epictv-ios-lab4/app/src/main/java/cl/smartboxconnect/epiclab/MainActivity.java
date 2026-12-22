@@ -96,7 +96,7 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Smartboxconnect · LAB4")
             .setItems(new String[]{"Android WebView" + (!ios?"  ✓":""),
                 "Safari móvil · solo User-Agent" + (ios?"  ✓":""),
-                "Diagnóstico", "Recargar", "Volver al inicio", "Limpiar registro","Ayuda de instalación"},
+                "Diagnóstico", "Recargar", "Volver al inicio", "Limpiar registro","Ayuda de instalación","Cerrar guía del sitio"},
                 (d,i) -> {
                     switch (i) {
                         case 0: case 1: open(i==1); break;
@@ -105,6 +105,7 @@ public final class MainActivity extends Activity {
                         case 4: open(ios); break;
                         case 5: events.clear(); break;
                         case 6: help(); break;
+                        case 7: closeGuide(); break;
                     }
                 }).setNegativeButton("Cerrar", null).show();
     }
@@ -117,12 +118,35 @@ public final class MainActivity extends Activity {
               const labels=['guárdala como app','no te sale la opción','instalar','safari','siguiente',
                 'continuar','más tarde','ahora no','omitir','cerrar','en vivo','canales','vpn','solo en el celular',
                 'pantalla de inicio','seguir','navegador','sin instalar','error','android'];
-              return labels.filter(x=>text.includes(x));
+              const controls=[...document.querySelectorAll('button,a,[role=button]')].filter(e=>{
+                const r=e.getBoundingClientRect();return r.width&&r.height&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+              }).map(e=>(e.innerText||e.getAttribute('aria-label')||'').trim()).filter(t=>/^(cerrar|siguiente|continuar|omitir|ahora no|más tarde|listo|volver|entendido|canales|en vivo|aceptar|finalizar|salir|¿no te sale la opción[?])$/i.test(t));
+              return [labels.filter(x=>text.includes(x)),controls];
             })()
             """,v->{
                 if(page!=browser) return;
                 record("Página · "+v);
                 
+            });
+    }
+    void closeGuide() {
+        if(!internal(host(Uri.parse(String.valueOf(browser.getUrl()))))) return;
+        browser.evaluateJavascript("""
+            (() => {
+              const visible=e=>{const r=e.getBoundingClientRect();
+                if(!r.width||!r.height) return false;
+                return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));};
+              if(!document.body.innerText.includes('Guárdala como app')) return false;
+              const controls=[...document.querySelectorAll('button,a,[role=button],[aria-label],span,div')];
+              const button=controls.find(el=>/^(cerrar|omitir|ahora no|más tarde|continuar sin instalar)$/i.test(
+                (el.innerText || el.getAttribute('aria-label') || '').trim()) && visible(el));
+              if(!button) return false;
+              button.click(); return true;
+            })()
+            """,v->{
+                record("Control de cierre visible · "+v);
+                if(!"true".equals(v)) Toast.makeText(this,"Sin cierre visible. Consulta la ayuda del sitio.",Toast.LENGTH_LONG).show();
+                browser.postDelayed(this::inspectPage,1500);
             });
     }
     void help() {
@@ -141,7 +165,7 @@ public final class MainActivity extends Activity {
                         browser.postDelayed(this::inspectPage,1500);
                         if(!"true".equals(v)) Toast.makeText(this,"No hay ayuda visible en esta página",Toast.LENGTH_SHORT).show();
                     });
-            }).setNegativeButton("Cerrar",null).show();
+            }).setNegativeButton("Volver",null).show();
     }
     void report() {
         TextView t = new TextView(this);
