@@ -94,16 +94,18 @@
       "catalogo": "https://www.rbtvplus18.website/es"
     },
     {
-      "id": "pmxy1871h",
-      "nombre": "TeleLatino TV",
-      "version": "0.13.13",
-      "url": "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-telelatino/HEAD/kino-plugin.json",
+      "id": "pmxy18v1c",
+      "nombre": "Epic+ TV",
       "tipo": "kino",
-      "proveedor": "telelatino-tv",
-      "seccion": "peliculas",
-      "activo": false,
-      "pendiente": true,
-      "descripcion": "Películas y series · Requiere integración de cuenta y almacén privado de Kino. No reproduce en Boxi."
+      "url": "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-epic-tv/HEAD/kino-plugin.json",
+      "descripcion": "Zona para tus señales · Sin catálogo propio de Epic+",
+      "icono": "",
+      "paquete": "com.streamapp.mirror",
+      "seccion": "eventos",
+      "activo": true,
+      "proveedor": "epic-tv",
+      "senales": "",
+      "catalogo": "https://playlatam.site/"
     }
   ],
   "secciones": [
