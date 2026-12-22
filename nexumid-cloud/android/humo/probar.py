@@ -48,6 +48,7 @@ for i in range(3):
     adb("push", f"/tmp/p{i}.jpg", f"/sdcard/DCIM/Camera/prueba_{i}.jpg")
 adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary")
 
+time.sleep(20)  # deja que el emulador termine de arrancar
 print(adb("install", "-r", sys.argv[1]))
 adb("logcat", "-c")
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/cl.nexumid.cloud.MainActivity"); time.sleep(6)
@@ -64,7 +65,9 @@ def escribir(i, valor):
         adb("shell", "input", "text", valor); time.sleep(2)
         c = campos(); print("campo", i, [x.get("text") for x in c], flush=True)
         if len(c) > i and len(c[i].get("text", "")) == len(valor): return
-    captura("FALLO"); sys.exit(f"No pude escribir en el campo {i}")
+    captura("FALLO"); print("FOCO:", [l.strip() for l in adb("shell", "dumpsys", "window").splitlines() if "mCurrentFocus" in l or "mFocusedApp" in l])
+    print("EN PANTALLA:", [(x.get("package"), x.get("text") or x.get("content-desc"), x.get("focused"), x.get("bounds")) for x in nodos() if x.get("text") or x.get("content-desc") or x.get("focused") == "true"])
+    sys.exit(f"No pude escribir en el campo {i}")
 
 escribir(0, "10.0.2.2:2283"); escribir(1, "gerardo@nexumid.cl"); escribir(2, "mala"); captura("con-teclado")
 tocar(buscar("^Entrar$")); buscar("incorrectos"); captura("clave-incorrecta")
