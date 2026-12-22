@@ -78,6 +78,20 @@
       "proveedor": "deportv",
       "senales": "",
       "catalogo": "https://elcanaldeportivo.org/"
+    },
+    {
+      "id": "pmxxyjtqs",
+      "nombre": "RBLive Deportes",
+      "tipo": "kino",
+      "url": "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-rblive/HEAD/kino-plugin.json",
+      "descripcion": "En vivo y señales compatibles · APK 1024+",
+      "icono": "",
+      "paquete": "",
+      "seccion": "eventos",
+      "activo": true,
+      "proveedor": "rblive",
+      "senales": "",
+      "catalogo": "https://www.rbtvplus18.website/es"
     }
   ],
   "secciones": [
