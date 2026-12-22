@@ -1,0 +1,34 @@
+name: Epic PWA Android
+on:
+  push:
+    branches: [lab/epic-pwa-test]
+    paths: ['epic-pwa-test/**','.github/workflows/epic-pwa-test.yml']
+permissions:
+  contents: read
+jobs:
+  chrome:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: epic-pwa-test
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ""
+      - run: python3 epic-pwa-test/manifest.py
+      - run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -gpu off -noaudio -no-boot-anim -camera-back none -memory 3072
+          script: python3 -u epic-pwa-test/chrome.py
