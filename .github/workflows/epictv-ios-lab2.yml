@@ -53,7 +53,7 @@ jobs:
           sha256sum "$apk" | tee SHA256SUMS
           mkdir -p .github/workflows
           cp ../.github/workflows/epictv-ios-lab2.yml .github/workflows/
-          zip -qr EpicTV-iOS-LAB2-source.zip app/src app/build.gradle build.gradle settings.gradle gradle.properties gradlew gradlew.bat gradle/wrapper README.md .github/workflows
+          zip -qr EpicTV-iOS-LAB2-source.zip app/src app/build.gradle build.gradle settings.gradle gradle.properties gradlew gradlew.bat gradle/wrapper README.md smoke.py .github/workflows
           unzip -tq EpicTV-iOS-LAB2-source.zip
       - uses: actions/upload-artifact@v4
         with:
@@ -64,19 +64,20 @@ jobs:
             epictv-ios-lab2/EpicTV-iOS-LAB2-source.zip
             epictv-ios-lab2/*.txt
             epictv-ios-lab2/SHA256SUMS
-      - name: Start emulator for installation test
-        run: |
-          sudo chmod 666 /dev/kvm
-          sdkmanager 'system-images;android-34;google_apis;x86_64' 'emulator'
-          echo no | avdmanager create avd -n lab -k 'system-images;android-34;google_apis;x86_64'
-          "$ANDROID_HOME/emulator/emulator" -avd lab -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/emulator.log 2>&1 &
-          timeout 240 adb wait-for-device
-          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
-          adb shell input keyevent 82
-          adb install EpicTV-iOS-LAB2.apk
-          adb shell am start -W -n cl.smartboxconnect.epiclab/.MainActivity
-          sleep 6
-          adb shell pidof cl.smartboxconnect.epiclab
-          adb shell uiautomator dump /sdcard/ui.xml
-          adb shell cat /sdcard/ui.xml | grep -o 'Smartboxconnect · Perfiles y diagnóstico'
-          adb emu kill
+      - name: Enable KVM
+        run: sudo chmod 666 /dev/kvm
+      - name: Android 14 smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -memory 2048
+          script: |
+            adb install epictv-ios-lab2/EpicTV-iOS-LAB2.apk
+            adb shell am start -W -n cl.smartboxconnect.epiclab/.MainActivity
+            sleep 6
+            adb shell pidof cl.smartboxconnect.epiclab
+            python3 epictv-ios-lab2/smoke.py
