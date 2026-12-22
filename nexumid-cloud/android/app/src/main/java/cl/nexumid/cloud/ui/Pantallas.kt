@@ -9,12 +9,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -201,13 +198,19 @@ private fun Menu(actual: Int, vidrio: HazeState, modifier: Modifier, ir: (Int) -
     }
 }
 
-/** Boxi flotando suavemente. */
+/** Boxi flota unos segundos al aparecer y luego descansa, para no gastar batería. */
 @Composable
 fun Boxi(alto: Dp, modifier: Modifier = Modifier, completo: Boolean = false) {
-    val y = rememberInfiniteTransition(label = "boxi").animateFloat(-1f, 1f, infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "flota")
+    val y = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        repeat(3) {
+            y.animateTo(-1f, tween(1300, easing = FastOutSlowInEasing))
+            y.animateTo(0f, tween(1300, easing = FastOutSlowInEasing))
+        }
+    }
     Image(
         painterResource(if (completo) R.drawable.boxi_completo else R.drawable.boxi_busto), "Boxi",
-        modifier.height(alto).graphicsLayer { translationY = y.value * 4.dp.toPx() }, contentScale = ContentScale.Fit,
+        modifier.height(alto).graphicsLayer { translationY = y.value * 8.dp.toPx() }, contentScale = ContentScale.Fit,
     )
 }
 

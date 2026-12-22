@@ -61,8 +61,8 @@ def escribir(i, valor):
         if len(c) <= i: time.sleep(2); continue
         tocar(c[i]); time.sleep(1)
         adb("shell", "input", "keyevent", "123"); adb("shell", "input", "keyevent", *["67"] * 25)
-        adb("shell", "input", "text", valor); time.sleep(1.5)
-        c = campos()
+        adb("shell", "input", "text", valor); time.sleep(2)
+        c = campos(); print("campo", i, [x.get("text") for x in c], flush=True)
         if len(c) > i and len(c[i].get("text", "")) == len(valor): return
     captura("FALLO"); sys.exit(f"No pude escribir en el campo {i}")
 

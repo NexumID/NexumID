@@ -1,12 +1,6 @@
 package cl.nexumid.cloud.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -106,23 +100,21 @@ fun Tema(oscuro: Boolean, contenido: @Composable () -> Unit) {
     }
 }
 
-/** Fondo con luces azules que se desplazan muy despacio. */
+/** Fondo con luces azules. Es fijo a propósito: animarlo obligaría a redibujar todo sin parar. */
 @Composable
 fun FondoVivo(modifier: Modifier = Modifier) {
     val oscuro = LocalOscuro.current
     val base = MaterialTheme.colorScheme.background
-    val t = rememberInfiniteTransition(label = "fondo").animateFloat(0f, 1f, infiniteRepeatable(tween(16000, easing = LinearEasing), RepeatMode.Reverse), label = "luz")
     Canvas(modifier.fillMaxSize()) {
         drawRect(base)
-        val v = t.value
         fun luz(color: Color, x: Float, y: Float, r: Float) {
             val c = Offset(size.width * x, size.height * y)
             drawCircle(Brush.radialGradient(listOf(color, Color.Transparent), c, size.width * r), size.width * r, c)
         }
         val f = if (oscuro) 1f else 0.55f
-        luz(Azul.copy(alpha = 0.42f * f), 0.95f - 0.15f * v, 0.08f + 0.05f * v, 0.95f)
-        luz(Cian.copy(alpha = 0.17f * f), 0.05f + 0.2f * v, 0.45f - 0.08f * v, 0.8f)
-        luz(Color(0xFF0A3CFF).copy(alpha = 0.30f * f), 0.75f - 0.3f * v, 0.95f, 0.9f)
+        luz(Azul.copy(alpha = 0.42f * f), 0.9f, 0.1f, 0.95f)
+        luz(Cian.copy(alpha = 0.17f * f), 0.08f, 0.45f, 0.8f)
+        luz(Color(0xFF0A3CFF).copy(alpha = 0.30f * f), 0.7f, 0.95f, 0.9f)
     }
 }
 
