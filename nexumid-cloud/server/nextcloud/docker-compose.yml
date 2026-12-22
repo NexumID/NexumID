@@ -1,0 +1,77 @@
+# NexumID Cloud: Nextcloud liviano para un servidor de 4 GB de RAM
+name: nextcloud
+
+x-nextcloud: &nextcloud
+  image: docker.io/library/nextcloud:${NEXTCLOUD_VERSION}-apache
+  restart: always
+  depends_on:
+    database:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  volumes:
+    - ./html:/var/www/html
+    - ./datos:/var/www/html/data
+    - ./apache-liviano.conf:/etc/apache2/mods-available/mpm_prefork.conf:ro
+
+services:
+  app:
+    <<: *nextcloud
+    container_name: nextcloud_app
+    ports:
+      - '8080:80'
+    environment:
+      TZ: ${TZ}
+      POSTGRES_HOST: database
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      PHP_MEMORY_LIMIT: 512M
+      PHP_UPLOAD_LIMIT: 16G
+      # 0 = sin límite propio de Apache; manda PHP_UPLOAD_LIMIT
+      APACHE_BODY_LIMIT: 0
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://localhost/status.php']
+      interval: 60s
+      timeout: 15s
+      start_period: 5m
+
+  cron:
+    <<: *nextcloud
+    container_name: nextcloud_cron
+    entrypoint: /cron.sh
+    environment:
+      TZ: ${TZ}
+      REDIS_HOST: redis
+      PHP_MEMORY_LIMIT: 512M
+
+  database:
+    container_name: nextcloud_postgres
+    image: docker.io/library/postgres:18-alpine
+    restart: always
+    command: ['postgres', '-c', 'shared_buffers=64MB', '-c', 'max_connections=40']
+    environment:
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_INITDB_ARGS: '--data-checksums'
+    volumes:
+      # Desde PostgreSQL 18 el volumen va en /var/lib/postgresql
+      - ./postgres:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U nextcloud -d nextcloud']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    container_name: nextcloud_redis
+    image: docker.io/valkey/valkey:9-alpine
+    restart: always
+    command: ['valkey-server', '--save', '', '--maxmemory', '64mb', '--maxmemory-policy', 'volatile-lru']
+    healthcheck:
+      test: ['CMD', 'valkey-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 12
