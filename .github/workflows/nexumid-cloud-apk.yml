@@ -57,13 +57,23 @@ jobs:
           echo "$B64" | base64 -d > "$NXC_KEYSTORE"
           ./gradlew assembleRelease --no-daemon
 
+      - name: Preparar descarga
+        run: |
+          mkdir -p "$RUNNER_TEMP/apk"
+          V=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/apk/NexumID-Cloud-$V-pruebas.apk"
+          R=app/build/outputs/apk/release/app-release.apk
+          if [ -e "$R" ]; then cp "$R" "$RUNNER_TEMP/apk/NexumID-Cloud-$V.apk"; fi
+          (cd "$RUNNER_TEMP/apk" && sha256sum *.apk)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexumID-Cloud-APK
+          path: ${{ runner.temp }}/apk/*.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: NexumID-Cloud
-          path: |
-            nexumid-cloud/android/app/build/outputs/apk/**/*.apk
-            nexumid-cloud/android/app/build/reports/**
+          name: informes
+          path: nexumid-cloud/android/app/build/reports
           if-no-files-found: ignore
 
   emulador:
@@ -76,7 +86,7 @@ jobs:
           sparse-checkout: nexumid-cloud
       - uses: actions/download-artifact@v4
         with:
-          name: NexumID-Cloud
+          name: NexumID-Cloud-APK
           path: apk
       - name: Activar KVM
         run: |
@@ -92,7 +102,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           working-directory: nexumid-cloud/android
-          script: humo/correr.sh "$(find ${{ github.workspace }}/apk -name '*debug.apk' | head -1)"
+          script: humo/correr.sh "$(find ${{ github.workspace }}/apk -name '*pruebas.apk' | head -1)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
