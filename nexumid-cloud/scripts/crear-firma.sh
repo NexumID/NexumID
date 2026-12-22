@@ -45,7 +45,7 @@ HUELLA=$(openssl pkcs12 -in "$DIR/nexumid-cloud.p12" -passin "file:$DIR/clave.tx
 ENTRO=0
 if ! gh auth status --hostname github.com >/dev/null 2>&1; then
   echo ">>> Entra a GitHub: abre https://github.com/login/device en el celular y escribe el código que aparece"
-  gh auth login --hostname github.com --git-protocol https --web --skip-ssh-key
+  gh auth login --hostname github.com --git-protocol https --web
   ENTRO=1
 fi
 YA=$(gh secret list --repo "$REPO" | awk '$1=="NEXUMID_CLOUD_KEYSTORE_B64"' || true)
