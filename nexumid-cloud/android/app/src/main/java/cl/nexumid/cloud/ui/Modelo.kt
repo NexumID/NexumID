@@ -15,6 +15,8 @@ import cl.nexumid.cloud.red.Direccion
 import cl.nexumid.cloud.red.Elemento
 import cl.nexumid.cloud.red.ErrorServidor
 import cl.nexumid.cloud.red.Filtro
+import cl.nexumid.cloud.red.Perfil
+import cl.nexumid.cloud.red.Recuerdo
 import cl.nexumid.cloud.respaldo.Respaldo
 import coil.annotation.ExperimentalCoilApi
 import coil.imageLoader
@@ -33,12 +35,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
+import java.time.LocalDate
 
 enum class Conexion { COMPROBANDO, CONECTADO, SIN_CONEXION, SESION_VENCIDA }
 
 data class EstadoInicio(
     val conexion: Conexion = Conexion.COMPROBANDO, val version: String? = null,
     val almacen: Almacenamiento? = null, val conteo: Conteo? = null, val detalle: String? = null,
+    val perfil: Perfil? = null, val recientes: List<Elemento> = emptyList(), val recuerdos: List<Recuerdo> = emptyList(),
 )
 
 data class EstadoGaleria(
@@ -56,6 +60,8 @@ class Modelo(aplicacion: Application) : AndroidViewModel(aplicacion) {
 
     val inicio = MutableStateFlow(EstadoInicio())
     val galeria = MutableStateFlow(EstadoGaleria())
+    val personas = MutableStateFlow<List<Perfil>>(emptyList())
+    val visor = MutableStateFlow<Pair<List<Elemento>, String>?>(null)
     val carpetas = MutableStateFlow<List<Carpeta>>(emptyList())
     val permiso = MutableStateFlow(app.medios.puedeLeer())
     val ubicacion = MutableStateFlow(app.medios.conservaUbicacion())
@@ -122,6 +128,8 @@ class Modelo(aplicacion: Application) : AndroidViewModel(aplicacion) {
             app.imageLoader.diskCache?.clear()
             inicio.value = EstadoInicio()
             galeria.value = EstadoGaleria()
+            personas.value = emptyList()
+            visor.value = null
         }
     }
 
@@ -133,7 +141,15 @@ class Modelo(aplicacion: Application) : AndroidViewModel(aplicacion) {
                 val v = app.immich.version()
                 val a = app.immich.almacenamiento()
                 val c = app.immich.conteo()
-                inicio.value = EstadoInicio(Conexion.CONECTADO, v, a, c)
+                val p = app.immich.perfil()
+                val r = app.immich.pagina(Filtro.TODO, "", null, 15).elementos
+                inicio.update { EstadoInicio(Conexion.CONECTADO, v, a, c, null, p, r, it.recuerdos) }
+                try {
+                    val m = app.immich.recuerdos(LocalDate.now().toString())
+                    inicio.update { it.copy(recuerdos = m) }
+                } catch (e: ErrorServidor) {
+                    // Los recuerdos son un extra: si fallan, el resto de Inicio sigue bien
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -189,7 +205,10 @@ class Modelo(aplicacion: Application) : AndroidViewModel(aplicacion) {
         viewModelScope.launch {
             try {
                 app.immich.favorito(e.id, !e.favorito)
-                galeria.update { g -> g.copy(elementos = g.elementos.map { if (it.id == e.id) it.copy(favorito = !e.favorito) else it }) }
+                fun List<Elemento>.con() = map { if (it.id == e.id) it.copy(favorito = !e.favorito) else it }
+                galeria.update { g -> g.copy(elementos = g.elementos.con()) }
+                inicio.update { i -> i.copy(recientes = i.recientes.con(), recuerdos = i.recuerdos.map { it.copy(elementos = it.elementos.con()) }) }
+                visor.update { v -> v?.copy(first = v.first.con()) }
             } catch (x: CancellationException) {
                 throw x
             } catch (x: Exception) {
@@ -197,6 +216,42 @@ class Modelo(aplicacion: Application) : AndroidViewModel(aplicacion) {
             }
         }
     }
+
+    fun cargarPersonas() {
+        viewModelScope.launch {
+            try {
+                personas.value = app.immich.personas()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                personas.value = emptyList()
+            }
+        }
+    }
+
+    /** Ejecuta un cambio de cuenta y entrega null si salió bien, o el motivo del error. */
+    private fun cambio(exito: String, listo: (String?) -> Unit, accion: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                accion()
+                listo(null)
+                avisos.send(exito)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                listo(explicar(e))
+            }
+        }
+    }
+
+    fun crearPersona(nombre: String, correo: String, clave: String, listo: (String?) -> Unit) =
+        cambio("Cuenta creada para ${nombre.trim()}", listo) {
+            app.immich.crearPersona(nombre, correo, clave)
+            cargarPersonas()
+        }
+
+    fun cambiarClave(actual: String, nueva: String, listo: (String?) -> Unit) =
+        cambio("Clave actualizada", listo) { app.immich.cambiarClave(actual, nueva) }
 
     fun descargar(e: Elemento) {
         viewModelScope.launch {

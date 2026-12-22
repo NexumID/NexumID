@@ -9,6 +9,23 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +34,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -34,11 +50,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,7 +73,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -83,9 +95,12 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** Azul con contraste suficiente para texto blanco */
+val DegradadoMarcaOscuro = Brush.linearGradient(listOf(Color(0xFF0A74D6), Color(0xFF0A55E0)))
+
 private val formatoDia = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'de' yyyy", Locale("es", "CL"))
 
-private fun titulo(dia: String): String {
+fun titulo(dia: String): String {
     val d = runCatching { LocalDate.parse(dia) }.getOrNull() ?: return dia
     return when (d) {
         LocalDate.now() -> "Hoy"
@@ -100,9 +115,10 @@ private fun duracion(ms: Long): String {
 }
 
 @Composable
-fun Galeria(m: Modelo, abrir: (String) -> Unit) {
+fun Galeria(m: Modelo) {
     val g by m.galeria.collectAsStateWithLifecycle()
     val rejilla = rememberLazyGridState()
+    var columnas by rememberSaveable { mutableIntStateOf(3) }
     val porDia = remember(g.elementos) { g.elementos.groupBy { it.dia } }
     LaunchedEffect(Unit) { m.abrirGaleria() }
     val cercaDelFinal by remember {
@@ -113,39 +129,75 @@ fun Galeria(m: Modelo, abrir: (String) -> Unit) {
     }
     LaunchedEffect(cercaDelFinal, g.siguiente, g.cargando) { if (cercaDelFinal) m.masGaleria() }
 
-    Column(Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            g.texto, { m.abrirGaleria(texto = it, espera = 400) }, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-            placeholder = { Text("Buscar por nombre de archivo") }, leadingIcon = { Icon(Icons.Filled.Search, null) },
-            singleLine = true, shape = RoundedCornerShape(24.dp),
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Text("Galería", Modifier.padding(start = 20.dp, top = 12.dp), style = MaterialTheme.typography.headlineMedium)
+        val oscuro = LocalOscuro.current
+        TextField(
+            g.texto, { m.abrirGaleria(texto = it, espera = 400) },
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).vidrio(oscuro, CircleShape),
+            placeholder = { Text("Buscar por nombre") }, leadingIcon = { Icon(Icons.Filled.Search, null) },
+            singleLine = true,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+            ),
         )
-        Row(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
             listOf(Filtro.TODO to "Todo", Filtro.VIDEOS to "Videos", Filtro.FAVORITOS to "Favoritos").forEach { (f, t) ->
-                FilterChip(g.filtro == f, { m.abrirGaleria(filtro = f) }, { Text(t) })
+                val activo = g.filtro == f
+                Text(
+                    t, style = MaterialTheme.typography.labelLarge, color = if (activo) Color.White else MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.then(if (activo) Modifier.clip(CircleShape).background(DegradadoMarcaOscuro) else Modifier.vidrio(oscuro, CircleShape))
+                        .selectable(activo, role = Role.Tab) { m.abrirGaleria(filtro = f) }.padding(horizontal = 18.dp, vertical = 12.dp),
+                )
             }
         }
         if (g.elementos.isEmpty()) {
-            Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxSize().padding(32.dp).padding(bottom = 90.dp), Arrangement.Center, Alignment.CenterHorizontally) {
                 when {
                     g.error != null -> {
-                        Text(g.error.orEmpty())
+                        Boxi(150.dp)
+                        Text(g.error.orEmpty(), textAlign = TextAlign.Center)
                         Button({ m.reintentarGaleria() }, Modifier.padding(top = 14.dp)) { Text("Reintentar") }
                     }
-                    g.cargado && !g.cargando -> Text("No hay nada que mostrar aquí todavía.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    g.cargado && !g.cargando -> {
+                        Boxi(190.dp)
+                        Text("Aquí no hay nada todavía", style = MaterialTheme.typography.titleMedium)
+                        Text("Sube fotos desde Respaldos.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     else -> CircularProgressIndicator()
                 }
             }
             return@Column
         }
         LazyVerticalGrid(
-            GridCells.Adaptive(104.dp), state = rejilla, modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp),
+            GridCells.Fixed(columnas), state = rejilla,
+            modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+                // Pellizco con dos dedos: cambia el tamaño del mosaico sin estorbar al desplazamiento
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    var zoom = 1f
+                    do {
+                        val ev = awaitPointerEvent(PointerEventPass.Initial)
+                        if (ev.changes.count { it.pressed } > 1) {
+                            zoom *= ev.calculateZoom()
+                            if (zoom > 1.3f) { columnas = (columnas - 1).coerceAtLeast(2); zoom = 1f }
+                            if (zoom < 0.77f) { columnas = (columnas + 1).coerceAtMost(6); zoom = 1f }
+                            ev.changes.forEach { it.consume() }
+                        }
+                    } while (ev.changes.any { it.pressed })
+                }
+            },
+            contentPadding = PaddingValues(bottom = 130.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             porDia.forEach { (dia, lista) ->
                 item(key = "dia-$dia", span = { GridItemSpan(maxLineSpan) }, contentType = "dia") {
-                    Text(titulo(dia), Modifier.padding(start = 12.dp, top = 16.dp, bottom = 6.dp), fontWeight = FontWeight.SemiBold)
+                    Text(titulo(dia), Modifier.padding(start = 20.dp, top = 18.dp, bottom = 8.dp), style = MaterialTheme.typography.titleMedium)
                 }
-                items(lista, key = { it.id }, contentType = { "foto" }) { Cuadro(m, it) { abrir(it.id) } }
+                items(lista, key = { it.id }, contentType = { "foto" }) {
+                    Cuadro(m, it, Modifier.animateItem()) { m.visor.value = g.elementos to it.id }
+                }
             }
             item(span = { GridItemSpan(maxLineSpan) }, key = "final") {
                 Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) {
@@ -158,8 +210,8 @@ fun Galeria(m: Modelo, abrir: (String) -> Unit) {
 }
 
 @Composable
-private fun Cuadro(m: Modelo, e: Elemento, abrir: () -> Unit) {
-    Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = abrir)) {
+private fun Cuadro(m: Modelo, e: Elemento, modifier: Modifier, abrir: () -> Unit) {
+    Box(modifier.aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = abrir)) {
         AsyncImage(m.api.miniatura(e.id), e.nombre, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         if (e.esVideo) {
             Row(
@@ -175,25 +227,20 @@ private fun Cuadro(m: Modelo, e: Elemento, abrir: () -> Unit) {
 }
 
 @Composable
-fun Visor(m: Modelo, id: String, cerrar: () -> Unit) {
+fun Visor(m: Modelo, base: List<Elemento>, id: String, cerrar: () -> Unit) {
     val g by m.galeria.collectAsStateWithLifecycle()
-    val lista = g.elementos
-    val indice = lista.indexOfFirst { it.id == id }
-    if (indice < 0) {
-        // Tras recuperar la app de segundo plano la lista puede estar vacía
-        LaunchedEffect(Unit) { cerrar() }
-        return
-    }
+    // Si se abrió desde la galería, la lista crece a medida que se cargan más fotos
+    val lista = if (g.elementos.size > base.size && g.elementos.firstOrNull()?.id == base.firstOrNull()?.id) g.elementos else base
     BackHandler(onBack = cerrar)
-    val paginas = rememberPagerState(indice) { lista.size }
+    val paginas = rememberPagerState(lista.indexOfFirst { it.id == id }.coerceAtLeast(0)) { lista.size }
     var ampliado by remember { mutableStateOf(false) }
     LaunchedEffect(paginas.currentPage) {
         ampliado = false
-        if (paginas.currentPage >= lista.size - 10) m.masGaleria()
+        if (lista === g.elementos && paginas.currentPage >= lista.size - 10) m.masGaleria()
     }
     val actual = lista.getOrNull(paginas.currentPage) ?: return
 
-    Box(Modifier.fillMaxSize().background(Color.Black).clickable(enabled = false) { }) {
+    Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures { } }) {
         HorizontalPager(paginas, Modifier.fillMaxSize(), key = { lista[it].id }, userScrollEnabled = !ampliado) { p ->
             val e = lista[p]
             if (!e.esVideo) {
@@ -205,19 +252,28 @@ fun Visor(m: Modelo, id: String, cerrar: () -> Unit) {
             }
         }
         Row(
-            Modifier.fillMaxWidth().background(Color(0x99000000)).safeDrawingPadding().padding(4.dp),
+            Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent))).statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(cerrar) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver", tint = Color.White) }
-            Column(Modifier.weight(1f)) {
-                Text(actual.nombre, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(titulo(actual.dia), color = Plata, style = MaterialTheme.typography.bodySmall)
+            Redondo(Icons.AutoMirrored.Filled.ArrowBack, "Volver", Color.White, cerrar)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(titulo(actual.dia), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                Text(actual.nombre, color = Plata, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            IconButton({ m.favorito(actual) }) {
-                Icon(if (actual.favorito) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (actual.favorito) "Quitar de favoritos" else "Agregar a favoritos", tint = if (actual.favorito) Cian else Color.White)
-            }
-            IconButton({ m.descargar(actual) }) { Icon(painterResource(R.drawable.ic_descargar), "Descargar original", tint = Color.White) }
         }
+        if (!ampliado) {
+            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (actual.esVideo) 96.dp else 24.dp), Arrangement.spacedBy(14.dp)) {
+                Redondo(if (actual.favorito) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (actual.favorito) "Quitar de favoritos" else "Agregar a favoritos", if (actual.favorito) Cian else Color.White) { m.favorito(actual) }
+                Redondo(ImageVector.vectorResource(R.drawable.ic_descargar), "Descargar original", Color.White) { m.descargar(actual) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Redondo(icono: ImageVector, texto: String, color: Color, accion: () -> Unit) {
+    Box(Modifier.size(50.dp).background(Color(0x80081020), CircleShape).vidrio(true, CircleShape).clickable(role = Role.Button, onClick = accion), Alignment.Center) {
+        Icon(icono, texto, tint = color)
     }
 }
 

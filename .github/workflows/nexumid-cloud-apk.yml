@@ -40,6 +40,13 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
 
+      # Conserva la llave de PRUEBAS entre compilaciones para poder actualizar sin
+      # desinstalar. No es la llave oficial; si la caché vence, se genera otra.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: nexumid-cloud-llave-pruebas-v1
+
       - name: Pruebas y APK de pruebas
         run: |
           chmod +x gradlew

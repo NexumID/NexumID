@@ -40,6 +40,8 @@ data class Elemento(
     val mime: String?,
 )
 
+data class Perfil(val id: String, val nombre: String, val correo: String, val admin: Boolean, val conFoto: Boolean)
+data class Recuerdo(val anio: Int, val elementos: List<Elemento>)
 data class Pagina(val elementos: List<Elemento>, val siguiente: String?)
 data class Almacenamiento(val total: Long, val usado: Long, val libre: Long)
 data class Conteo(val fotos: Int, val videos: Int)
@@ -121,9 +123,43 @@ class Immich(base: OkHttpClient, private val sesion: () -> Sesion?) {
         return Conteo(j.getInt("images"), j.getInt("videos"))
     }
 
-    suspend fun pagina(filtro: Filtro, texto: String, cursor: String?): Pagina {
+    suspend fun perfil(): Perfil = leerPerfil(json(get("api/users/me")))
+
+    /** Solo administradores. */
+    suspend fun personas(): List<Perfil> {
+        val a = JSONArray(texto(get("api/admin/users")))
+        return (0 until a.length()).map { leerPerfil(a.getJSONObject(it)) }
+    }
+
+    /** Solo administradores. Crea una cuenta normal, con su espacio propio. */
+    suspend fun crearPersona(nombre: String, correo: String, clave: String) {
+        val j = JSONObject().put("name", nombre.trim()).put("email", correo.trim()).put("password", clave).put("isAdmin", false)
+        json(Request.Builder().url(raiz().ruta("api/admin/users")).post(j.cuerpo()).build())
+    }
+
+    suspend fun cambiarClave(actual: String, nueva: String) {
+        val j = JSONObject().put("password", actual).put("newPassword", nueva)
+        json(Request.Builder().url(raiz().ruta("api/auth/change-password")).post(j.cuerpo()).build())
+    }
+
+    /** Recuerdos de "un día como hoy" que prepara Immich cada noche. */
+    suspend fun recuerdos(dia: String): List<Recuerdo> {
+        val u = raiz().ruta("api/memories").newBuilder().addQueryParameter("for", dia).build()
+        val a = JSONArray(texto(Request.Builder().url(u).build()))
+        return (0 until a.length()).mapNotNull { i ->
+            val m = a.getJSONObject(i)
+            val anio = m.optJSONObject("data")?.optInt("year") ?: 0
+            val lista = m.getJSONArray("assets")
+            val e = (0 until lista.length()).map { leerElemento(lista.getJSONObject(it)) }
+            if (m.optString("type") != "on_this_day" || anio == 0 || e.isEmpty()) null else Recuerdo(anio, e)
+        }.sortedByDescending { it.anio }
+    }
+
+    fun fotoPerfil(id: String) = raiz().ruta("api/users/$id/profile-image").toString()
+
+    suspend fun pagina(filtro: Filtro, texto: String, cursor: String?, cantidad: Int = 200): Pagina {
         val r = Request.Builder().url(raiz().ruta("api/search/metadata"))
-            .post(consulta(filtro, texto, cursor).cuerpo()).build()
+            .post(consulta(filtro, texto, cursor, cantidad).cuerpo()).build()
         return leerPagina(json(r))
     }
 
@@ -185,15 +221,20 @@ class Immich(base: OkHttpClient, private val sesion: () -> Sesion?) {
 
     private fun get(ruta: String) = Request.Builder().url(raiz().ruta(ruta)).build()
 
-    private suspend fun json(r: Request, cliente: OkHttpClient = http): JSONObject = withContext(Dispatchers.IO) {
+    private suspend fun texto(r: Request, cliente: OkHttpClient = http): String = withContext(Dispatchers.IO) {
         cliente.newCall(r).esperar().use {
-            val texto = it.body?.string().orEmpty()
-            if (!it.isSuccessful) throw error(it.code, texto)
-            try {
-                if (texto.isBlank()) JSONObject() else JSONObject(texto)
-            } catch (_: JSONException) {
-                throw ErrorServidor(it.code, "La respuesta no parece ser de Immich.")
-            }
+            val t = it.body?.string().orEmpty()
+            if (!it.isSuccessful) throw error(it.code, t)
+            t
+        }
+    }
+
+    private suspend fun json(r: Request, cliente: OkHttpClient = http): JSONObject {
+        val t = texto(r, cliente)
+        return try {
+            if (t.isBlank()) JSONObject() else JSONObject(t)
+        } catch (_: JSONException) {
+            throw ErrorServidor(200, "La respuesta no parece ser de Immich.")
         }
     }
 
@@ -204,7 +245,7 @@ class Immich(base: OkHttpClient, private val sesion: () -> Sesion?) {
         private fun JSONObject.cuerpo() = toString().toRequestBody(JSON)
         private fun HttpUrl.ruta(r: String) = newBuilder().addPathSegments(r).build()
 
-        fun consulta(filtro: Filtro, texto: String, cursor: String?): JSONObject {
+        fun consulta(filtro: Filtro, texto: String, cursor: String?, cantidad: Int = 200): JSONObject {
             val f = JSONObject()
                 .put("visibility", JSONObject().put("eq", "timeline"))
                 .put("trashedAt", JSONObject().put("eq", JSONObject.NULL))
@@ -217,7 +258,7 @@ class Immich(base: OkHttpClient, private val sesion: () -> Sesion?) {
             val j = JSONObject()
                 .put("filter", f)
                 .put("orderBy", JSONObject().put("field", "localDateTime").put("direction", "desc"))
-                .put("size", 200)
+                .put("size", cantidad)
             if (cursor != null) j.put("cursor", cursor)
             return j
         }
@@ -225,20 +266,24 @@ class Immich(base: OkHttpClient, private val sesion: () -> Sesion?) {
         fun leerPagina(j: JSONObject): Pagina {
             val a = j.getJSONObject("assets")
             val lista = a.getJSONArray("items")
-            val elementos = (0 until lista.length()).map { i ->
-                val e = lista.getJSONObject(i)
-                Elemento(
-                    id = e.getString("id"),
-                    nombre = e.getString("originalFileName"),
-                    esVideo = e.getString("type") == "VIDEO",
-                    dia = e.getString("localDateTime").take(10),
-                    duracionMs = if (e.isNull("duration")) null else e.getLong("duration"),
-                    favorito = e.optBoolean("isFavorite"),
-                    mime = if (e.isNull("originalMimeType")) null else e.getString("originalMimeType"),
-                )
-            }
+            val elementos = (0 until lista.length()).map { leerElemento(lista.getJSONObject(it)) }
             return Pagina(elementos, if (a.isNull("nextCursor")) null else a.getString("nextCursor"))
         }
+
+        fun leerElemento(e: JSONObject) = Elemento(
+            id = e.getString("id"),
+            nombre = e.getString("originalFileName"),
+            esVideo = e.getString("type") == "VIDEO",
+            dia = e.getString("localDateTime").take(10),
+            duracionMs = if (e.isNull("duration")) null else e.getLong("duration"),
+            favorito = e.optBoolean("isFavorite"),
+            mime = if (e.isNull("originalMimeType")) null else e.getString("originalMimeType"),
+        )
+
+        private fun leerPerfil(j: JSONObject) = Perfil(
+            j.getString("id"), j.optString("name"), j.optString("email"), j.optBoolean("isAdmin"),
+            !j.isNull("profileImagePath") && j.optString("profileImagePath").isNotBlank(),
+        )
 
         private fun error(codigo: Int, cuerpo: String?): ErrorServidor {
             val detalle = try {

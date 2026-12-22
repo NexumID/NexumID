@@ -54,9 +54,10 @@ tocar(buscar("^Entrar$")); buscar("incorrectos"); captura("clave-incorrecta")
 campo = [x for x in nodos() if x.get("class") == "android.widget.EditText"][2]
 tocar(campo); adb("shell", "input", "keyevent", "123"); [adb("shell", "input", "keyevent", "67") for _ in range(5)]
 adb("shell", "input", "text", "clave123"); adb("shell", "input", "keyevent", "111"); time.sleep(1)
-tocar(buscar("^Entrar$")); buscar("^Conectado$"); captura("inicio")
+tocar(buscar("^Entrar$")); buscar("^Conectado$"); time.sleep(3); captura("inicio")
+adb("shell", "input", "swipe", "500", "1700", "500", "600", "500"); time.sleep(2); captura("inicio-abajo")
 
-tocar(buscar("^Galería$")); buscar("^IMG_0000"); time.sleep(3); captura("galeria")
+tocar([x for x in nodos() if x.get("content-desc") == "Galería"][-1]); buscar("^IMG_0000"); time.sleep(3); captura("galeria")
 tocar(buscar("^IMG_0001")); buscar("Descargar original"); time.sleep(2); captura("foto")
 tocar(buscar("Descargar original")); time.sleep(4); captura("descarga")
 if "IMG_0001" not in adb("shell", "ls", "/sdcard/Download/NexumID\\ Cloud/"): sys.exit("La descarga no quedó guardada")
@@ -86,7 +87,12 @@ while time.time() < fin:
 print(e)
 if len(e["subidos"]) != 3 or e["fallas"]: captura("FALLO"); sys.exit("El respaldo no subió los 3 archivos íntegros")
 buscar("^3 respaldados · 0 en espera · 0 con error"); captura("respaldo-completo")
-tocar(buscar("^Ajustes$")); captura("ajustes")
+tocar(buscar("^Ajustes$")); buscar("^Personas$"); captura("ajustes")
+tocar(buscar("^Agregar persona$")); buscar("^Crear cuenta$")
+for i, valor in enumerate(["Pareja", "pareja@nexumid.cl", "inicial123"]):
+    # El teclado mueve el diálogo: se ubica cada campo otra vez
+    tocar([x for x in nodos() if x.get("class") == "android.widget.EditText"][i]); adb("shell", "input", "text", valor); time.sleep(1)
+adb("shell", "input", "keyevent", "111"); time.sleep(1); captura("agregar-persona"); tocar(buscar("^Crear cuenta$")); buscar("^pareja@nexumid.cl$"); captura("persona-creada")
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/cl.nexumid.cloud.MainActivity")
 buscar("^Conectado$"); captura("reabierta-con-sesion")
 

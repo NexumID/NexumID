@@ -5,6 +5,7 @@ from PIL import Image, ImageDraw
 
 subidos = {}
 fallas = []
+personas = []
 
 def foto(i, lado):
     im = Image.new("RGB", (lado, lado * 3 // 4), ((i * 53) % 200 + 30, (i * 97) % 200 + 30, 200))
@@ -35,6 +36,14 @@ class M(BaseHTTPRequestHandler):
         if r == "/api/server/version": return self.enviar(200, {"major": 4, "minor": 0, "patch": 1})
         if r == "/api/server/storage": return self.enviar(200, {"diskSizeRaw": 738000000000, "diskUseRaw": 340000000, "diskAvailableRaw": 701000000000})
         if r == "/api/assets/statistics": return self.enviar(200, {"images": 34, "videos": 6, "total": 40})
+        yo = {"id": "u1", "name": "Gerardo", "email": "gerardo@nexumid.cl", "isAdmin": True, "profileImagePath": ""}
+        if r == "/api/users/me": return self.enviar(200, yo)
+        if r == "/api/admin/users" and m == "GET": return self.enviar(200, [yo] + personas)
+        if r == "/api/admin/users":
+            j = json.loads(c)
+            if j["isAdmin"] or len(j["password"]) < 8: fallas.append("cuenta mal creada")
+            personas.append({"id": "u2", "name": j["name"], "email": j["email"], "isAdmin": False, "profileImagePath": ""}); return self.enviar(201, personas[-1])
+        if r == "/api/memories": return self.enviar(200, [{"type": "on_this_day", "data": {"year": 2024}, "assets": [activo(20), activo(21)]}])
         if r == "/api/search/metadata":
             f = json.loads(c)["filter"]; l = [activo(i) for i in range(40)]
             if "type" in f: l = [a for a in l if a["type"] == f["type"]["eq"]]
