@@ -49,8 +49,11 @@ internal class PhoneUi(val a: MainActivity) : BoxiPlayer.Listener {
     }
     fun brand():LinearLayout = line().apply {
         setPadding(dp(12),0,dp(5),0)
-        addView(ImageView(a).apply { setImageResource(R.drawable.boxi_logo) },lp(dp(32),dp(32)))
-        addView(label(" Boxi TV",21).apply { setTypeface(Typeface.DEFAULT, Typeface.BOLD_ITALIC) },lp(0,match,1f))
+        addView(ImageView(a).apply {
+            setImageResource(R.drawable.boxi_header)
+            contentDescription="Boxi TV by Smartboxconnect"
+            scaleType=ImageView.ScaleType.FIT_START
+        },lp(0,dp(46),1f))
     }
     private val root = line(true)
     private val stage = FrameLayout(a)

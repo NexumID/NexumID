@@ -29,22 +29,12 @@
             android:orientation="horizontal"
             android:gravity="center_vertical">
             <ImageView
-                android:layout_width="26dp"
-                android:layout_height="26dp"
-                android:src="@drawable/boxi_logo"
-                android:alpha="0.85" />
-            <TextView
-                android:id="@+id/brand"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:textColor="#FFFFFF"
-                android:textSize="16sp"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:gravity="center_vertical"
+                android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:text=" Boxi TV"
-                android:textStyle="bold|italic" />
+                android:scaleType="fitStart"
+                android:src="@drawable/boxi_header"
+                android:contentDescription="Boxi TV by Smartboxconnect" />
             <ImageView
                 android:id="@+id/btnSearch"
                 android:layout_width="40dp"
