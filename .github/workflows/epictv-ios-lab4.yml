@@ -65,16 +65,19 @@ jobs:
             epictv-ios-lab4/*.txt
             epictv-ios-lab4/SHA256SUMS
       - name: Enable KVM
-        run: sudo chmod 666 /dev/kvm
+        run: |
+          sudo chmod 666 /dev/kvm
+          df -h /
+          sudo apt-get clean
       - name: Android 14 smoke test
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
-          profile: pixel_5
+          profile: Nexus 5
           disable-animations: true
-          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -memory 3072
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -memory 2048 -partition-size 2048
           script: |
             adb install epictv-ios-lab4/EpicTV-iOS-LAB4.apk
             adb shell am start -W -n cl.smartboxconnect.epiclab4/cl.smartboxconnect.epiclab.MainActivity
