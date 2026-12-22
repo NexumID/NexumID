@@ -2,11 +2,12 @@ package cl.smartboxconnect.boxitv
 
 import android.util.Base64
 import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONObject
 import java.io.IOException
 
 internal object Nuvio {
-    data class Event(val id:String, val title:String, val logo:String)
+    data class Event(val id:String, val title:String, val logo:String, val secondLogo:String = "")
     private val idPattern = Regex("nuvio_sport_[A-Za-z0-9_.-]{1,240}")
     private const val settings = """{"timezone":"UTC","languages":"Spanish","replayFilter":"disabled","webStreams":"disabled","sports":"all"}"""
     private val base = "https://nuviosports.xyz/" + Base64.encodeToString(settings.toByteArray(),
@@ -30,12 +31,27 @@ internal object Nuvio {
             val row=rows.optJSONObject(i) ?: return@mapNotNull null
             val id=row.optString("id")
             if (!idPattern.matches(id)) return@mapNotNull null
-            val logo=listOf(row.optString("logo"),row.optString("poster")).firstOrNull {
-                KinoResolver.normalizeHost(it)!=null
-            }.orEmpty()
-            Event(id,row.optString("name").take(120).ifBlank { "Evento "+(skip+i+1) },logo)
+            val icons=badges(row.optString("poster"),category=="networks")
+            Event(id,row.optString("name").take(120).ifBlank { "Evento "+(skip+i+1) },
+                icons.getOrNull(0).orEmpty(),icons.getOrNull(1).orEmpty())
         }
         return items to (rows.length()>=100 && skip<900)
+    }
+
+    // El campo logo identifica al proveedor. El póster incluye los escudos reales.
+    private fun badges(poster:String, network:Boolean):List<String> {
+        val image=poster.toHttpUrlOrNull() ?: return emptyList()
+        if (!image.isHttps || image.host!="nuviosports.xyz") return emptyList()
+        fun badge(key:String):String? {
+            val url=image.queryParameter(key)?.toHttpUrlOrNull() ?: return null
+            if (!url.isHttps || url.port!=443 || url.username.isNotEmpty() || url.password.isNotEmpty()) return null
+            return when (url.host) {
+                "a.espncdn.com","r2.thesportsdb.com","cdn.jsdelivr.net" -> url.toString()
+                else -> null
+            }
+        }
+        if (network) return listOfNotNull(badge("url"))
+        return listOfNotNull(badge("b1"),badge("b2")).distinct().ifEmpty { listOfNotNull(badge("lb")) }
     }
 
     fun streams(event:Event):List<Channel> {

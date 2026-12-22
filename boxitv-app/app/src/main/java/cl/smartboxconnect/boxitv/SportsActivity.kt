@@ -1,6 +1,8 @@
 package cl.smartboxconnect.boxitv
 
 import android.content.Intent
+import coil.load
+import coil.dispose
 import android.graphics.Color
 import android.graphics.Typeface
 import android.view.Gravity
@@ -306,6 +308,34 @@ class SportsActivity : Screen() {
 
     private inner class Row : LinearLayout(this@SportsActivity) {
         val logo = ImageView(context)
+        private val second = ImageView(context)
+        private val badges = FrameLayout(context)
+
+        fun bindIcons(e:Entry) {
+            val event=e.event
+            val pair=event!=null && event.secondLogo.isNotEmpty()
+            val width=dp(if (pair) 29 else 44)
+            logo.layoutParams=FrameLayout.LayoutParams(width,width,Gravity.START or Gravity.TOP)
+            second.visibility=if (pair) View.VISIBLE else View.GONE
+            if (!pair) second.dispose()
+            if (event!=null && nuvioCategory!="networks") {
+                showBadge(logo,event.logo)
+                if (pair) showBadge(second,event.secondLogo)
+            } else if (event!=null) logo.showChannelIcon(e.name,event.logo)
+            else if (e.fixture!=null && e.fixture.logo.isNotEmpty()) logo.showChannelIcon(e.name,e.fixture.logo)
+            else if (e.options.isNotEmpty()) logo.showChannelIcon(e.options.first())
+            else logo.showChannelIcon(e.detail.substringBefore(" · "),"")
+        }
+
+        private fun showBadge(view:ImageView,url:String) {
+            view.load(url.ifBlank { null }) {
+                size(144,144)
+                crossfade(false)
+                placeholder(R.drawable.event_cup)
+                error(R.drawable.event_cup)
+                fallback(R.drawable.event_cup)
+            }
+        }
         val name = textView(16f)
         val detail = textView(12f,0xffa4bdd9.toInt())
         val hour = textView(14f,blue)
@@ -317,7 +347,9 @@ class SportsActivity : Screen() {
                 addState(intArrayOf(android.R.attr.state_pressed),Look.card(context,15f,255,0xff16476e.toInt()))
                 addState(intArrayOf(),Look.card(context,15f,48,0xff10243e.toInt()))
             }
-            addView(logo,dp(44),dp(44))
+            badges.addView(logo)
+            badges.addView(second,FrameLayout.LayoutParams(dp(29),dp(29),Gravity.END or Gravity.BOTTOM))
+            addView(badges,dp(44),dp(44))
             addView(LinearLayout(context).apply {
                 orientation = VERTICAL
                 setPadding(dp(12),0,dp(8),0)
@@ -338,10 +370,7 @@ class SportsActivity : Screen() {
             r.name.text = e.name
             r.detail.text = e.detail
             r.hour.text = e.time
-            if (e.event!=null) r.logo.showChannelIcon(e.name,e.event.logo)
-            else if (e.fixture!=null && e.fixture.logo.isNotEmpty()) r.logo.showChannelIcon(e.name,e.fixture.logo)
-            else if (e.options.isNotEmpty()) r.logo.showChannelIcon(e.options.first())
-            else r.logo.showChannelIcon(e.detail.substringBefore(" · "),"")
+            r.bindIcons(e)
             return r
         }
     }
