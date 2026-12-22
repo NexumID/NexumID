@@ -1,0 +1,12 @@
+# NexumID Cloud: ajustes propios sobre el Compose oficial de Immich 4.0.1.
+# docker-compose.yml se conserva idéntico al publicado por Immich.
+services:
+  immich-machine-learning:
+    # Apagado: el servidor tiene 4 GB de RAM. Con más RAM se activa quitando
+    # este perfil y cambiando IMMICH_CONFIG_MACHINE_LEARNING_ENABLED a true.
+    profiles: ["reconocimiento"]
+
+  database:
+    environment:
+      # El servidor usa un disco mecánico
+      DB_STORAGE_TYPE: 'HDD'

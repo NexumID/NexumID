@@ -28,7 +28,7 @@ Fecha: 22-12-2026. Es una propuesta: se confirma con el informe de la Fase 1. Na
 | Duplicados | Fotos y videos solo en Immich; Nextcloud solo archivos | La app decide el destino y no se copia la galería a Nextcloud |
 | Actualizaciones | Manuales, con respaldo previo | Immich publica cambios incompatibles entre versiones mayores |
 
-Immich 4.0.0 salió el 17-12-2026. Antes de instalar se revisará la última corrección 4.0.x y sus problemas conocidos. Si no está estable, la Fase 2 espera o usa la última 3.x.
+Se fijó Immich 4.0.1, publicada el 21-12-2026 con correcciones de la 4.0.0. Con 4 GB de RAM parte sin reconocimiento facial, y Nextcloud espera a medir el consumo.
 
 ## Acceso remoto
 
@@ -44,7 +44,7 @@ Cloudflare Tunnel público **no sirve como vía principal** en el plan gratuito:
 | Cloudflare, rutas de red privada | La restricción de video no se aplica | Límites del plan gratuito por verificar |
 | Cloudflare Tunnel público | No | Solo como complemento para enlaces compartidos de Nextcloud |
 
-La elección depende de si hay CGNAT y de si el uso será familiar o del negocio. Se cierra en la Fase 7.
+El diagnóstico mostró indicios de CGNAT y no hay IPv6. Si se confirma, WireGuard directo queda descartado salvo que el proveedor entregue una IP pública. Se cierra en la Fase 7.
 
 ## Aplicación Android
 
