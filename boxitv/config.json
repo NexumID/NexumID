@@ -92,6 +92,18 @@
       "proveedor": "rblive",
       "senales": "",
       "catalogo": "https://www.rbtvplus18.website/es"
+    },
+    {
+      "id": "pmxy1gdvd",
+      "nombre": "TeleLatino TV",
+      "version": "0.13.13",
+      "url": "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-telelatino/HEAD/kino-plugin.json",
+      "tipo": "kino",
+      "proveedor": "telelatino-tv",
+      "seccion": "peliculas",
+      "activo": false,
+      "pendiente": true,
+      "descripcion": "Películas y series · Requiere integración de cuenta y almacén privado de Kino. No reproduce en Boxi."
     }
   ],
   "secciones": [
