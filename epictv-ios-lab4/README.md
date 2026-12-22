@@ -7,3 +7,5 @@ Para comparar usa el mismo contenido autorizado, red y cuenta. Revisa Diagnósti
 Java 17, SDK 34 y Gradle 8.9. En AndroidIDE configura android.aapt2FromMavenOverride en ~/.gradle/gradle.properties con la ruta absoluta de tu aapt2 ARM64 ejecutable. Desde la raíz del proyecto ejecuta sh gradlew :app:assembleDebug o gradle :app:assembleDebug. La firma de prueba es propia de cada entorno. Para cambiar de firma habrá que desinstalar la versión anterior y se perderán sus datos.
 
 En el repositorio la carpeta del proyecto es epictv-ios-lab4 y el flujo va en .github/workflows en la raíz del repositorio. El ZIP incluye una copia del flujo como referencia.
+
+El menú iOS incluye Ayuda de instalación y Cerrar guía del sitio. El cierre solo solicita un botón visible de la página. Si no existe, la guía permanece. Mantén pulsado iOS para moverlo.

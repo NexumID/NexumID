@@ -74,10 +74,10 @@ jobs:
           arch: x86_64
           profile: pixel_5
           disable-animations: true
-          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -memory 2048
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -memory 3072
           script: |
             adb install epictv-ios-lab4/EpicTV-iOS-LAB4.apk
             adb shell am start -W -n cl.smartboxconnect.epiclab4/cl.smartboxconnect.epiclab.MainActivity
             sleep 6
             adb shell pidof cl.smartboxconnect.epiclab4
-            python3 epictv-ios-lab4/smoke.py
+            python3 -u epictv-ios-lab4/smoke.py
