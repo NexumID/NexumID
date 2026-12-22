@@ -39,25 +39,30 @@ if tap('More options|Customize and control Google Chrome'):
         read()
         tap('Add to Home screen|Install app|Install and create shortcut')
     if tap('Install',8):
-        tap('Add automatically|Add to Home screen|Add',4)
-        read(20)
+        for _ in range(4):
+            if any(label(n).lower() in ['add to home screen','add automatically','add'] for n in items):
+                for n in items:
+                    if label(n).lower() in ['add to home screen','add automatically','add']:
+                        x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
+                        print("Tapped",label(n),n.get('package'))
+                        sh('input','tap',(x+r)//2,(y+b)//2)
+                        break
+                break
+            read(4)
+        read(8)
         print('WebAPK packages',sh('pm','list','packages','webapk'))
         sh('input','keyevent','3')
         read()
-        sh('input','swipe',950,960,90,960,400)
-        read()
-        if any(re.fullmatch('EPIC[+]? *(TV)?',label(n),re.I) for n in items):
+        for swipe in [(950,960,90,960),(90,960,950,960),(510,1880,510,300),None]:
             for n in items:
                 if re.fullmatch('EPIC[+]? *(TV)?',label(n),re.I):
                     x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
+                    print("Opening icon",label(n),n.get("package"))
                     sh('input','tap',(x+r)//2,(y+b)//2)
-                    read(10)
+                    read(12)
+                    print("Activity", [l[:180] for l in sh("dumpsys","activity","activities").splitlines() if "topResumedActivity" in l][:1])
                     raise SystemExit(0)
-        sh('input','swipe',510,1880,510,300,400)
-        read()
-        for n in items:
-            if 'launcher' in n.get('package','') and re.fullmatch('EPIC[+]? *(TV)?',label(n),re.I):
-                x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
-                sh('input','tap',(x+r)//2,(y+b)//2)
-                read(10)
-                break
+            if swipe:
+                sh('input','swipe',*swipe,400)
+                read()
+        raise AssertionError('Icon not found')
