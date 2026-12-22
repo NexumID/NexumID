@@ -10,6 +10,8 @@ internal class SectionClassifier(sections: List<Section>) {
     private val rules = sections.map { s -> s to s.claves.map(::norm).filter { it.isNotBlank() } }
     private val adult = rules.filter { it.first.adulto }
     private val other = rules.filter { (s, _) -> !s.adulto && s.id !in setOf("live", "peliculas", "series") }
+    private val seriesWords = Regex("""\b(series?|novelas?|temporadas?)\b""")
+    private val movieWords = Regex("""\b(cine|peliculas?|movies?|films?)\b""")
     private val alwaysOn = Regex("""\b24\s*[/x-]\s*7\b""")
     private val episode = Regex("""\b(?:s\d{1,3}\s*e\d{1,4}|\d{1,2}x\d{1,3}|(?:episodio|capitulo)\s*\d+)\b""")
     private val file = Regex("""\.(mp4|mkv|avi|webm|mov|m4v)$""")
@@ -42,6 +44,14 @@ internal class SectionClassifier(sections: List<Section>) {
                 else -> null
             }
             if (vod != null) return if (vod in ids) vod else "live"
+        }
+        // Categoría explícita de cine o series (p. ej. "Cine / Películas", "Entretenimiento / Series"):
+        // el canal queda también en la pestaña correspondiente, sin salir de TV en vivo.
+        if (assigned == null) {
+            when {
+                seriesWords.containsMatchIn(g) && "series" in ids -> return "series"
+                movieWords.containsMatchIn(g) && "peliculas" in ids -> return "peliculas"
+            }
         }
         return other.firstOrNull { (_, keys) -> keys.any { it in g } }?.first?.id
             ?: other.firstOrNull { (_, keys) -> keys.any { it in n } }?.first?.id
