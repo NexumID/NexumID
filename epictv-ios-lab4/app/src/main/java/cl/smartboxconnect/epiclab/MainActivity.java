@@ -118,10 +118,7 @@ public final class MainActivity extends Activity {
               const labels=['guárdala como app','no te sale la opción','instalar','safari','siguiente',
                 'continuar','más tarde','ahora no','omitir','cerrar','en vivo','canales','vpn','solo en el celular',
                 'pantalla de inicio','seguir','navegador','sin instalar','error','android'];
-              const controls=[...document.querySelectorAll('button,a,[role=button]')].filter(e=>{
-                const r=e.getBoundingClientRect();return r.width&&r.height&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
-              }).map(e=>(e.innerText||e.getAttribute('aria-label')||'').trim()).filter(t=>/^(cerrar|siguiente|continuar|omitir|ahora no|más tarde|listo|volver|entendido|canales|en vivo|aceptar|finalizar|salir|¿no te sale la opción[?])$/i.test(t));
-              return [labels.filter(x=>text.includes(x)),controls];
+              return labels.filter(x=>text.includes(x));
             })()
             """,v->{
                 if(page!=browser) return;
