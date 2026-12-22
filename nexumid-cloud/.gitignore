@@ -1,0 +1,12 @@
+# El repositorio es PÚBLICO: nada de credenciales ni datos del servidor
+.env
+*.env
+!.env.example
+*.jks
+*.keystore
+*.p12
+keystore.properties
+local.properties
+nexumid-diagnostico-*.txt
+.gradle/
+build/
