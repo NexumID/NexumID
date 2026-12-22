@@ -1,0 +1,83 @@
+name: Epic TV iOS LAB3
+on:
+  push:
+    branches: [lab/epictv-ios-lab3]
+    paths: ['epictv-ios-lab3/**', '.github/workflows/epictv-ios-lab3.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: epictv-ios-lab3
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            epictv-ios-lab3
+            .github/workflows
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ""
+      - name: SDK 34
+        run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+      - name: Assemble
+        run: gradle --no-daemon wrapper --gradle-version 8.9 :app:assembleDebug
+      - name: Verify
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/build-tools/34.0.0:$PATH"
+          apk=EpicTV-iOS-LAB3.apk
+          cp app/build/outputs/apk/debug/app-debug.apk "$apk"
+          unzip -tq "$apk"
+          zipalign -c 4 "$apk"
+          apksigner verify --verbose --print-certs "$apk" | tee signature.txt
+          grep -q 'v2 scheme .*true' signature.txt
+          aapt dump badging "$apk" > structure.txt
+          grep "^package: name='cl.smartboxconnect.epiclab3'" structure.txt
+          grep "^launchable-activity: name='cl.smartboxconnect.epiclab.MainActivity'" structure.txt
+          unzip -Z1 "$apk" > entries.txt
+          for item in AndroidManifest.xml classes.dex resources.arsc; do grep -Fx "$item" entries.txt; done
+          sha256sum "$apk" | tee SHA256SUMS
+          mkdir -p .github/workflows
+          cp ../.github/workflows/epictv-ios-lab3.yml .github/workflows/
+          zip -qr EpicTV-iOS-LAB3-source.zip app/src app/build.gradle build.gradle settings.gradle gradle.properties gradlew gradlew.bat gradle/wrapper README.md smoke.py .github/workflows
+          unzip -tq EpicTV-iOS-LAB3-source.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EpicTV-iOS-LAB3
+          if-no-files-found: error
+          path: |
+            epictv-ios-lab3/EpicTV-iOS-LAB3.apk
+            epictv-ios-lab3/EpicTV-iOS-LAB3-source.zip
+            epictv-ios-lab3/*.txt
+            epictv-ios-lab3/SHA256SUMS
+      - name: Enable KVM
+        run: sudo chmod 666 /dev/kvm
+      - name: Android 14 smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -memory 2048
+          script: |
+            adb install epictv-ios-lab3/EpicTV-iOS-LAB3.apk
+            adb shell am start -W -n cl.smartboxconnect.epiclab3/cl.smartboxconnect.epiclab.MainActivity
+            sleep 6
+            adb shell pidof cl.smartboxconnect.epiclab3
+            python3 epictv-ios-lab3/smoke.py
