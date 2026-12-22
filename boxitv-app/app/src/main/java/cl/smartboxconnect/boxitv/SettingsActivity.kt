@@ -54,7 +54,6 @@ class SettingsActivity : Screen() {
             Prefs.needsReload = true
             Dialogs.toast(this, "Caché borrada")
         }
-        row(c, "Servidor del panel", Repo.configUrl(), R.drawable.ic_plugin) { changeServer() }
     }
 
     private fun changedLook() {
@@ -151,11 +150,4 @@ class SettingsActivity : Screen() {
         }
     }
 
-    private fun changeServer() {
-        Dialogs.input(this, "Servidor del panel (vacío = el de fábrica)", "https://…/config.json", Prefs.configUrlOverride) {
-            Prefs.configUrlOverride = it
-            Prefs.needsReload = true
-            build()
-        }
-    }
 }
