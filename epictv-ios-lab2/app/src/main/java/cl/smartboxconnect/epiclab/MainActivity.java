@@ -49,7 +49,7 @@ public final class MainActivity extends Activity {
         events.addFirst((ios ? "Safari UA" : "Android") + " · " + s);
     }
     void menu() {
-        new AlertDialog.Builder(this).setTitle("Epic+TV  /  LAB2")
+        new AlertDialog.Builder(this).setTitle("Smartboxconnect · LAB2")
             .setItems(new String[]{"Android WebView" + (!ios?"  ✓":""),
                 "Safari móvil · solo User-Agent" + (ios?"  ✓":""),
                 "Diagnóstico", "Recargar", "Volver al inicio", "Limpiar registro"},
