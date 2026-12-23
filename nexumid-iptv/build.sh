@@ -15,7 +15,7 @@ mkdir "$tmp/classes" "$tmp/stubs" "$tmp/dex"
 # Firmas de las clases ofuscadas de la base: solo para compilar, no van en el APK.
 find "$d/stubs" -name '*.java' > "$tmp/stubs.txt"
 java -jar "$TOOLS/ecj.jar" -proc:none -nowarn -1.8 -cp "$TOOLS/android.jar" -d "$tmp/stubs" @"$tmp/stubs.txt"
-java -jar "$TOOLS/ecj.jar" -proc:none -1.8 -cp "$TOOLS/android.jar:$TOOLS/json.jar:$tmp/stubs:$tmp/vlc/classes.jar" -nowarn -d "$tmp/classes" "$d/Season.java" "$d/Watch.java" "$d/Priv.java" "$d/Vlc.java"
+java -jar "$TOOLS/ecj.jar" -proc:none -1.8 -cp "$TOOLS/android.jar:$TOOLS/json.jar:$tmp/stubs:$tmp/vlc/classes.jar" -nowarn -d "$tmp/classes" "$d/Season.java" "$d/Watch.java" "$d/Priv.java" "$d/Vlc.java" "$d/Descargas.java"
 "$BT/d8" --release --min-api 21 --lib "$TOOLS/sdk/android.jar" --classpath "$tmp/stubs" --output "$tmp/dex" "$tmp"/classes/cl/nexumid/*.class "$tmp/vlc/classes.jar"
 cp "$tmp/dex/classes.dex" "$tmp/base/classes2.dex"
 java -jar "$TOOLS/apk.jar" b "$tmp/base" -o "$tmp/base.apk"

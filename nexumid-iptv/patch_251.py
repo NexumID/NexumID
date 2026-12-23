@@ -1,4 +1,4 @@
-"""Cambios de la 2.5.1 a 2.5.3 sobre la base 2.4.7 (ver Watch.java y Priv.java)."""
+"""Cambios de la 2.5.1 a 2.5.4 sobre la base 2.4.7 (ver Watch.java y Priv.java)."""
 import re,shutil
 from pathlib import Path
 NAME='Lcl/nexumid/Priv;->name(LP1/r;)Ljava/lang/String;'
@@ -32,9 +32,9 @@ def apply(root,rep):
   sub(S+'Q1/'+f+'.smali',r'invoke-virtual \{(\w+)\}, Ljava/lang/Throwable;->getMessage\(\)',r'invoke-static {\1}, Lcl/nexumid/Priv;->message(Ljava/lang/Throwable;)',n)
  sub(S+'O1/h.smali',r'(\.method public static c\(Lh/m;Ljava/lang/String;.*\n    \.locals \d+\n)',r'\1\n    invoke-static/range {p1 .. p1}, Lcl/nexumid/Priv;->scrub(Ljava/lang/String;)Ljava/lang/String;\n\n    move-result-object p1\n')
  # --- Versión visible (la base decía 2.4.7) ---
- rep(S+'O1/h.smali','2.4.7 (24)','2.5.3 (30)')
+ rep(S+'O1/h.smali','2.4.7 (24)','2.5.4 (31)')
  for f in ['O1/b','Q1/G0','com/nexumid/iptv/ui/HomeActivity','com/nexumid/iptv/ui/SettingsActivity']:
-  rep(S+f+'.smali','2.4.7','2.5.3')
+  rep(S+f+'.smali','2.4.7','2.5.4')
  # --- Aspecto: solo degradados y bordes, sin imágenes nuevas ---
  here=Path(__file__).resolve().parent
  for x in ['nx_row','nx_pill','glass_card']:
@@ -47,3 +47,35 @@ def apply(root,rep):
  rep(L,'android:textSize="12.0sp" android:textColor="@color/text" android:layout_gravity="bottom|center" android:id="@id/tvStatus" android:background="@drawable/bg_badge" android:paddingTop="4.0dip" android:paddingBottom="4.0dip"','android:fontFamily="sans-serif-medium" android:textSize="13.0sp" android:textColor="@color/text" android:layout_gravity="bottom|center" android:id="@id/tvStatus" android:background="@drawable/nx_pill" android:paddingTop="7.0dip" android:paddingBottom="7.0dip"')
  rep(L,'android:layout_marginBottom="10.0dip" android:paddingStart="10.0dip" android:paddingEnd="10.0dip"','android:layout_marginBottom="14.0dip" android:paddingStart="18.0dip" android:paddingEnd="18.0dip"')
  rep(L,'android:indeterminateTint="@color/primary"','android:indeterminateTint="@color/cyan"')
+ # --- Descargas de películas y capítulos ---
+ M='AndroidManifest.xml'
+ rep(M,'<uses-permission android:name="android.permission.INTERNET"/>','<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:maxSdkVersion="28" android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>')
+ sub(M,r'(<activity android:exported="false" android:name="com\.nexumid\.iptv\.ui\.VodDetailActivity"/>)',r'\1\n        <receiver android:exported="true" android:name="cl.nexumid.Descargas">\n            <intent-filter>\n                <action android:name="android.intent.action.DOWNLOAD_COMPLETE"/>\n            </intent-filter>\n        </receiver>')
+ b='<Button android:id="@+id/btnDownload" android:text="⬇  Descargar" style="@style/Btn" '
+ p='res/layout/activity_vod_detail.xml'
+ sub(p,r'(<Button android:id="@id/btnFav"[^>]*/>\s*</LinearLayout>)',lambda m:m.group(1)+'\n            '+b+'android:layout_width="wrap_content" android:layout_marginTop="12.0dip" />')
+ sub('res/layout-port/activity_vod_detail.xml',r'(<Button android:id="@id/btnFav"[^>]*/>)',lambda m:m.group(1)+'\n            '+b+'android:layout_width="fill_parent" android:layout_marginTop="10.0dip" />')
+ sub('res/layout/activity_series_detail.xml',r'(<Button android:id="@id/btnFav"[^>]*/>)',lambda m:m.group(1)+'\n            '+b+'android:layout_width="fill_parent" android:layout_marginTop="10.0dip" />')
+ # En vertical va en su propia fila, sobre las temporadas.
+ sub('res/layout-port/activity_series_detail.xml',r'(<androidx\.recyclerview\.widget\.RecyclerView android:id="@id/rvSeasons")',lambda m:b+'android:layout_width="fill_parent" android:layout_marginTop="10.0dip" />\n        '+m.group(1))
+ sub(S+'Q1/t0.smali',r'(\.method public final onLongClick\(Landroid/view/View;\)Z\n    \.locals \d+\n)',r"""\1
+    iget-object v0, p0, LQ1/t0;->h:LQ1/w0;
+
+    iget-object v1, p0, LQ1/t0;->i:LQ1/v0;
+
+    invoke-virtual {v0, v1}, LQ1/w0;->d(LQ1/v0;)Ljava/lang/Integer;
+
+    move-result-object v1
+
+    iget-object v0, v0, LQ1/w0;->i:Ljava/util/List;
+
+    invoke-static {p1, v0, v1}, Lcl/nexumid/Descargas;->hold(Landroid/view/View;Ljava/util/List;Ljava/lang/Integer;)Z
+
+    move-result v0
+
+    if-eqz v0, :nx_normal
+
+    return v0
+
+    :nx_normal
+""")
