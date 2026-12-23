@@ -30,7 +30,7 @@ tap('optTv',4,False);shot('login')
 tap('etServer',1)
 for v in ['http://10.0.2.2:8080','clienteprueba77','clavesecreta88']:
  sh('shell','input','text',v);time.sleep(1);sh('shell','input','keyevent','66');time.sleep(1)
-time.sleep(10);shot('menu');leak('menu')
+tap('btnLogin',12);shot('menu');leak('menu')
 tap('tileSettings|btnGear',3);shot('ajustes');leak('ajustes')
 tap('^Cuenta#',5);shot('cuenta');leak('cuenta');sh('shell','input','keyevent','4');time.sleep(1)
 tap('Cambiar de lista',4);shot('listas');leak('listas');sh('shell','input','keyevent','4');time.sleep(2)
