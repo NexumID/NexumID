@@ -48,7 +48,8 @@ class H(http.server.BaseHTTPRequestHandler):
    return
   if p.startswith('/movie/'):
    z=os.path.getsize(MOV);r=re.match(r'bytes=(\d+)-',s.headers.get('Range',''));a=int(r[1]) if r else 0
-   n['mov']+=1;log('PELICULA pedido',n['mov'],'desde',a)
+   if time.time()-n.get('mt',0)>90:n['mov']=0
+   n['mt']=time.time();n['mov']+=1;log('PELICULA pedido',n['mov'],'desde',a)
    s.send_response(206 if r else 200);s.send_header('Content-Type','video/mp4');s.send_header('Accept-Ranges','bytes');s.send_header('Content-Length',str(z-a))
    if r:s.send_header('Content-Range','bytes %d-%d/%d'%(a,z-1,z))
    s.end_headers()

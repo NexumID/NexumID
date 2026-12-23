@@ -31,12 +31,6 @@ jobs:
           ram-size: 2048M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: |
-            adb install app-2.5.1.apk
-            adb logcat -c
-            echo VERSION-2.5.1 >> sal/servidor.txt
-            python3 -u nexumid-iptv/prueba/probar.py sal/2.5.1 > sal/2.5.1/pasos.txt 2>&1 || true
-            adb logcat -d > sal/2.5.1/log.txt
-            adb uninstall com.nexumid.iptv.sbc
             adb install app-2.5.2.apk
             adb logcat -c
             echo VERSION-2.5.2 >> sal/servidor.txt
