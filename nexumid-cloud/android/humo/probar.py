@@ -52,10 +52,11 @@ def bajar(texto, n=8):
 for i in range(3):
     Image.effect_noise((900, 700), 60 + i).convert("RGB").save(f"/tmp/p{i}.jpg")
     adb("push", f"/tmp/p{i}.jpg", f"/sdcard/DCIM/Camera/prueba_{i}.jpg")
-adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary")
-for _ in range(30):  # espera a que Android indexe las fotos
+for _ in range(30):  # pide indexar las fotos hasta que Android lo haga: recién encendido puede ignorarlo
+    adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary")
     if adb("shell", "content", "query", "--uri", "content://media/external/images/media", "--projection", "_display_name").count("prueba_") >= 3: break
     time.sleep(2)
+else: sys.exit("El emulador no indexó las fotos de muestra: falla de la prueba, no de la app")
 # El escritorio del emulador se cuelga y su aviso tapa la app
 adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
 
