@@ -37,5 +37,14 @@ def abrir():sh('shell','am','force-stop','com.nexumid.iptv.sbc');sh('shell','am'
 ver();abrir();shot('viejo');print(texts()[:300])
 print(sh('install','-r','nueva.apk').decode());ver()
 abrir();shot('cartel-tv');print(texts()[:300]);tap('Genial',3);shot('menu-nuevo');leak('menu')
-abrir();print('segunda vez:',texts()[:160])
+abrir();print('segunda vez:',texts()[:160]);shot('segunda')
 tap('tileLive',8);tap('Canal Bueno',12);shot('canal')
+
+print('=== celular vertical')
+sh('uninstall','com.nexumid.iptv.sbc');print(sh('install','nexumid-iptv/apk/NexumID-IPTV-SBC-2.5.0.apk').decode())
+sh('shell','am','start','-n','com.nexumid.iptv.sbc/com.nexumid.iptv.ui.SplashActivity');time.sleep(14)
+tap('optMobile',4);tap('etServer',1)
+for v in ['http://10.0.2.2:8080','clienteprueba77','clavesecreta88']:
+ sh('shell','input','text',v);time.sleep(1);sh('shell','input','keyevent','66');time.sleep(1)
+tap('btnLogin',12);print(sh('install','-r','nueva.apk').decode());ver()
+abrir();shot('cartel-celular');tap('Genial',3);shot('menu-celular')
