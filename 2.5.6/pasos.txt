@@ -1,0 +1,20 @@
+¿Dónde vas a usar la app? | La pantalla se adapta a tu equipo. Puedes cambiarlo después en Ajustes. | Android TV / TV Box | Pantalla horizontal y control remoto | Celular / Tablet | Pantalla vertical y control táctil | ★ Recomendado para este equipo
+OK toque optMobile
+OK toque etServer
+OK toque btnLogin
+menu -> sin datos de cuenta :: Nueva versión 2.5.6 | • Se ven más canales y la app reconecta sola
+• Cambia idioma y subtítulos en películas y series
+• Descargas, recomendadas solo en celular
+• Más privacidad y nuevo aspecto
+Pesa 48 MB: usa Wi-Fi y revisa que tengas espacio. | MÁS TARDE | ACTUALIZAR
+VERSION 2.5.0
+Nueva versión 2.5.6 | • Se ven más canales y la app reconecta sola
+• Cambia idioma y subtítulos en películas y series
+• Descargas, recomendadas solo en celular
+• Más privacidad y nuevo aspecto
+Pesa 48 MB: usa Wi-Fi y revisa que tengas espacio. | MÁS TARDE | ACTUALIZAR
+OK toque ^Actualizar
+0 NexumID IPTV SBC | Do you want to install an update to this existing application? Your existing data will not be lost. | Cancel | Install
+OK toque ^(Install|Update)#
+VERSION 2.5.6
+¡Genial!
