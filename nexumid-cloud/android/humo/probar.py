@@ -114,7 +114,9 @@ for _ in range(4):
     b = [x for x in nodos() if re.search("permission_allow(_all)?_button$|permission_allow_all_button", x.get("resource-id", ""))]
     if not b: break
     tocar(b[0])
-time.sleep(3); captura("respaldos"); bajar("Carpetas del teléfono"); tocar(bajar("^Camera$")); captura("carpeta-elegida")
+time.sleep(3); captura("respaldos")
+print("INDEXADAS:", adb("shell", "content", "query", "--uri", "content://media/external/images/media", "--projection", "_display_name").count("prueba_"))
+t0 = time.time(); buscar("^Camera$", 100); print("CARPETA VISTA EN", round(time.time() - t0), "s"); tocar(bajar("^Camera$")); captura("carpeta-elegida")
 adb("shell", "input", "swipe", "500", "600", "500", "1800", "300"); time.sleep(1)
 adb("shell", "input", "swipe", "500", "600", "500", "1800", "300"); time.sleep(1)
 tocar(buscar("^Respaldar ahora$")); captura("respaldando")

@@ -376,8 +376,8 @@ class Modelo(aplicacion: Application) : AndroidViewModel(aplicacion) {
         ubicacion.value = app.medios.conservaUbicacion()
         cargaCarpetas?.cancel()
         cargaCarpetas = viewModelScope.launch {
-            // Recién concedido el permiso, Android tarda un poco en mostrar todas las fotos
-            for (espera in longArrayOf(0, 1500, 4000, 8000)) {
+            // Recién concedido el permiso, Android puede tardar en mostrar todas las fotos: se insiste algo más de un minuto
+            for (espera in longArrayOf(0, 1500, 4000, 8000, 10_000, 15_000, 30_000)) {
                 delay(espera)
                 carpetas.value = app.medios.carpetas()
             }
