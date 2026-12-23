@@ -20,6 +20,9 @@ import (
 	"log"
 	"net"
 	"net/netip"
+	"os"
+	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -57,15 +60,27 @@ func Preparar(t Telefono, dir, nombreEquipo, controlPropio string) {
 	mu.Lock()
 	defer mu.Unlock()
 	telefono, carpeta, nombre, control = t, dir, nombreEquipo, controlPropio
+	// Android no define estas carpetas y la biblioteca las necesita
+	for k, v := range map[string]string{"HOME": dir, "XDG_CACHE_HOME": filepath.Join(dir, "cache"), "XDG_CONFIG_HOME": filepath.Join(dir, "config"), "TS_LOGS_DIR": dir} {
+		os.Setenv(k, v)
+	}
 	// No envía registros de uso a Tailscale
 	envknob.SetNoLogsNoSupport()
 	netmon.RegisterInterfaceGetter(interfaces)
 }
 
 // Iniciar enciende la conexión. Si ya está encendida no hace nada.
-func Iniciar() error {
+func Iniciar() (err error) {
 	mu.Lock()
 	defer mu.Unlock()
+	// Una falla interna no debe cerrar la app
+	defer func() {
+		if p := recover(); p != nil {
+			log.Printf("puente: %v\n%s", p, debug.Stack())
+			fallo = fmt.Sprint(p)
+			err = errors.New(fallo)
+		}
+	}()
 	if servidor != nil {
 		return nil
 	}
