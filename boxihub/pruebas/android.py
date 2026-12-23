@@ -8,7 +8,7 @@ os.makedirs('capturas', exist_ok=True)
 
 
 def adb(*a):
-    return subprocess.run(['adb', *a], check=True, capture_output=True, text=True, timeout=180).stdout
+    return subprocess.run(['adb', *a], check=True, capture_output=True, text=True, timeout=60).stdout
 
 
 class Pagina:
@@ -69,12 +69,15 @@ class Pagina:
 
 def foto(n):
     with open(f'capturas/{n}.png', 'wb') as f:
-        f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=60).stdout)
+        try:
+            f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=30).stdout)
+        except subprocess.TimeoutExpired:
+            print('  (sin captura)', flush=True)
 
 
 @atexit.register
 def registro():
-    r = subprocess.run(['adb', 'logcat', '-d', '-v', 'brief'], capture_output=True, text=True, errors='replace').stdout
+    r = subprocess.run(['adb', 'logcat', '-d', '-v', 'brief'], capture_output=True, text=True, errors='replace', timeout=30).stdout
     print('\n'.join([x for x in r.splitlines() if 'chromium' in x or 'AndroidRuntime' in x or 'boxihub' in x or 'ANR' in x][-60:]))
 
 
@@ -84,6 +87,7 @@ def forgejo(ruta):
     return urllib.request.urlopen(urllib.request.Request(u, headers={'Authorization': 'Basic ' + a}), timeout=60).read()
 
 
+adb('shell', 'wm', 'size', '720x1600'); adb('shell', 'wm', 'density', '290')  # menos carga para el emulador
 adb('install', '-r', APK)
 adb('shell', 'pm', 'grant', PAQ, 'android.permission.POST_NOTIFICATIONS')
 adb('shell', 'am', 'start', '-W', '-n', f'{PAQ}/.Principal')
@@ -111,7 +115,7 @@ p.espera("document.getElementById('av').textContent.includes('cerebro')", 'noteb
 clic('[data-ir=boxi]')
 p.espera("document.querySelectorAll('.m').length==1", 'saludo de Boxi')
 pon('tx', 'prueba número siete'); clic('#ev')
-p.espera("[...document.querySelectorAll('.m')].at(-1).textContent.includes('recibí: prueba número siete')", 'respuesta completa de Boxi')
+p.espera("[...document.querySelectorAll('.m')].pop().textContent.includes('recibí: prueba número siete')", 'respuesta completa de Boxi')
 time.sleep(1); foto('2-boxi')
 
 print('Subir un APK')

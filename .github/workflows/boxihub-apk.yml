@@ -1,7 +1,8 @@
 name: Compilar BoxiHub
 
 # Compila boxihub/app y la prueba contra Forgejo y el cerebro de Boxi, instalados con
-# el mismo instalador del servidor. No publica nada en nexumid.cl ni modifica el repositorio.
+# el mismo instalador del servidor. No publica nada en nexumid.cl ni toca main: el APK y las
+# capturas quedan en la rama boxihub-apk.
 on:
   workflow_dispatch:
   push:
@@ -63,7 +64,11 @@ jobs:
   probar:
     needs: compilar
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [33, 34]
     env:
       CLAVE: clave-Solo-De-Prueba-7
     steps:
@@ -85,21 +90,22 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis
           profile: pixel_6
-          cores: 4
-          ram-size: 4096M
+          cores: 3
+          ram-size: 3072M
           disable-animations: true
-          script: python3 -u boxihub/pruebas/android.py prueba.apk "$IP"
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          script: timeout -k 10 720 python3 -u boxihub/pruebas/android.py prueba.apk "$IP"
       - if: always()
         run: |
           sudo docker logs --tail 40 boxihub_boxi; sudo docker logs --tail 15 boxihub_forgejo; cat /tmp/nb.log
           sudo docker stats --no-stream
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: capturas, path: capturas, if-no-files-found: ignore }
+        with: { name: 'capturas-${{ matrix.api }}', path: capturas, if-no-files-found: ignore }
 
   notebook:
     runs-on: windows-latest
@@ -118,3 +124,24 @@ jobs:
           Write-Host $r.message.content
           Get-NetTCPConnection -LocalPort 11434 -State Listen | Format-Table LocalAddress
           Get-NetFirewallRule -DisplayName 'Boxi (Ollama)' | Get-NetFirewallAddressFilter | Format-List RemoteAddress
+
+  entregar:
+    needs: [compilar, probar]
+    if: always() && needs.compilar.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: todo }
+      - env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir entrega && cd entrega
+          cp ../todo/BoxiHub/*.apk .
+          cp -r ../todo/capturas-* . 2>/dev/null || true
+          git init -q -b boxihub-apk && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "BoxiHub 1.0.${{ github.run_number }} [skip ci]"
+          git push -qf "https://x-access-token:$TOKEN@github.com/${{ github.repository }}.git" boxihub-apk
