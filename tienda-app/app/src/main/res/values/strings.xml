@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Tienda SBC</string>
+    <string name="soporte_acc_nombre">Soporte remoto SBC</string>
+    <string name="soporte_acc_desc">Permite que Smart Box Connect maneje tu equipo SOLO cuando tú pides «Soporte remoto» en la Tienda SBC y aceptas compartir la pantalla. Fuera de una sesión de soporte no hace nada: no lee ni guarda lo que hay en tu pantalla.</string>
 </resources>

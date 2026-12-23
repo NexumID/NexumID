@@ -101,6 +101,17 @@
                 android:textSize="30sp"
                 android:textStyle="bold" />
         </LinearLayout>
+
+        <!-- Soporte remoto (Android 7+): el técnico entra al TV -->
+        <Button
+            android:id="@+id/remoto"
+            style="@style/BotonPrincipal"
+            android:layout_width="match_parent"
+            android:layout_height="62dp"
+            android:layout_marginTop="20dp"
+            android:text="Soporte remoto: te ayudamos en tu TV"
+            android:textColor="#FFFFFF"
+            android:textSize="20sp" />
     </LinearLayout>
 
     <LinearLayout

@@ -117,6 +117,23 @@ object Instalador {
         return false
     }
 
+    /** Igual que pedirPermiso, pero desde un servicio (soporte remoto): abre el ajuste en una tarea nueva. */
+    fun pedirPermisoDesde(ctx: Context): Boolean {
+        val intentos = mutableListOf<Intent>()
+        if (Build.VERSION.SDK_INT >= 26) {
+            intentos += Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))
+            intentos += Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+        }
+        intentos += Intent(Settings.ACTION_SECURITY_SETTINGS)
+        for (i in intentos) {
+            try {
+                ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true
+            } catch (e: Exception) {
+            }
+        }
+        return false
+    }
+
     // ---------- Revisar e instalar ----------
 
     /** Revisa el APK antes de abrir el instalador. Devuelve un mensaje si no se podrá instalar. */
@@ -135,7 +152,7 @@ object Instalador {
         return null
     }
 
-    fun instalar(act: Activity, apk: File) {
+    fun instalar(act: Context, apk: File) {
         val uri: Uri
         if (Build.VERSION.SDK_INT >= 24) {
             uri = Uri.parse("content://${act.packageName}.apks/${apk.name}")

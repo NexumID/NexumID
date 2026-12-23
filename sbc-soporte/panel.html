@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070d">
+<meta name="robots" content="noindex">
+<title>Soporte remoto SBC</title>
+<style>
+  :root {
+    --fondo: #05070d; --panel: #0b111c; --panel2: #101a2a; --borde: #1b2a40;
+    --neon: #00b4ff; --neon2: #35d6ff; --texto: #e7f1ff; --suave: #8aa0bd;
+    --ok: #2bd98a; --mal: #ff5470; --aviso: #ffc24b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--fondo); color: var(--texto);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 1px solid var(--borde); background: var(--panel2); border-radius: 10px;
+    padding: 9px 14px; transition: border-color .15s, box-shadow .15s, background .15s; }
+  button:hover, button:focus-visible { border-color: var(--neon); box-shadow: 0 0 0 1px var(--neon), 0 0 14px #00b4ff55; outline: none; }
+  button:active { background: #13233a; }
+  button.prim { background: linear-gradient(180deg, #0a8fd0, #0071b0); border-color: #19b8ff; font-weight: 600; }
+  button.peligro { border-color: #5a2030; color: #ffb3c0; }
+  button.peligro:hover { border-color: var(--mal); box-shadow: 0 0 12px #ff547055; }
+  button:disabled { opacity: .45; cursor: default; box-shadow: none; }
+  input { background: #070c16; border: 1px solid var(--borde); border-radius: 10px; padding: 10px 12px; width: 100%; }
+  input:focus { outline: none; border-color: var(--neon); box-shadow: 0 0 10px #00b4ff44; }
+  .oculto { display: none !important; }
+  .marca { font-weight: 800; letter-spacing: .3px; }
+  .marca b { color: var(--neon); text-shadow: 0 0 12px #00b4ff88; }
+  .suave { color: var(--suave); font-size: 13px; }
+  .tarjeta { background: var(--panel); border: 1px solid var(--borde); border-radius: 16px; padding: 18px; }
+  .fila { display: flex; gap: 10px; align-items: center; }
+  .crece { flex: 1; min-width: 0; }
+
+  /* Ingreso y lista */
+  .centro { max-width: 760px; margin: 0 auto; padding: 22px 16px 40px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 22px 0 10px; color: var(--suave); font-weight: 600; text-transform: uppercase; letter-spacing: .8px; }
+  .solicitud { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 10px; }
+  .solicitud .cod { font: 700 22px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--neon2); letter-spacing: 2px; }
+  .chip { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--borde); color: var(--suave); }
+  .chip.vivo { color: var(--ok); border-color: #1f6b4d; }
+  .chip.espera { color: var(--aviso); border-color: #6b5420; }
+  .vacio { text-align: center; padding: 30px 10px; color: var(--suave); }
+
+  /* Sesión */
+  #sesion { display: flex; flex-direction: column; height: 100%; }
+  .barra { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--borde); }
+  .punto { width: 10px; height: 10px; border-radius: 50%; background: var(--suave); flex: none; }
+  .punto.ok { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+  .punto.mal { background: var(--mal); }
+  .punto.espera { background: var(--aviso); }
+  .cuerpo { flex: 1; display: flex; min-height: 0; }
+  .pantalla { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 12px; position: relative; background: #020408; }
+  .pantalla img { max-width: 100%; max-height: 100%; border-radius: 6px; box-shadow: 0 0 0 1px #00b4ff44, 0 0 30px #00b4ff22;
+    touch-action: none; user-select: none; -webkit-user-drag: none; cursor: crosshair; background: #000; }
+  .mensaje { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; color: var(--suave); pointer-events: none; }
+  .mensaje b { display: block; color: var(--texto); font-size: 18px; margin-bottom: 6px; }
+  .lado { width: 360px; flex: none; background: var(--panel); border-left: 1px solid var(--borde); display: flex; flex-direction: column; min-height: 0; }
+  .pestanas { display: flex; border-bottom: 1px solid var(--borde); }
+  .pestanas button { flex: 1; border: 0; border-radius: 0; background: transparent; padding: 12px 6px; color: var(--suave); box-shadow: none; }
+  .pestanas button.activa { color: var(--neon2); box-shadow: inset 0 -2px 0 var(--neon); }
+  .contenido { flex: 1; overflow: auto; padding: 14px; }
+
+  .dpad { display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(3, 64px); gap: 8px; justify-content: center; margin: 6px 0 14px; }
+  .dpad button { font-size: 22px; padding: 0; border-radius: 14px; }
+  .dpad .okb { border-radius: 50%; font-size: 15px; font-weight: 700; border-color: var(--neon); color: var(--neon2); }
+  .rejilla { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .rejilla.tres { grid-template-columns: repeat(3, 1fr); }
+  .app { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #142033; }
+  .app img { width: 34px; height: 34px; border-radius: 8px; background: var(--panel2); flex: none; object-fit: cover; }
+  .app .nom { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .app .paq { font-size: 12px; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .app button { padding: 6px 9px; font-size: 13px; }
+  .datos div { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid #142033; }
+  .datos span:first-child { color: var(--suave); }
+  .datos span:last-child { text-align: right; }
+  .ayuda { font-size: 12px; color: var(--suave); margin-top: 14px; }
+  kbd { border: 1px solid var(--borde); border-radius: 5px; padding: 0 5px; font-size: 11px; }
+
+  #aviso { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: 92%; background: #0d1a2c; border: 1px solid var(--neon);
+    box-shadow: 0 0 20px #00b4ff44; border-radius: 12px; padding: 10px 16px; z-index: 10; transition: opacity .2s; }
+  #aviso.mal { border-color: var(--mal); box-shadow: 0 0 20px #ff547044; }
+
+  @media (max-width: 860px) {
+    .cuerpo { flex-direction: column; }
+    .pantalla { flex: none; height: 46vh; padding: 6px; }
+    .lado { width: auto; flex: 1; border-left: 0; border-top: 1px solid var(--borde); }
+    .barra .ocultable { display: none; }
+    .solicitud { gap: 10px; padding: 12px; }
+    .solicitud .cod { font-size: 17px; letter-spacing: 1px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Ingreso -->
+<section id="ingreso" class="centro oculto">
+  <div style="height:8vh"></div>
+  <div class="tarjeta" style="max-width:420px;margin:0 auto">
+    <div class="marca" style="font-size:20px;margin-bottom:4px">Soporte remoto <b>SBC</b></div>
+    <div class="suave" style="margin-bottom:16px">Panel del técnico · Smart Box Connect</div>
+    <form id="formIngreso">
+      <input id="clave" type="password" placeholder="Clave de técnico" autocomplete="current-password">
+      <button class="prim" style="width:100%;margin-top:12px">Entrar</button>
+    </form>
+    <div id="errIngreso" class="suave" style="color:var(--mal);margin-top:10px"></div>
+  </div>
+</section>
+
+<!-- Lista de solicitudes -->
+<section id="lista" class="centro oculto">
+  <div class="fila" style="margin-bottom:16px">
+    <div class="crece">
+      <h1 class="marca">Soporte remoto <b>SBC</b></h1>
+      <div class="suave" id="actualizado">Buscando solicitudes…</div>
+    </div>
+    <button id="salir" title="Cerrar sesión del panel">Salir</button>
+  </div>
+  <form id="formCodigo" class="tarjeta fila">
+    <input id="codigo" class="crece" inputmode="numeric" maxlength="7" placeholder="Código del cliente (6 dígitos)">
+    <button class="prim">Conectar</button>
+  </form>
+  <h2>Clientes esperando</h2>
+  <div id="abiertas"></div>
+  <h2>Últimas sesiones</h2>
+  <div id="recientes"></div>
+</section>
+
+<!-- Sesión en vivo -->
+<section id="sesion" class="oculto">
+  <div class="barra">
+    <span class="punto" id="punto"></span>
+    <div class="crece">
+      <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="sCliente">Cliente</div>
+      <div class="suave" id="sDetalle"></div>
+    </div>
+    <span class="chip ocultable" id="sCodigo"></span>
+    <button id="volver">Volver</button>
+    <button class="peligro" id="terminar">Terminar</button>
+  </div>
+  <div id="sinControl" class="oculto" style="background:var(--aviso);color:#1a1200;font-weight:600;padding:8px 14px;font-size:14px">
+    ⚠ El control remoto no está activado en el TV: solo puedes ver. Pídele al cliente que, en la pantalla de Soporte remoto,
+    presione «Activar control remoto» y active «Soporte remoto SBC».
+  </div>
+  <div class="cuerpo">
+    <div class="pantalla" id="caja">
+      <img id="imagen" alt="" class="oculto" draggable="false">
+      <div class="mensaje" id="mensaje"><div><b>Conectando…</b>Esperando la pantalla del cliente</div></div>
+    </div>
+    <div class="lado">
+      <div class="pestanas">
+        <button data-p="control" class="activa">Control</button>
+        <button data-p="apps">Apps</button>
+        <button data-p="equipo">Equipo</button>
+      </div>
+      <div class="contenido">
+        <div data-c="control">
+          <div class="dpad">
+            <span></span><button data-k="arriba" title="Arriba">▲</button><span></span>
+            <button data-k="izquierda" title="Izquierda">◀</button><button data-k="ok" class="okb" title="OK">OK</button><button data-k="derecha" title="Derecha">▶</button>
+            <span></span><button data-k="abajo" title="Abajo">▼</button><span></span>
+          </div>
+          <div class="rejilla">
+            <button data-k="atras">↩ Atrás</button>
+            <button data-k="inicio">⌂ Inicio</button>
+            <button data-k="recientes">▣ Recientes</button>
+            <button data-k="menu">☰ Menú</button>
+          </div>
+          <form id="formTexto" class="fila" style="margin-top:14px">
+            <input id="texto" class="crece" placeholder="Escribir en el TV (campo con foco)">
+            <button>Enviar</button>
+          </form>
+          <div class="fila" style="margin-top:14px">
+            <span class="suave crece">Calidad de imagen</span>
+            <button data-cal="baja">Baja</button><button data-cal="normal">Normal</button><button data-cal="alta">Alta</button>
+          </div>
+          <div class="ayuda">
+            Teclado: <kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> mover · <kbd>Enter</kbd> OK · <kbd>Esc</kbd> Atrás · <kbd>H</kbd> Inicio · <kbd>M</kbd> Menú.<br>
+            En la imagen: clic = tocar, mantener = presión larga, arrastrar = deslizar.
+          </div>
+        </div>
+
+        <div data-c="apps" class="oculto">
+          <div class="fila"><b class="crece">Instaladas en el equipo</b><button id="pedirApps">Actualizar</button></div>
+          <input id="filtroApps" placeholder="Buscar app…" style="margin:10px 0">
+          <div id="appsEquipo"><div class="suave">Presiona «Actualizar» para ver las apps del cliente.</div></div>
+          <div class="fila" style="margin-top:22px"><b class="crece">Instalar desde la tienda</b><button id="cargarCatalogo">Cargar</button></div>
+          <div id="catalogo" style="margin-top:6px"></div>
+        </div>
+
+        <div data-c="equipo" class="oculto">
+          <div class="fila"><b class="crece">Información</b><button id="pedirInfo">Actualizar</button></div>
+          <div class="datos" id="datos" style="margin:8px 0 18px"><div class="suave">Sin datos todavía.</div></div>
+          <b>Abrir ajustes</b>
+          <div class="rejilla" style="margin-top:10px">
+            <button data-aj="general">Ajustes</button>
+            <button data-aj="wifi">Wi-Fi</button>
+            <button data-aj="red">Red</button>
+            <button data-aj="apps">Aplicaciones</button>
+            <button data-aj="almacenamiento">Almacenamiento</button>
+            <button data-aj="fecha">Fecha y hora</button>
+            <button data-aj="pantalla">Pantalla</button>
+            <button data-aj="sonido">Sonido</button>
+            <button data-aj="fuentes">Fuentes desconocidas</button>
+            <button data-aj="accesibilidad">Accesibilidad</button>
+            <button data-aj="desarrollador">Desarrollador</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="aviso" class="oculto"></div>
+
+<script>
+'use strict';
+const CATALOGO = 'https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/apps.json';
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+
+// ---------- Utilidades ----------
+const guardar = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+const leer = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+let clave = leer('sbc_soporte_clave');
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let tAviso = 0;
+function aviso(txt, mal) {
+  const a = $('#aviso');
+  a.textContent = txt; a.className = mal ? 'mal' : '';
+  clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.add('oculto'), 3800);
+}
+
+function hace(iso) {
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return 'recién';
+  if (s < 3600) return 'hace ' + Math.round(s / 60) + ' min';
+  if (s < 86400) return 'hace ' + Math.round(s / 3600) + ' h';
+  return new Date(iso).toLocaleDateString('es-CL');
+}
+
+async function api(ruta, datos) {
+  const r = await fetch(ruta, {
+    method: datos ? 'POST' : 'GET',
+    headers: { Authorization: 'Bearer ' + clave, ...(datos ? { 'Content-Type': 'application/json' } : {}) },
+    body: datos ? JSON.stringify(datos) : undefined,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { salir('La clave no es correcta.'); throw new Error('clave'); }
+  if (!r.ok || j.ok === false) throw new Error(j.error || ('Error ' + r.status));
+  return j;
+}
+
+function ver(id) {
+  for (const s of ['ingreso', 'lista', 'sesion']) $('#' + s).classList.toggle('oculto', s !== id);
+}
+
+// ---------- Ingreso ----------
+$('#formIngreso').onsubmit = async (e) => {
+  e.preventDefault();
+  clave = $('#clave').value.trim();
+  if (!clave) return;
+  try { await api('/v1/tecnico/solicitudes'); guardar('sbc_soporte_clave', clave); irLista(); }
+  catch (err) { if (err.message !== 'clave') $('#errIngreso').textContent = err.message; }
+};
+
+function salir(msg) {
+  clave = ''; guardar('sbc_soporte_clave', null);
+  pararLista(); ver('ingreso');
+  $('#errIngreso').textContent = msg || '';
+  $('#clave').value = ''; $('#clave').focus();
+}
+$('#salir').onclick = () => salir();
+
+// ---------- Lista ----------
+let tLista = 0;
+function pararLista() { clearInterval(tLista); tLista = 0; }
+function irLista() {
+  ver('lista'); refrescar();
+  pararLista(); tLista = setInterval(refrescar, 4000);
+  setTimeout(() => $('#codigo').focus(), 50);
+}
+
+async function refrescar() {
+  try {
+    const j = await api('/v1/tecnico/solicitudes');
+    $('#actualizado').textContent = 'Actualizado ' + new Date().toLocaleTimeString('es-CL');
+    const ab = $('#abiertas');
+    ab.innerHTML = j.abiertas.length ? '' : '<div class="tarjeta vacio">No hay clientes esperando ayuda.</div>';
+    for (const s of j.abiertas) {
+      const d = document.createElement('div');
+      d.className = 'tarjeta solicitud';
+      d.innerHTML = `<div class="cod">${esc(s.codigo)}</div>
+        <div class="crece"><div style="font-weight:600">${esc(s.cliente || 'Cliente sin nombre')}
+        <span class="chip ${s.estado === 'conectado' ? 'vivo' : 'espera'}">${s.estado === 'conectado' ? 'En sesión' : 'Esperando'}</span></div>
+        <div class="suave">${esc(s.modelo)}${s.android ? ' · Android ' + esc(s.android) : ''} · ${hace(s.creado)}</div></div>
+        <button class="prim">Conectar</button>`;
+      d.querySelector('button').onclick = () => conectar(s.codigo);
+      ab.appendChild(d);
+    }
+    const re = $('#recientes');
+    re.innerHTML = j.recientes.length ? '' : '<div class="suave">Todavía no hay sesiones.</div>';
+    const motivos = { cliente: 'la cortó el cliente', tecnico: 'la cerraste tú', tiempo: 'se acabó el tiempo', vencida: 'nadie se conectó', nueva: 'el cliente pidió otra' };
+    for (const s of j.recientes) {
+      const d = document.createElement('div');
+      d.className = 'fila'; d.style.cssText = 'padding:8px 2px;border-bottom:1px solid #142033';
+      d.innerHTML = `<span class="crece">${esc(s.cliente || 'Cliente')} <span class="suave">· ${esc(s.modelo)}</span></span>
+        <span class="suave">${hace(s.creado)} · ${esc(motivos[s.motivo] || s.motivo || '')}</span>`;
+      re.appendChild(d);
+    }
+  } catch (err) {
+    if (err.message !== 'clave') $('#actualizado').textContent = 'Sin conexión con el servidor: ' + err.message;
+  }
+}
+
+$('#formCodigo').onsubmit = (e) => {
+  e.preventDefault();
+  const c = $('#codigo').value.replace(/\D/g, '');
+  if (c.length !== 6) return aviso('El código tiene 6 dígitos.', true);
+  conectar(c);
+};
+
+// ---------- Sesión ----------
+let ws = null, actual = null, finalizada = false, reintentos = 0, tPing = 0, urlImagen = '';
+let pendientes = {}, sigId = 1, catalogo = null, appsEquipo = [];
+
+function estadoSesion(clase, titulo, detalle) {
+  $('#punto').className = 'punto ' + (clase || '');
+  if (titulo !== undefined) {
+    const m = $('#mensaje');
+    m.classList.toggle('oculto', !titulo);
+    m.innerHTML = titulo ? `<div><b>${esc(titulo)}</b>${esc(detalle || '')}</div>` : '';
+  }
+}
+
+async function conectar(codigo) {
+  let j;
+  try { j = await api('/v1/tecnico/entrar', { codigo }); }
+  catch (err) { if (err.message !== 'clave') aviso(err.message, true); return; }
+  pararLista();
+  actual = j; finalizada = false; reintentos = 0;
+  $('#sCliente').textContent = j.cliente || 'Cliente sin nombre';
+  $('#sDetalle').textContent = [j.modelo, j.android ? 'Android ' + j.android : '', j.version ? 'Tienda ' + j.version : ''].filter(Boolean).join(' · ');
+  $('#sCodigo').textContent = 'Código ' + j.codigo;
+  $('#imagen').classList.add('oculto');
+  $('#sinControl').classList.add('oculto');
+  $('#datos').innerHTML = '<div class="suave">Sin datos todavía.</div>';
+  $('#appsEquipo').innerHTML = '<div class="suave">Presiona «Actualizar» para ver las apps del cliente.</div>';
+  ver('sesion');
+  abrirWs(j.ws);
+}
+
+function abrirWs(url) {
+  estadoSesion('espera', 'Conectando…', 'Esperando la pantalla del cliente');
+  ws = new WebSocket(url);
+  ws.binaryType = 'blob';
+  ws.onopen = () => {
+    reintentos = 0;
+    clearInterval(tPing);
+    tPing = setInterval(() => enviar({ t: 'ping' }), 25000);
+    enviar({ t: 'info', id: nuevoId('info') });
+  };
+  ws.onmessage = (ev) => (typeof ev.data === 'string' ? mensaje(ev.data) : imagen(ev.data));
+  ws.onclose = () => {
+    clearInterval(tPing);
+    if (finalizada || !actual) return;
+    if (reintentos++ < 5) {
+      estadoSesion('mal', 'Se cortó la conexión', 'Reconectando…');
+      setTimeout(async () => {
+        try { const j = await api('/v1/tecnico/entrar', { codigo: actual.codigo }); abrirWs(j.ws); }
+        catch (err) { terminado(err.message); }
+      }, 1500 * reintentos);
+    } else terminado('No se pudo reconectar.');
+  };
+}
+
+function enviar(m) {
+  if (ws && ws.readyState === 1) { ws.send(JSON.stringify(m)); return true; }
+  return false;
+}
+
+function nuevoId(tipo) { const id = String(sigId++); pendientes[id] = tipo; return id; }
+
+function imagen(blob) {
+  const img = $('#imagen');
+  const nueva = URL.createObjectURL(blob);
+  img.onload = () => {
+    if (urlImagen) URL.revokeObjectURL(urlImagen);
+    urlImagen = nueva;
+    img.classList.remove('oculto');
+    estadoSesion('ok', '');
+    enviar({ t: 'ok' }); // el TV manda la siguiente imagen
+  };
+  img.onerror = () => { URL.revokeObjectURL(nueva); enviar({ t: 'ok' }); };
+  img.src = nueva;
+}
+
+function mensaje(txt) {
+  let m; try { m = JSON.parse(txt); } catch (e) { return; }
+  switch (m.t) {
+    case 'estado':
+      if (!m.tv) estadoSesion('espera', 'El TV del cliente no está conectado', 'Puede que se haya cortado su internet. Esperando que vuelva…');
+      else if ($('#imagen').classList.contains('oculto')) estadoSesion('espera', 'Cliente conectado', 'Esperando la primera imagen…');
+      else estadoSesion('ok', ''); // el TV volvió: se quita el aviso
+      break;
+    case 'hola':
+      $('#sinControl').classList.toggle('oculto', m.control !== false);
+      if (m.control === false) $('#sinControl').textContent = '⚠ Control remoto: ' + (m.controlDetalle || 'no activado') +
+        '. Solo puedes ver. Pídele al cliente que, en la pantalla de Soporte remoto, presione «Activar control remoto» y apague y vuelva a encender «Soporte remoto SBC».';
+      break;
+    case 'res':
+      delete pendientes[m.id];
+      if (m.msg) aviso(m.msg, !m.ok);
+      break;
+    case 'apps': delete pendientes[m.id]; mostrarApps(m.lista || []); break;
+    case 'info': delete pendientes[m.id]; mostrarInfo(m.datos || {}); break;
+    case 'aviso': aviso(m.msg); break;
+    case 'fin':
+      terminado({ cliente: 'El cliente terminó la sesión.', tiempo: 'Se acabó el tiempo de la sesión (60 min).', nueva: 'El cliente pidió una solicitud nueva.' }[m.motivo] || 'Sesión terminada.');
+      break;
+  }
+}
+
+function terminado(motivo) {
+  finalizada = true; clearInterval(tPing);
+  try { ws && ws.close(); } catch (e) {}
+  ws = null; actual = null;
+  aviso(motivo || 'Sesión terminada.');
+  irLista();
+}
+
+$('#terminar').onclick = async () => {
+  if (!actual || !confirm('¿Terminar la sesión con este cliente?')) return;
+  const codigo = actual.codigo;
+  finalizada = true;
+  if (!enviar({ t: 'fin' })) { try { await api('/v1/tecnico/cerrar', { codigo }); } catch (e) {} }
+  terminado('Sesión terminada.');
+};
+$('#volver').onclick = () => {
+  // Sale sin cerrar: el cliente sigue esperando y puedes volver a entrar con el mismo código
+  finalizada = true; clearInterval(tPing);
+  try { ws && ws.close(); } catch (e) {}
+  ws = null; actual = null; irLista();
+};
+
+// Pestañas
+for (const b of $$('.pestanas button')) b.onclick = () => {
+  for (const x of $$('.pestanas button')) x.classList.toggle('activa', x === b);
+  for (const c of $$('[data-c]')) c.classList.toggle('oculto', c.dataset.c !== b.dataset.p);
+};
+
+// Control remoto
+const tecla = (k) => enviar({ t: 'tecla', k });
+for (const b of $$('[data-k]')) b.onclick = () => tecla(b.dataset.k);
+for (const b of $$('[data-cal]')) b.onclick = () => { enviar({ t: 'calidad', v: b.dataset.cal }); aviso('Calidad: ' + b.textContent); };
+for (const b of $$('[data-aj]')) b.onclick = () => enviar({ t: 'ajustes', v: b.dataset.aj, id: nuevoId('ajustes') });
+$('#formTexto').onsubmit = (e) => {
+  e.preventDefault();
+  const v = $('#texto').value;
+  if (v && enviar({ t: 'texto', v, id: nuevoId('texto') })) $('#texto').value = '';
+};
+
+document.addEventListener('keydown', (e) => {
+  if ($('#sesion').classList.contains('oculto')) return;
+  if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+  const mapa = { ArrowUp: 'arriba', ArrowDown: 'abajo', ArrowLeft: 'izquierda', ArrowRight: 'derecha', Enter: 'ok',
+    Escape: 'atras', Backspace: 'atras', h: 'inicio', H: 'inicio', m: 'menu', M: 'menu' };
+  const k = mapa[e.key];
+  if (k) { e.preventDefault(); tecla(k); }
+});
+
+// Tocar / mantener / deslizar sobre la imagen
+(() => {
+  const img = $('#imagen');
+  let ini = null, tMantener = 0, mantenido = false;
+  const pos = (e) => {
+    const r = img.getBoundingClientRect();
+    return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
+  };
+  img.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); img.setPointerCapture(e.pointerId);
+    ini = pos(e); mantenido = false;
+    tMantener = setTimeout(() => { mantenido = true; enviar({ t: 'mantener', x: ini.x, y: ini.y }); }, 650);
+  });
+  img.addEventListener('pointermove', (e) => {
+    if (!ini) return;
+    const p = pos(e);
+    if (Math.hypot(p.x - ini.x, p.y - ini.y) > 0.02) clearTimeout(tMantener);
+  });
+  img.addEventListener('pointerup', (e) => {
+    clearTimeout(tMantener);
+    if (!ini || mantenido) { ini = null; return; }
+    const p = pos(e);
+    if (Math.hypot(p.x - ini.x, p.y - ini.y) > 0.03) enviar({ t: 'deslizar', x1: ini.x, y1: ini.y, x2: p.x, y2: p.y });
+    else enviar({ t: 'toque', x: ini.x, y: ini.y });
+    ini = null;
+  });
+  img.addEventListener('pointercancel', () => { clearTimeout(tMantener); ini = null; });
+  img.addEventListener('contextmenu', (e) => e.preventDefault());
+})();
+
+// Apps del equipo
+$('#pedirApps').onclick = () => {
+  if (enviar({ t: 'apps', id: nuevoId('apps') })) $('#appsEquipo').innerHTML = '<div class="suave">Pidiendo la lista al equipo…</div>';
+};
+$('#filtroApps').oninput = () => mostrarApps(appsEquipo);
+
+function mostrarApps(lista) {
+  appsEquipo = lista;
+  const f = $('#filtroApps').value.trim().toLowerCase();
+  const vis = lista.filter((a) => !f || (a.nombre + ' ' + a.paquete).toLowerCase().includes(f))
+    .sort((a, b) => (a.sistema - b.sistema) || String(a.nombre).localeCompare(b.nombre));
+  const caja = $('#appsEquipo');
+  caja.innerHTML = vis.length ? '' : '<div class="suave">No hay apps que coincidan.</div>';
+  for (const a of vis) {
+    const d = document.createElement('div');
+    d.className = 'app';
+    d.innerHTML = `<div class="crece"><div class="nom">${esc(a.nombre)}${a.sistema ? ' <span class="chip">sistema</span>' : ''}</div>
+      <div class="paq">${esc(a.paquete)}${a.version ? ' · ' + esc(a.version) : ''}</div></div>
+      <button data-a="abrir">Abrir</button><button data-a="detalle" title="Ficha de la app: borrar caché, forzar cierre">Ficha</button>
+      ${a.sistema ? '' : '<button data-a="desinstalar" class="peligro">Quitar</button>'}`;
+    for (const b of d.querySelectorAll('button')) b.onclick = () => {
+      if (b.dataset.a === 'desinstalar' && !confirm('¿Desinstalar «' + a.nombre + '» del equipo del cliente? En el TV aparecerá la confirmación de Android y la aceptas tú.')) return;
+      enviar({ t: b.dataset.a, paquete: a.paquete, id: nuevoId(b.dataset.a) });
+    };
+    caja.appendChild(d);
+  }
+}
+
+// Catálogo de la tienda
+$('#cargarCatalogo').onclick = async () => {
+  const caja = $('#catalogo');
+  caja.innerHTML = '<div class="suave">Cargando catálogo…</div>';
+  try {
+    const j = await (await fetch(CATALOGO + '?t=' + Date.now())).json();
+    catalogo = (j.apps || []).filter((a) => a.url);
+    caja.innerHTML = '';
+    for (const a of catalogo) {
+      const d = document.createElement('div');
+      d.className = 'app';
+      d.innerHTML = `<img alt="" src="${esc(a.icono || '')}" onerror="this.style.visibility='hidden'">
+        <div class="crece"><div class="nom">${esc(a.nombre)}</div><div class="paq">${esc(a.version || '')} · ${esc(a.tamano || '')}</div></div>
+        <button class="prim">Instalar</button>`;
+      d.querySelector('button').onclick = () => {
+        if (enviar({ t: 'instalar', nombre: a.nombre, url: a.url, sha256: a.sha256 || '', paquete: a.paquete || '', id: nuevoId('instalar') }))
+          aviso('Instalando «' + a.nombre + '» en el equipo. Cuando aparezca el instalador de Android, acéptalo.');
+      };
+      caja.appendChild(d);
+    }
+  } catch (e) { caja.innerHTML = '<div class="suave">No se pudo cargar el catálogo.</div>'; }
+};
+
+// Información del equipo
+$('#pedirInfo').onclick = () => enviar({ t: 'info', id: nuevoId('info') });
+function mostrarInfo(datos) {
+  const caja = $('#datos');
+  const filas = Object.entries(datos);
+  caja.innerHTML = filas.length ? '' : '<div class="suave">Sin datos.</div>';
+  for (const [k, v] of filas) {
+    const d = document.createElement('div');
+    d.innerHTML = `<span>${esc(k)}</span><span>${esc(v)}</span>`;
+    caja.appendChild(d);
+  }
+}
+
+// Inicio
+if (clave) irLista(); else { ver('ingreso'); $('#clave').focus(); }
+</script>
+</body>
+</html>
