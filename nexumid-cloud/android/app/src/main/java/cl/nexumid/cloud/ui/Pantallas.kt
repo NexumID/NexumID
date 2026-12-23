@@ -140,7 +140,7 @@ private fun Menu(actual: Int, vidrio: HazeState, modifier: Modifier, ir: (Int) -
     )
     Row(
         modifier.navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp).widthIn(max = 480.dp).fillMaxWidth()
-            .clip(forma).hazeEffect(vidrio, estilo).vidrio(oscuro, forma).padding(horizontal = 6.dp),
+            .clip(forma).then(if (BuildConfig.CORTE != 5) Modifier.hazeEffect(vidrio, estilo) else Modifier).vidrio(oscuro, forma).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         destinos.forEachIndexed { i, d ->
@@ -182,7 +182,7 @@ fun Boxi(alto: Dp, modifier: Modifier = Modifier, completo: Boolean = false) {
 @Composable
 private fun Avatar(m: Modelo, p: Perfil?, nombre: String, lado: Dp) {
     val paleta = LocalPaleta.current
-    Box(Modifier.size(lado).border(2.5.dp, paleta.marca, CircleShape).padding(2.dp).clip(CircleShape).background(paleta.foco), Alignment.Center) {
+    Box(Modifier.size(lado).then(if (BuildConfig.CORTE != 6) Modifier.border(2.5.dp, paleta.marca, CircleShape) else Modifier).padding(2.dp).clip(CircleShape).background(paleta.foco), Alignment.Center) {
         Text(nombre.trim().take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = (lado.value * 0.42f).sp)
         if (p?.conFoto == true) AsyncImage(m.api.fotoPerfil(p.id), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
@@ -378,7 +378,7 @@ private fun Inicio(m: Modelo, galeria: (Filtro) -> Unit, ir: (Int) -> Unit) {
 
         // Portada: un recuerdo y, encima, el personaje contando el estado real
         Box(Modifier.fillMaxWidth()) {
-            if (momentos.isNotEmpty()) Momentos(m, momentos)
+            if (momentos.isNotEmpty() && BuildConfig.CORTE != 1) Momentos(m, momentos)
             Box(Modifier.fillMaxWidth().padding(top = if (momentos.isNotEmpty()) 252.dp else 70.dp)) {
                 val forma = RoundedCornerShape(30.dp)
                 Tarjeta(modifier = Modifier.background(if (LocalOscuro.current) LocalPaleta.current.portada else LocalPaleta.current.portadaClara, forma), radio = 30.dp) {
@@ -410,7 +410,7 @@ private fun Inicio(m: Modelo, galeria: (Filtro) -> Unit, ir: (Int) -> Unit) {
                         }
                     }
                 }
-                Boxi(196.dp, Modifier.align(Alignment.BottomEnd).offset(x = 10.dp).layout { medible, limites ->
+                if (BuildConfig.CORTE != 2) Boxi(196.dp, Modifier.align(Alignment.BottomEnd).offset(x = 10.dp).layout { medible, limites ->
                     // Sobresale por arriba sin agrandar la tarjeta
                     val p = medible.measure(limites.copy(minHeight = 0, maxHeight = Constraints.Infinity))
                     layout(p.width, 100.dp.roundToPx()) { p.place(0, 100.dp.roundToPx() - p.height) }
@@ -420,7 +420,7 @@ private fun Inicio(m: Modelo, galeria: (Filtro) -> Unit, ir: (Int) -> Unit) {
 
         if (a.carpetas.isEmpty()) BotonMarca("Elegir carpetas para respaldar", Modifier.fillMaxWidth()) { ir(3) }
 
-        if (e.recientes.isNotEmpty()) {
+        if (e.recientes.isNotEmpty() && BuildConfig.CORTE != 4) {
             Encabezado("Recientes", "Ver todo") { galeria(Filtro.TODO) }
             LazyRow(Modifier.ignorarMargen(16.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(e.recientes, key = { it.id }) { x ->
@@ -432,7 +432,7 @@ private fun Inicio(m: Modelo, galeria: (Filtro) -> Unit, ir: (Int) -> Unit) {
             }
         }
 
-        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (BuildConfig.CORTE != 3) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val d = e.almacen
             Resumen(if (d != null && d.total > 0) d.usado.toFloat() / d.total else 0f, R.drawable.ic_disco, d?.let { tamano(it.usado) } ?: "—", d?.let { "de ${tamano(it.total)}" } ?: "Sin datos", Modifier.weight(1f).fillMaxHeight(), null)
             val total = e.conteo?.let { it.fotos + it.videos }

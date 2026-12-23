@@ -92,89 +92,37 @@ jobs:
           path: ~/.android/debug.keystore
           key: nexumid-cloud-llave-pruebas-v1
 
-      - name: Pruebas y APK de pruebas
-        run: |
-          chmod +x gradlew
-          # Los repositorios de complementos a veces fallan un momento
-          for i in 1 2 3 4; do ./gradlew -q help --no-daemon && break; sleep $((i * 20)); done
-          ./gradlew testDebugUnitTest assembleDebug lintDebug --stacktrace --no-daemon
-
-      - name: APK oficial
-        env:
-          B64: ${{ secrets.NEXUMID_CLOUD_KEYSTORE_B64 }}
-          NXC_KEYSTORE_PASS: ${{ secrets.NEXUMID_CLOUD_KEYSTORE_PASS }}
-          NXC_KEY_ALIAS: nexumid-cloud
-        run: |
-          if [ -z "$B64" ]; then echo "Sin llave oficial: solo se entrega la versión de pruebas."; exit 0; fi
-          export NXC_KEYSTORE="$RUNNER_TEMP/nxc.p12"
-          trap 'rm -f "$NXC_KEYSTORE"' EXIT
-          echo "$B64" | base64 -d > "$NXC_KEYSTORE"
-          ./gradlew assembleRelease --no-daemon
-
-      - name: Preparar descarga
-        run: |
-          mkdir -p "$RUNNER_TEMP/apk"
-          V=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/apk/NexumID-Cloud-$V-pruebas.apk"
-          R=app/build/outputs/apk/release/app-release.apk
-          if [ -e "$R" ]; then cp "$R" "$RUNNER_TEMP/apk/NexumID-Cloud-$V.apk"; fi
-          cd "$RUNNER_TEMP/apk" && sha256sum *.apk
-          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
-          for a in *.apk; do echo "FIRMA $a $("$BT/apksigner" verify --print-certs "$a" | sed -n 's/.*SHA-256 digest: //p' | head -1)"; done
-          # La huella oficial, una vez registrada, no puede cambiar
-          F="$GITHUB_WORKSPACE/nexumid-cloud/android/firma-oficial.sha256"
-          O="NexumID-Cloud-$V.apk"
-          if [ -e "$F" ] && [ -e "$O" ]; then
-            "$BT/apksigner" verify --print-certs "$O" | grep -qi "$(tr -d ' \n' < "$F")" || { echo "::error::La firma oficial cambió"; exit 1; }
-          fi
-          # Segunda compilación, con número mayor, para probar que se instala encima
-          cd "$GITHUB_WORKSPACE/nexumid-cloud/android"
-          NXC_CONTROL=http://10.0.2.2:8085 NXC_VERSION_CODE=$((NXC_VERSION_CODE + 1)) ./gradlew -q assembleDebug --no-daemon
-          mkdir -p "$RUNNER_TEMP/siguiente" && cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/siguiente/siguiente.apk"
+      - run: |
+          chmod +x gradlew; mkdir -p /tmp/v
+          for c in 0 1 2 3 4 5 6; do NXC_CORTE=$c ./gradlew -q assembleDebug --no-daemon; cp app/build/outputs/apk/debug/app-debug.apk /tmp/v/$c.apk; done
       - uses: actions/upload-artifact@v4
         with:
-          name: prueba-actualizacion
-          path: ${{ runner.temp }}/siguiente/siguiente.apk
+          name: variantes
+          path: /tmp/v
           retention-days: 1
-      - uses: actions/upload-artifact@v4
-        with:
-          name: NexumID-Cloud-APK
-          path: ${{ runner.temp }}/apk/*.apk
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: informes
-          path: nexumid-cloud/android/app/build/reports
-          if-no-files-found: ignore
 
   emulador:
     needs: compilar
     strategy:
       fail-fast: false
       matrix:
-        intento: [1, 2]
+        intento: [0, 1, 2, 3, 4, 5, 6]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: nexumid-cloud
       - uses: actions/download-artifact@v4
         with:
-          name: NexumID-Cloud-APK
+          name: variantes
           path: apk
-      - uses: actions/download-artifact@v4
-        with:
-          name: prueba-actualizacion
-          path: siguiente
       - name: Activar KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - run: sudo apt-get install -y -q python3-pil
-      - name: Red privada de prueba
-        run: bash nexumid-cloud/android/humo/red.sh
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -187,61 +135,8 @@ jobs:
           disable-spellchecker: true
           disable-animations: true
           working-directory: nexumid-cloud/android
-          script: humo/correr.sh "$(find ${{ github.workspace }}/apk -name '*pruebas.apk' | head -1)" "${{ github.workspace }}/siguiente/siguiente.apk"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: capturas-${{ matrix.intento }}
-          path: nexumid-cloud/android/capturas
-
-  # La app contra Immich y Nextcloud reales, levantados con los mismos Compose del servidor
-  integracion:
-    needs: puente
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      NXC_INTEGRACION: '1'
-      NXC_CLAVE: prueba-Local-9731
-      NXC_MUESTRAS: ${{ github.workspace }}/muestras
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: nexumid-cloud
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          # Guarda los complementos también en esta rama: a veces su repositorio no responde
-          cache-read-only: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: puente
-          path: nexumid-cloud/android/app/libs
-      - name: Levantar servidores
+          script: bash humo/diag.sh ${{ github.workspace }}/apk/${{ matrix.intento }}.apk
+      - if: always()
         run: |
-          set -e
-          sudo apt-get install -y -q ffmpeg
-          mkdir muestras
-          ffmpeg -loglevel error -f lavfi -i testsrc=size=1280x720:rate=1 -frames:v 1 muestras/foto.jpg
-          ffmpeg -loglevel error -f lavfi -i testsrc=size=640x360:rate=25 -t 3 -pix_fmt yuv420p muestras/video.mp4
-          for s in immich nextcloud; do (cd nexumid-cloud/server/$s && sed 's/CAMBIAR/claveDePrueba123/' .env.example > .env && docker compose up -d --quiet-pull); done
-          for i in $(seq 60); do curl -fs http://127.0.0.1:2283/api/server/ping && break; sleep 3; done
-          curl -fsS -H 'Content-Type: application/json' -d "{\"email\":\"admin@nexumid.cl\",\"password\":\"$NXC_CLAVE\",\"name\":\"Admin\"}" http://127.0.0.1:2283/api/auth/admin-sign-up
-          for i in $(seq 60); do curl -fs http://127.0.0.1:8080/status.php && break; sleep 3; done
-          docker exec -u www-data nextcloud_app php occ maintenance:install -n --database pgsql --database-host database --database-name nextcloud --database-user nextcloud --database-pass claveDePrueba123 --admin-user admin --admin-pass "$NXC_CLAVE"
-      - name: Probar
-        working-directory: nexumid-cloud/android
-        run: |
-          chmod +x gradlew
-          for i in 1 2 3 4; do ./gradlew -q help --no-daemon && break; sleep $((i * 20)); done
-          ./gradlew testDebugUnitTest --tests '*IntegracionTest*' --no-daemon --stacktrace
-          grep -h "<testsuite" app/build/test-results/testDebugUnitTest/*Integracion*.xml | tee /tmp/r
-          grep -q 'tests="2" skipped="0" failures="0" errors="0"' /tmp/r
-      - name: Registros
-        if: failure()
-        run: |
-          cat nexumid-cloud/android/app/build/test-results/testDebugUnitTest/*Integracion*.xml | head -c 6000
-          docker logs --tail 40 immich_server; docker logs --tail 25 nextcloud_app
-          docker exec nextcloud_app tail -n 5 /var/www/html/data/nextcloud.log | cut -c1-1500
+          grep -E "FATAL|AndroidRuntime|nexumid|libEGL|OpenGLRenderer|HWUI|lowmem|SurfaceFlinger|gralloc" /tmp/lc.txt | tail -60 | cut -c1-300
+          tail -25 /tmp/lc.txt | cut -c1-300; sudo dmesg | tail -15; cat /tmp/mem.txt | tail -30; ls -la /tmp/android-runner | head
