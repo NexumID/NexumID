@@ -4,7 +4,7 @@ on:
   push:
     branches: ['claude/iptv-2.5.1']
     paths: ['nexumid-iptv/prueba/**', '.github/workflows/nexumid-iptv-prueba.yml']
-permissions: {contents: read}
+permissions: {contents: write}
 jobs:
   prueba:
     runs-on: ubuntu-latest
@@ -38,6 +38,10 @@ jobs:
         run: |
           cat sal/pasos.txt sal/servidor.txt
           grep -E 'NexumWatch|FATAL|VerifyError|NoSuchMethod|NoSuchField|AndroidRuntime' sal/log.txt | head -60 || true
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: sal, path: sal}
+      - name: Dejar resultados en rama temporal
+        if: always()
+        run: |
+          cd sal && gzip -f log.txt || true
+          git init -q -b r . && git add -A
+          git -c user.name=prueba -c user.email=prueba@localhost commit -qm "Resultados de prueba"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" r:claude/iptv-2.5.1-resultados

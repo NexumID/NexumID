@@ -26,7 +26,7 @@ def leak(where):
  print(where,'->',('FUGA '+str(bad)) if bad else 'sin datos de cuenta','::',t[:700])
 sh('shell','am','start','-n','com.nexumid.iptv.sbc/com.nexumid.iptv.ui.SplashActivity');time.sleep(14)
 shot('inicio');print(texts())
-tap('tvMode|btnTv|Android TV|TV Box',4,False);shot('login')
+tap('optTv',4,False);shot('login')
 for i,v in [('etServer','http://10.0.2.2:8080'),('etUser','clienteprueba77'),('etPass','clavesecreta88')]:
  tap(i,1);sh('shell','input','text',v);sh('shell','input','keyevent','111');time.sleep(1)
 tap('btnLogin',9);shot('menu');leak('menu')
