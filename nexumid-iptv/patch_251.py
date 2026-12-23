@@ -1,4 +1,4 @@
-"""Cambios de la 2.5.1 a 2.5.4 sobre la base 2.4.7 (ver Watch.java y Priv.java)."""
+"""Cambios de la 2.5.1 a 2.5.6 sobre la base 2.4.7 (ver Watch.java y Priv.java)."""
 import re,shutil
 from pathlib import Path
 NAME='Lcl/nexumid/Priv;->name(LP1/r;)Ljava/lang/String;'
@@ -32,9 +32,9 @@ def apply(root,rep):
   sub(S+'Q1/'+f+'.smali',r'invoke-virtual \{(\w+)\}, Ljava/lang/Throwable;->getMessage\(\)',r'invoke-static {\1}, Lcl/nexumid/Priv;->message(Ljava/lang/Throwable;)',n)
  sub(S+'O1/h.smali',r'(\.method public static c\(Lh/m;Ljava/lang/String;.*\n    \.locals \d+\n)',r'\1\n    invoke-static/range {p1 .. p1}, Lcl/nexumid/Priv;->scrub(Ljava/lang/String;)Ljava/lang/String;\n\n    move-result-object p1\n')
  # --- Versión visible (la base decía 2.4.7) ---
- rep(S+'O1/h.smali','2.4.7 (24)','2.5.5 (32)')
+ rep(S+'O1/h.smali','2.4.7 (24)','2.5.6 (33)')
  for f in ['O1/b','Q1/G0','com/nexumid/iptv/ui/HomeActivity','com/nexumid/iptv/ui/SettingsActivity']:
-  rep(S+f+'.smali','2.4.7','2.5.5')
+  rep(S+f+'.smali','2.4.7','2.5.6')
  # --- Aspecto: solo degradados y bordes, sin imágenes nuevas ---
  here=Path(__file__).resolve().parent
  for x in ['nx_row','nx_pill','glass_card']:
@@ -95,3 +95,9 @@ def apply(root,rep):
 """)
  # Sin esto, al cambiar el texto de la descarga la fila de botones se descuadra.
  rep('res/layout/activity_vod_detail.xml','<LinearLayout android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="20.0dip">','<LinearLayout android:baselineAligned="false" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="20.0dip">')
+ # --- Cartel de novedades: horizontal y vertical. Subir CARTEL al versionCode para que salga otra vez. ---
+ CARTEL=33
+ shutil.copyfile(here/'res/whatsnew_cartel.jpg',root/'res/drawable-nodpi/whatsnew_cartel.jpg')
+ port=root/'res/drawable-port-nodpi';port.mkdir(exist_ok=True)
+ shutil.copyfile(here/'res/port/whatsnew_cartel.jpg',port/'whatsnew_cartel.jpg')
+ rep(S+'com/nexumid/iptv/ui/HomeActivity.smali','const-string v1, "whatsnew_seen"','const-string v1, "whatsnew_seen"\n\n    const/16 v2, '+hex(CARTEL))
