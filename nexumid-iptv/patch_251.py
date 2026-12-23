@@ -79,3 +79,17 @@ def apply(root,rep):
 
     :nx_normal
 """)
+ # --- Idioma y subtítulos en películas y series ---
+ sub('res/layout/activity_player.xml',r'(<TextView [^>]*android:id="@id/tvSeek")',lambda m:'<Button android:id="@+id/btnTracks" android:text="Idioma y subtítulos" android:layout_gravity="end|top" android:layout_width="wrap_content" android:layout_marginTop="14.0dip" android:layout_marginEnd="24.0dip" style="@style/Btn" />\n    '+m.group(1))
+ rep('res/layout/activity_player.xml','android:singleLine="true" android:paddingStart="36.0dip" android:paddingEnd="36.0dip"','android:singleLine="true" android:paddingStart="36.0dip" android:paddingEnd="230.0dip"')
+ sub(S+'com/nexumid/iptv/ui/PlayerActivity.smali',r'(\.method public final dispatchKeyEvent\(Landroid/view/KeyEvent;\)Z\n    \.locals \d+\n)',r"""\1
+    invoke-static/range {p0 .. p1}, Lcl/nexumid/Pistas;->key(Lcom/nexumid/iptv/ui/PlayerActivity;Landroid/view/KeyEvent;)Z
+
+    move-result v0
+
+    if-eqz v0, :nx_normal
+
+    return v0
+
+    :nx_normal
+""")

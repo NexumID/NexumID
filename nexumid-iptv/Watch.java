@@ -86,6 +86,7 @@ public final class Watch implements Application.ActivityLifecycleCallbacks, Runn
  }
  public void onActivityResumed(Activity a){
   if(!(a instanceof LiveActivity||a instanceof PlayerActivity))return;
+  if(a instanceof PlayerActivity)Pistas.bind((PlayerActivity)a);
   cur=a;reset();ui.removeCallbacks(this);ui.postDelayed(this,1000);
  }
  public void onActivityPaused(Activity a){if(a==cur){cur=null;ui.removeCallbacks(this);Vlc.stop();}}
@@ -181,6 +182,7 @@ public final class Watch implements Application.ActivityLifecycleCallbacks, Runn
  void movie(PlayerActivity a){
   d0.D d=a.I;
   if(d==null)return;
+  Pistas.tick(a,d);
   long now=SystemClock.elapsedRealtime();
   int st=d.G();
   long idle=idle(d,st,now);
