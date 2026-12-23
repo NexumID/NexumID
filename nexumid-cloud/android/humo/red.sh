@@ -22,7 +22,7 @@ docker exec headscale headscale users create casa
 K=$(docker exec headscale headscale preauthkeys create --user 1 --reusable | tail -1 | tr -d '[:space:]')
 docker run -d --name nodo --cap-add NET_ADMIN --device /dev/net/tun --add-host host.docker.internal:host-gateway \
   -e TS_AUTHKEY="$K" -e TS_USERSPACE=false -e TS_ROUTES=192.168.77.6/32 -e TS_HOSTNAME=nube \
-  -e TS_EXTRA_ARGS="--login-server=http://host.docker.internal:8085" tailscale/tailscale:v1.106.8
+  -e TS_EXTRA_ARGS="--login-server=http://host.docker.internal:8085" tailscale/tailscale:stable
 sleep 12
 docker exec nodo ip addr add 192.168.77.6/32 dev lo
 docker run -d --name fotos --network container:nodo -v "$PWD:/h:ro" python:3.13-slim sh -c 'pip install -q pillow && python -u /h/servidor.py 2283'

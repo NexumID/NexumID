@@ -47,6 +47,11 @@ for i in range(3):
     Image.effect_noise((900, 700), 60 + i).convert("RGB").save(f"/tmp/p{i}.jpg")
     adb("push", f"/tmp/p{i}.jpg", f"/sdcard/DCIM/Camera/prueba_{i}.jpg")
 adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary")
+for _ in range(30):  # espera a que Android indexe las fotos
+    if adb("shell", "content", "query", "--uri", "content://media/external/images/media", "--projection", "_display_name").count("prueba_") >= 3: break
+    time.sleep(2)
+# El escritorio del emulador se cuelga y su aviso tapa la app
+adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
 
 time.sleep(20)  # deja que el emulador termine de arrancar
 print(adb("install", "-r", sys.argv[1]))
