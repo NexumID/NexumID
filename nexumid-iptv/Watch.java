@@ -9,7 +9,7 @@ import com.nexumid.iptv.ui.PlayerActivity;
 import java.util.*;
 
 /**
- * Vigilante del reproductor (2.5.2). Una revisión por segundo mientras hay video en pantalla:
+ * Vigilante del reproductor (2.5.3). Una revisión por segundo mientras hay video en pantalla:
  * detecta la señal detenida, reconecta sin perder el minuto y cambia de formato si el canal se corta.
  * Los nombres cortos son las clases ofuscadas de la base 2.4.7; ver stubs/.
  */
@@ -57,6 +57,26 @@ public final class Watch implements Application.ActivityLifecycleCallbacks, Runn
   return new d0.k(new r0.e(),min,max,start,again,(int)cap,false);
  }
 
+ /** Último código HTTP de un canal que no abrió, para mostrarlo. */
+ static String code="";
+ public static void error(V.H e){
+  code="";
+  int n=0;
+  for(Throwable t=e;t!=null&&n<8;t=t.getCause(),n++){
+   java.util.regex.Matcher m=java.util.regex.Pattern.compile("Response code: (\\d{3})").matcher(String.valueOf(t.getMessage()));
+   if(m.find()){code=m.group(1);return;}
+  }
+ }
+
+ /** El canal trae audio que el motor normal no sabe leer, o ninguno que reconozca. */
+ static boolean mute(d0.D d){
+  for(Object o:(List)(Object)d.C().a){
+   V.Z g=(V.Z)o;
+   if(g.b.c==1)for(int i=0;i<g.a;i++)if(g.c(i))return false;
+  }
+  return true;
+ }
+
  // ---- Vigilancia ----
 
  void reset(){
@@ -68,7 +88,7 @@ public final class Watch implements Application.ActivityLifecycleCallbacks, Runn
   if(!(a instanceof LiveActivity||a instanceof PlayerActivity))return;
   cur=a;reset();ui.removeCallbacks(this);ui.postDelayed(this,1000);
  }
- public void onActivityPaused(Activity a){if(a==cur){cur=null;ui.removeCallbacks(this);}}
+ public void onActivityPaused(Activity a){if(a==cur){cur=null;ui.removeCallbacks(this);Vlc.stop();}}
  /** Una sola vez: olvida los formatos por canal que la 2.5.1 pudo guardar mal. */
  public void onActivityCreated(Activity a,Bundle b){
   SharedPreferences sp=D2.e.a;
@@ -105,6 +125,7 @@ public final class Watch implements Application.ActivityLifecycleCallbacks, Runn
   if(d==null||c==null)return;
   long now=SystemClock.elapsedRealtime();
   if(c.a!=channel){reset();channel=c.a;}
+  if(Vlc.on()){Vlc.tick(a,c);prev=0;return;}
   int st=d.G(), before=prev;
   if(st==READY&&before!=READY)played0=now;
   long idle=idle(d,st,now);
@@ -116,6 +137,10 @@ public final class Watch implements Application.ActivityLifecycleCallbacks, Runn
   }
   while(!cuts.isEmpty()&&now-cuts.peekFirst()>180000)cuts.removeFirst();
   prev=st;
+
+  // El motor normal no puede con este canal: sin imagen, sin audio, o no partió en ningún formato.
+  if(st==READY&&(a.m0!=null||now-readySince>5000&&now-readySince<9000&&mute(d))){Vlc.start(a,c,true);return;}
+  if(!a.l0&&a.k0&&!trial&&a.i0>=2&&st!=READY){Vlc.start(a,c,false);return;}
 
   if(trial&&now-trialSince>45000){
    trial=false;format(a,c,original,"Volviendo a la señal anterior…");since=now;return;

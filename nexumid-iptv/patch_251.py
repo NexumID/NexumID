@@ -1,4 +1,4 @@
-"""Cambios de la 2.5.1 y 2.5.2 sobre la base 2.4.7 (ver Watch.java y Priv.java)."""
+"""Cambios de la 2.5.1 a 2.5.3 sobre la base 2.4.7 (ver Watch.java y Priv.java)."""
 import re,shutil
 from pathlib import Path
 NAME='Lcl/nexumid/Priv;->name(LP1/r;)Ljava/lang/String;'
@@ -12,6 +12,10 @@ def apply(root,rep):
  # --- Reproductor ---
  rep(S+'D2/e.smali','invoke-static {}, LP1/o;->a()Lv2/r;','invoke-static {v0}, Lcl/nexumid/Watch;->client(Landroid/app/Activity;)Lv2/r;')
  rep(S+'D2/e.smali','new-instance v9, LQ1/W;','invoke-static {}, Lcl/nexumid/Watch;->control()Ld0/k;\n\n    move-result-object v7\n\n    new-instance v9, LQ1/W;')
+ sub(S+'Q1/N.smali',r'(\.method public final t\(LV/H;\)V\n    \.locals \d+\n)',r'\1\n    invoke-static {p1}, Lcl/nexumid/Watch;->error(LV/H;)V\n')
+ LA=S+'com/nexumid/iptv/ui/LiveActivity.smali'
+ sub(LA,r'(\.method public final A\(LP1/m;\)V\n    \.locals \d+\n)',r'\1\n    invoke-static {}, Lcl/nexumid/Vlc;->stop()V\n')
+ sub(LA,r'(\.method public final x\(LP1/m;Ljava/lang/String;\)V\n    \.locals \d+\n)',r'\1\n    invoke-static/range {p0 .. p1}, Lcl/nexumid/Vlc;->direct(Lcom/nexumid/iptv/ui/LiveActivity;LP1/m;)Z\n\n    move-result v0\n\n    if-eqz v0, :nx_normal\n\n    return-void\n\n    :nx_normal\n')
  # --- Datos de la cuenta fuera de la vista del cliente ---
  for f,n in [('O1/b',1),('Q1/s',1),('Q1/w',2),('com/nexumid/iptv/ui/HomeActivity',1),('Q1/S',1),('Q1/s0',1)]:
   sub(S+f+'.smali',r'iget-object (\w+), (\w+), LP1/r;->a:Ljava/lang/String;',r'invoke-static {\2}, '+NAME+r'\n\n    move-result-object \1',n)
@@ -28,9 +32,9 @@ def apply(root,rep):
   sub(S+'Q1/'+f+'.smali',r'invoke-virtual \{(\w+)\}, Ljava/lang/Throwable;->getMessage\(\)',r'invoke-static {\1}, Lcl/nexumid/Priv;->message(Ljava/lang/Throwable;)',n)
  sub(S+'O1/h.smali',r'(\.method public static c\(Lh/m;Ljava/lang/String;.*\n    \.locals \d+\n)',r'\1\n    invoke-static/range {p1 .. p1}, Lcl/nexumid/Priv;->scrub(Ljava/lang/String;)Ljava/lang/String;\n\n    move-result-object p1\n')
  # --- Versión visible (la base decía 2.4.7) ---
- rep(S+'O1/h.smali','2.4.7 (24)','2.5.2 (29)')
+ rep(S+'O1/h.smali','2.4.7 (24)','2.5.3 (30)')
  for f in ['O1/b','Q1/G0','com/nexumid/iptv/ui/HomeActivity','com/nexumid/iptv/ui/SettingsActivity']:
-  rep(S+f+'.smali','2.4.7','2.5.2')
+  rep(S+f+'.smali','2.4.7','2.5.3')
  # --- Aspecto: solo degradados y bordes, sin imágenes nuevas ---
  here=Path(__file__).resolve().parent
  for x in ['nx_row','nx_pill','glass_card']:
