@@ -8,8 +8,8 @@ def rep(file,a,b,n=1):
 pkg='com.nexumid.iptv'
 for tail,n in [('" platformBuild',1),('.DYNAMIC_RECEIVER',2),('.files"',1),('.androidx-startup"',1)]:
  rep('AndroidManifest.xml',pkg+tail,pkg+'.sbc'+tail,n)
-rep('apktool.yml','versionCode: 24','versionCode: 28')
-rep('apktool.yml','versionName: 2.4.7','versionName: 2.5.1')
+rep('apktool.yml','versionCode: 24','versionCode: 29')
+rep('apktool.yml','versionName: 2.4.7','versionName: 2.5.2')
 rep('res/values/strings.xml','name="app_name">NexumID IPTV<','name="app_name">NexumID IPTV SBC<')
 # Fondo remoto solo en el menú principal: TV en vivo, Películas y Series.
 homes=sorted(root.glob('res/layout*/activity_home.xml'))
@@ -24,7 +24,7 @@ for path,n in [('P1/h',2),('P1/u',1),('Q1/J0',1)]:
 # HTTP 404 follows the other network errors, with the existing raw fallback and expiry checks.
 rep('smali/P1/h.smali','const/16 v4, 0x194','const/16 v4, -0x1')
 for path in ['G0','e']:
- rep('smali/Q1/'+path+'.smali',', 0x18\n',', 0x1c\n')
+ rep('smali/Q1/'+path+'.smali',', 0x18\n',', 0x1d\n')
 # Logo NexumID IPTV de la cabecera (menú, acceso, activación y modo).
 logo=root/'res/drawable-nodpi/brand_wordmark.png'
 assert logo.is_file(),logo
