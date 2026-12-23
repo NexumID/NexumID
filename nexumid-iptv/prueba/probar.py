@@ -28,7 +28,7 @@ sh('shell','wm','density','320');time.sleep(3)
 sh('shell','appops','set','com.nexumid.iptv.sbc','REQUEST_INSTALL_PACKAGES','allow');time.sleep(2)
 sh('shell','am','start','-n','com.nexumid.iptv.sbc/com.nexumid.iptv.ui.SplashActivity');time.sleep(14)
 shot('inicio');print(texts())
-tap('optTv',4,False);shot('login')
+tap('optMobile',4,False);shot('login')
 tap('etServer',1)
 for v in ['http://10.0.2.2:8080','clienteprueba77','clavesecreta88']:
  sh('shell','input','text',v);time.sleep(1);sh('shell','input','keyevent','66');time.sleep(1)
