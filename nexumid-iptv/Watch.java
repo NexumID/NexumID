@@ -132,10 +132,13 @@ public final class Watch implements Application.ActivityLifecycleCallbacks, Runn
   }
   lastRetry=0;
   // Mientras el canal no haya partido, manda la lógica original de la app.
-  if(!trial&&a.l0&&idle>25000){
+  if(!trial&&a.l0&&idle>18000){
    android.util.Log.i("NexumWatch","canal detenido, reconecta");
-   since=now;
-   LiveActivity.o(a);
+   since=now;a.i0++;
+   if(a.L!=null){a.L.setText("Reconectando…");a.L.setVisibility(View.VISIBLE);}
+   // No sirve el reintento de la app: solo hace prepare(), que no actúa si el reproductor sigue cargando.
+   a.o0.removeCallbacks(a.t0);
+   a.x(c,a.j0);
   }
  }
 
