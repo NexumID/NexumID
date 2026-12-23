@@ -86,11 +86,10 @@ public class PanelWeb extends Activity {
                 if ("blob".equals(u.getScheme()) || "data".equals(u.getScheme())) return null;
                 return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
             }
-            @Override public void onPageFinished(WebView v, String u) {
-                if ("codigos-tienda".equals(cual) && u.contains("/tienda-panel/")) v.evaluateJavascript("document.getElementById('tCods').click()", null);
-            }
+            @Override public void onPageFinished(WebView v, String u) { alCodigo(); }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onProgressChanged(WebView v, int p) { if (p == 100) alCodigo(); }
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (archivos != null) archivos.onReceiveValue(null);
                 archivos = cb;
@@ -103,6 +102,12 @@ public class PanelWeb extends Activity {
             }
         });
         abrir();
+    }
+
+    /** Lleva una sola vez a la pestaña de códigos, cuando el panel de la tienda ya cargó. */
+    void alCodigo() {
+        if ("codigos-tienda".equals(cual)) web.evaluateJavascript("(function f(n){if(window.bxListo||location.pathname!='/tienda-panel/')return;var b=document.getElementById('tCods');"
+            + "if(b&&b.onclick){window.bxListo=1;b.click()}else if(n)setTimeout(function(){f(n-1)},250)})(20)", null);
     }
 
     void abrir() {
