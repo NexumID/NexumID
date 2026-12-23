@@ -1,0 +1,120 @@
+name: Compilar BoxiHub
+
+# Compila boxihub/app y la prueba contra Forgejo y el cerebro de Boxi, instalados con
+# el mismo instalador del servidor. No publica nada en nexumid.cl ni modifica el repositorio.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['boxihub']
+    paths: ['boxihub/**', '.github/workflows/boxihub-apk.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: boxihub-apk
+  cancel-in-progress: true
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            boxihub
+            nexumid-iptv/panel
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: APK oficial
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+          KS: ${{ runner.temp }}/oficial.jks
+          T_B64: ${{ secrets.TIENDA_KEYSTORE_B64 }}
+          T_PASS: ${{ secrets.TIENDA_KEYSTORE_PASS }}
+          C_B64: ${{ secrets.CODIGOS_KEYSTORE_B64 }}
+          C_PASS: ${{ secrets.CODIGOS_KEYSTORE_PASS }}
+        run: |
+          set -euo pipefail
+          [ -d "$ANDROID_HOME/platforms/android-35" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' >/dev/null
+          mkdir -p apk
+          export KS_PASS KS_ALIAS
+          # La firma no puede cambiar entre versiones: sin llave no hay APK oficial
+          if [ -n "$T_B64" ] && [ -n "$T_PASS" ]; then echo "$T_B64" | base64 -d > "$KS"; KS_PASS="$T_PASS"; KS_ALIAS=tienda
+          elif [ -n "$C_B64" ] && [ -n "$C_PASS" ]; then echo "$C_B64" | base64 -d > "$KS"; KS_PASS="$C_PASS"; KS_ALIAS=codigos
+          else echo "::error::Falta la llave de firma"; exit 1; fi
+          bash boxihub/app/compilar.sh "apk/BoxiHub-$VERSION_NAME.apk"
+          sha256sum apk/*.apk
+      - name: APK de pruebas
+        env:
+          KS: ${{ runner.temp }}/pruebas.jks
+          KS_PASS: solo-pruebas
+          KS_ALIAS: p
+        run: |
+          keytool -genkeypair -keystore "$KS" -storepass "$KS_PASS" -keypass "$KS_PASS" -alias p -keyalg RSA -keysize 2048 -validity 30 -dname CN=pruebas
+          bash boxihub/app/compilar.sh prueba.apk pruebas
+      - uses: actions/upload-artifact@v4
+        with: { name: BoxiHub, path: 'apk/*.apk' }
+      - uses: actions/upload-artifact@v4
+        with: { name: prueba, path: prueba.apk, retention-days: 2 }
+
+  probar:
+    needs: compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CLAVE: clave-Solo-De-Prueba-7
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: boxihub }
+      - uses: actions/download-artifact@v4
+        with: { name: prueba }
+      - name: Instalador del servidor, dos veces
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /srv/nexumid
+          for i in 1 2; do sudo BOXIHUB_PRUEBA=1 BOXIHUB_USUARIO=gerardo BOXIHUB_CLAVE="$CLAVE" bash boxihub/servidor/instalar.sh; done
+          nohup python3 boxihub/pruebas/falso_notebook.py >/tmp/nb.log 2>&1 &
+          pip install -q websocket-client
+          echo "IP=$(ip route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')" >> "$GITHUB_ENV"
+      - name: Activar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          script: python3 -u boxihub/pruebas/android.py prueba.apk "$IP"
+      - if: always()
+        run: |
+          sudo docker logs --tail 40 boxihub_boxi; sudo docker logs --tail 15 boxihub_forgejo; cat /tmp/nb.log
+          sudo docker stats --no-stream
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: capturas, path: capturas, if-no-files-found: ignore }
+
+  notebook:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: boxihub }
+      - name: Instalador del notebook con un modelo pequeño
+        shell: powershell
+        env: { BOXI_MODELO: 'qwen3:0.6b' }
+        run: |
+          Get-Content -Raw -Encoding UTF8 boxihub/notebook/instalar-cerebro.ps1 | Invoke-Expression
+          $c = @{ model = 'qwen3:0.6b'; think = $false; stream = $false; messages = @(@{ role = 'user'; content = 'Saluda en una frase' }) } | ConvertTo-Json -Depth 5
+          $r = Invoke-RestMethod 'http://127.0.0.1:11434/api/chat' -Method Post -Body $c -ContentType 'application/json' -TimeoutSec 300
+          if (-not $r.message.content) { throw 'Sin respuesta' }
+          Write-Host $r.message.content
+          Get-NetTCPConnection -LocalPort 11434 -State Listen | Format-Table LocalAddress
+          Get-NetFirewallRule -DisplayName 'Boxi (Ollama)' | Get-NetFirewallAddressFilter | Format-List RemoteAddress
