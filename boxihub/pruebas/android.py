@@ -1,0 +1,145 @@
+"""Maneja BoxiHub en el emulador como lo haría una persona, contra Forgejo y el cerebro reales."""
+import base64, hashlib, json, os, subprocess, sys, time, urllib.request
+import websocket
+
+APK, IP, CLAVE = sys.argv[1], sys.argv[2], os.environ['CLAVE']
+PAQ = 'cl.nexumid.boxihub'
+os.makedirs('capturas', exist_ok=True)
+
+
+def adb(*a):
+    return subprocess.run(['adb', *a], check=True, capture_output=True, text=True, timeout=180).stdout
+
+
+class Pagina:
+    """Conexión de depuración con una de las páginas de la app."""
+    def __init__(self, contiene):
+        for _ in range(40):
+            try:
+                pid = adb('shell', 'pidof', PAQ).strip()
+                adb('forward', 'tcp:9222', f'localabstract:webview_devtools_remote_{pid}')
+                for t in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json', timeout=5)):
+                    if contiene in t['url']:
+                        self.ws = websocket.create_connection(t['webSocketDebuggerUrl'], timeout=60, suppress_origin=True)
+                        self.n = 0
+                        return
+            except (OSError, subprocess.SubprocessError):
+                pass
+            time.sleep(1)
+        foto('falla')
+        raise SystemExit(f'No apareció la página {contiene}')
+
+    def js(self, e):
+        self.n += 1
+        self.ws.send(json.dumps({'id': self.n, 'method': 'Runtime.evaluate', 'params': {'expression': e, 'returnByValue': True, 'awaitPromise': True, 'userGesture': True}}))
+        while True:
+            r = json.loads(self.ws.recv())
+            if r.get('id') == self.n:
+                if 'exceptionDetails' in r['result']:
+                    raise SystemExit(f"Error en la página: {e[:90]} -> {r['result']['exceptionDetails']}")
+                return r['result']['result'].get('value')
+
+    def espera(self, e, que, seg=60):
+        fin = time.time() + seg
+        while time.time() < fin:
+            if self.js(e):
+                print('  bien:', que, flush=True)
+                return
+            time.sleep(.5)
+        foto('falla')
+        raise SystemExit(f"FALLÓ: {que}. Aviso en pantalla: {self.js('document.getElementById(`av`)?.textContent')}")
+
+
+def foto(n):
+    with open(f'capturas/{n}.png', 'wb') as f:
+        f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=60).stdout)
+
+
+def forgejo(ruta):
+    a = base64.b64encode(f'gerardo:{CLAVE}'.encode()).decode()
+    u = ruta if ruta.startswith('http') else 'http://127.0.0.1:3000/api/v1' + ruta
+    return urllib.request.urlopen(urllib.request.Request(u, headers={'Authorization': 'Basic ' + a}), timeout=60).read()
+
+
+adb('install', '-r', APK)
+adb('shell', 'pm', 'grant', PAQ, 'android.permission.POST_NOTIFICATIONS')
+adb('shell', 'am', 'start', '-W', '-n', f'{PAQ}/.Principal')
+p = Pagina('boxihub.invalid')
+p.espera("document.querySelectorAll('[data-ab]').length==11", 'el inicio muestra las 11 tarjetas')
+time.sleep(2); foto('1-inicio-sin-nube')
+
+print('Conectar la nube')
+clic = lambda s: p.js(f"document.querySelector({json.dumps(s)}).click()")
+pon = lambda i, v: p.js(f"document.getElementById('{i}').value={json.dumps(v)}")
+clic('[data-ir=nube]'); clic('[data-en]')
+pon('su', 'http://8.8.8.8:3000'); pon('us', 'gerardo'); pon('cl', CLAVE); clic('#en')
+p.espera("document.getElementById('av').textContent.includes('https')", 'no manda la contraseña por http hacia internet')
+pon('su', '10.0.2.2'); pon('cl', 'incorrecta-123'); clic('#en')
+p.espera("document.getElementById('av').textContent.includes('incorrectos')", 'avisa la contraseña incorrecta')
+pon('cl', CLAVE); clic('#en')
+p.espera("document.querySelector('#s-forgejo .si')", 'sesión real con Forgejo')
+p.espera("document.getElementById('eq').textContent.includes('libres de')", 'disco y memoria del servidor')
+
+print('Cerebro de Boxi')
+clic('[data-ir=ajustes]'); clic('#a3')
+p.espera("document.getElementById('nd')", 'ajustes del notebook')
+pon('nd', IP); clic('#ns')
+p.espera("document.getElementById('av').textContent.includes('cerebro')", 'notebook conectado')
+clic('[data-ir=boxi]')
+p.espera("document.querySelectorAll('.m').length==1", 'saludo de Boxi')
+pon('tx', 'prueba número siete'); clic('#ev')
+p.espera("[...document.querySelectorAll('.m')].at(-1).textContent.includes('recibí: prueba número siete')", 'respuesta completa de Boxi')
+time.sleep(1); foto('2-boxi')
+
+print('Subir un APK')
+adb('push', APK, '/data/local/tmp/muestra.apk'); adb('shell', 'chmod', '644', '/data/local/tmp/muestra.apk')
+compartir = lambda: adb('shell', 'am', 'start', '-a', 'android.intent.action.SEND', '-t', 'application/vnd.android.package-archive',
+                        '--eu', 'android.intent.extra.STREAM', 'file:///data/local/tmp/muestra.apk', '-n', f'{PAQ}/.Principal')
+compartir()
+p.espera("document.getElementById('ok')&&document.getElementById('ho').textContent.includes('cl.nexumid.boxihub')", 'lee nombre, versión y paquete')
+time.sleep(1); foto('3-subir'); clic('#ok')
+p.espera("document.querySelector('[data-b]')", 'versión guardada y visible', 120)
+time.sleep(1); foto('4-app')
+repo = json.loads(forgejo('/user/repos'))[0]
+rel = json.loads(forgejo(f"/repos/{repo['full_name']}/releases"))[0]
+baja = forgejo('http://127.0.0.1:3000/' + rel['assets'][0]['browser_download_url'].split('/', 3)[3])
+assert hashlib.sha256(baja).digest() == hashlib.sha256(open(APK, 'rb').read()).digest(), 'El APK guardado no es idéntico'
+assert repo['private'], 'El proyecto debía ser privado'
+print('  bien: el APK en la nube es idéntico al original')
+compartir()
+p.espera("document.getElementById('ok')&&document.getElementById('ho').classList.contains('on')", 'reconoce la app existente')
+clic('#ok')
+p.espera("document.getElementById('av').textContent.includes('ya está subida')", 'no repite la misma versión')
+
+print('Respaldo de GitHub')
+clic('[data-ir=nube]'); clic('[data-ir=respaldos]')
+p.js("Android.pedir('x','POST','/api/v1/repos/migrate',JSON.stringify({clone_addr:'https://github.com/octocat/Hello-World.git',repo_name:'copia',repo_owner:'gerardo',service:'git',mirror:true,mirror_interval:'24h0m0s',private:true}))")
+for _ in range(60):
+    c = [r for r in json.loads(forgejo('/user/repos')) if r['name'] == 'copia' and not r['empty']]
+    if c: break
+    time.sleep(1)
+assert c and c[0]['mirror'], 'No se copió el repositorio'
+print('  bien: copia automática de un proyecto de GitHub')
+
+print('Paneles')
+p.js("Android.panel('iptv','NexumID IPTV','')")
+q = Pagina('nxpanel.invalid')
+q.espera("document.getElementById('token')", 'panel de NexumID IPTV')
+q.js("NxPrivate.putToken('claveDePruebaSinValor123')")
+time.sleep(1); foto('5-iptv')
+adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5); foto('6-confirmar')
+for cual, ruta, llave in (('codigos-tienda', '/tienda-panel/', 'sbc-tienda-cfg'), ('codigos', '/codigos/', 'sbc-dlcodes-cfg'), ('boxitv', '/boxitv-panel/', 'boxiPanel')):
+    p.js(f"Android.panel('{cual}','Panel','')")
+    q = Pagina('nexumid.cl' + ruta)
+    q.espera(f"(localStorage.getItem('{llave}')||'').includes('claveDePruebaSinValor123')", f'{ruta} abre con la clave puesta')
+    if cual == 'codigos-tienda':
+        q.espera("document.getElementById('tCods').getAttribute('aria-selected')=='true'", 'directo en los códigos de acceso')
+    time.sleep(1); foto('7-' + cual)
+
+print('Volver a abrir')
+adb('shell', 'am', 'force-stop', PAQ); adb('shell', 'am', 'start', '-W', '-n', f'{PAQ}/.Principal')
+p = Pagina('boxihub.invalid')
+p.espera("document.getElementById('es')?.textContent.includes('Nube encendida')", 'la sesión sigue guardada')
+time.sleep(2); foto('8-inicio')
+assert 'FATAL EXCEPTION' not in adb('logcat', '-d', '-s', 'AndroidRuntime:E'), 'La app se cayó'
+print('TODO BIEN')

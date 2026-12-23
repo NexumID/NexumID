@@ -1,0 +1,5 @@
+.env
+*.jks
+*.p12
+build/
+__pycache__/

@@ -1,0 +1,62 @@
+# BoxiHub: GitHub propio (Forgejo) y cerebro de Boxi, livianos para 4 GB de RAM
+name: boxihub
+
+services:
+  forgejo:
+    container_name: boxihub_forgejo
+    image: codeberg.org/forgejo/forgejo:${FORGEJO_VERSION}
+    restart: always
+    mem_limit: 700m
+    ports:
+      - '3000:3000'
+    environment:
+      USER_UID: 1000
+      USER_GID: 1000
+      TZ: ${TZ}
+      FORGEJO__DEFAULT__APP_NAME: Smart Box Connect
+      FORGEJO__database__DB_TYPE: sqlite3
+      FORGEJO__security__INSTALL_LOCK: 'true'
+      FORGEJO__server__ROOT_URL: ${FORGEJO_URL}
+      FORGEJO__server__DISABLE_SSH: 'true'
+      FORGEJO__service__DISABLE_REGISTRATION: 'true'
+      FORGEJO__service__REQUIRE_SIGNIN_VIEW: 'true'
+      FORGEJO__repository__DEFAULT_PRIVATE: private
+      # Tamaño máximo de cada APK, en MB
+      FORGEJO__attachment__MAX_SIZE: 2048
+      FORGEJO__mirror__DEFAULT_INTERVAL: 24h
+      # Copiar un repositorio grande de GitHub puede tardar
+      FORGEJO__git_0X2E_timeout__MIGRATE: 7200
+      FORGEJO__git_0X2E_timeout__MIRROR: 3600
+      FORGEJO__actions__ENABLED: 'false'
+    volumes:
+      - ./forgejo:/data
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://localhost:3000/api/healthz']
+      interval: 30s
+      timeout: 10s
+      start_period: 2m
+
+  boxi:
+    container_name: boxihub_boxi
+    image: docker.io/library/python:${PYTHON_VERSION}-alpine
+    restart: always
+    mem_limit: 200m
+    user: '1000:1000'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    command: ['python', '-u', '/app/cerebro.py']
+    ports:
+      - '8090:8090'
+    environment:
+      TZ: ${TZ}
+      FORGEJO: http://forgejo:3000
+      OLLAMA: ${OLLAMA}
+      MODELO: ${MODELO}
+      CATALOGO: ${CATALOGO}
+      DATOS: /datos
+    volumes:
+      - ./cerebro.py:/app/cerebro.py:ro
+      - ./boxi:/datos
+    depends_on:
+      - forgejo
