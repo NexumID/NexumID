@@ -51,7 +51,7 @@ def apply(root,rep):
  M='AndroidManifest.xml'
  rep(M,'<uses-permission android:name="android.permission.INTERNET"/>','<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:maxSdkVersion="28" android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>')
  sub(M,r'(<activity android:exported="false" android:name="com\.nexumid\.iptv\.ui\.VodDetailActivity"/>)',r'\1\n        <receiver android:exported="true" android:name="cl.nexumid.Descargas">\n            <intent-filter>\n                <action android:name="android.intent.action.DOWNLOAD_COMPLETE"/>\n            </intent-filter>\n        </receiver>')
- b='<Button android:id="@+id/btnDownload" android:text="⬇  Descargar" style="@style/Btn" '
+ b='<Button android:id="@+id/btnDownload" android:text="▼  Descargar" style="@style/Btn" '
  p='res/layout/activity_vod_detail.xml'
  sub(p,r'(<Button android:id="@id/btnFav"[^>]*/>\s*</LinearLayout>)',lambda m:m.group(1)+'\n            '+b+'android:layout_width="wrap_content" android:layout_marginTop="12.0dip" />')
  sub('res/layout-port/activity_vod_detail.xml',r'(<Button android:id="@id/btnFav"[^>]*/>)',lambda m:m.group(1)+'\n            '+b+'android:layout_width="fill_parent" android:layout_marginTop="10.0dip" />')
@@ -93,3 +93,5 @@ def apply(root,rep):
 
     :nx_normal
 """)
+ # Sin esto, al cambiar el texto de la descarga la fila de botones se descuadra.
+ rep('res/layout/activity_vod_detail.xml','<LinearLayout android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="20.0dip">','<LinearLayout android:baselineAligned="false" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="20.0dip">')

@@ -168,21 +168,21 @@ public final class Descargas extends BroadcastReceiver implements Application.Ac
   if(b==null)return;
   pump(a.getApplicationContext());
   ArrayList<JSONObject> l=load(a);
-  String t="⬇  Descargar";
+  String t="▼  Descargar";
   if(a instanceof VodDetailActivity){
    JSONObject m=item((VodDetailActivity)a);
    JSONObject o=m==null?null:find(l,m.optString("k"));
    if(o!=null){
     int s=o.optInt("s");
-    if(s==ESPERA)t="⬇  En cola";
-    else if(s==BAJANDO){int[] q=query(a,o.optLong("d"));t=q!=null&&q[2]>=0?"⬇  Descargando "+q[2]+" %":"⬇  Descargando…";}
+    if(s==ESPERA)t="▼  En cola";
+    else if(s==BAJANDO){int[] q=query(a,o.optLong("d"));t=q!=null&&q[2]>=0?"▼  Descargando "+q[2]+" %":"▼  Descargando…";}
     else if(s==LISTA&&exists(a,o))t="✓  Descargada";
-    else if(s==FALLA)t="⬇  Reintentar descarga";
+    else if(s==FALLA)t="▼  Reintentar descarga";
    }
   }else{
    int n=0;
    for(JSONObject o:l)if(o.optInt("s")<=BAJANDO&&o.optString("k").startsWith("series:"))n++;
-   if(n>0)t="⬇  Bajando ("+n+")";
+   if(n>0)t="▼  Bajando ("+n+")";
   }
   if(!t.contentEquals(b.getText()))b.setText(t);
   ui.postDelayed(this,2000);
