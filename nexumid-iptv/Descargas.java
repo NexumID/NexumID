@@ -139,7 +139,7 @@ public final class Descargas extends BroadcastReceiver implements Application.Ac
  }
  static AlertDialog.Builder dialog(Context c){return new AlertDialog.Builder(c,AlertDialog.THEME_DEVICE_DEFAULT_DARK);}
  static void say(Context c,String s){Toast.makeText(c,s,Toast.LENGTH_LONG).show();}
- static final String AVISO="Se guarda en la carpeta Descargas. Mientras baja, puede ocupar una de las conexiones de tu cuenta.";
+ static final String AVISO="Importante: las descargas se recomiendan solo en celulares. No se recomiendan en TV ni en TV Box, porque tienen poco espacio.\n\nSe guarda en la carpeta Descargas. Mientras baja, puede ocupar una de las conexiones de tu cuenta.";
 
  public void onActivityResumed(final Activity a){
   if(!(a instanceof VodDetailActivity||a instanceof SeriesDetailActivity))return;
