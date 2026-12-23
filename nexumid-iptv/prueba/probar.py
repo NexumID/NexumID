@@ -25,6 +25,7 @@ def leak(where):
  t=texts();bad=[x for x in ['clienteprueba77','clavesecreta88','10.0.2.2'] if x in t]
  print(where,'->',('FUGA '+str(bad)) if bad else 'sin datos de cuenta','::',t[:700])
 sh('shell','wm','density','320');time.sleep(3)
+sh('shell','appops','set','com.nexumid.iptv.sbc','REQUEST_INSTALL_PACKAGES','allow');time.sleep(2)
 sh('shell','am','start','-n','com.nexumid.iptv.sbc/com.nexumid.iptv.ui.SplashActivity');time.sleep(14)
 shot('inicio');print(texts())
 tap('optTv',4,False);shot('login')
@@ -33,10 +34,10 @@ for v in ['http://10.0.2.2:8080','clienteprueba77','clavesecreta88']:
  sh('shell','input','text',v);time.sleep(1);sh('shell','input','keyevent','66');time.sleep(1)
 tap('btnLogin',12);shot('menu');leak('menu')
 def ver():return sh('shell','dumpsys','package','com.nexumid.iptv.sbc').decode().split('versionName=')[1][:8].strip()
-print('VERSION',ver());sh('shell','appops','set','com.nexumid.iptv.sbc','REQUEST_INSTALL_PACKAGES','allow')
+print('VERSION',ver())
 shot('aviso');print(texts()[:600])
-if not any('Actualizar' in x['text'] for x in nodes()):
- sh('shell','am','force-stop','com.nexumid.iptv.sbc');sh('shell','am','start','-n','com.nexumid.iptv.sbc/com.nexumid.iptv.ui.SplashActivity');time.sleep(20);shot('aviso2');print(texts()[:600])
+if not any('ctualizar' in x['text'].lower() for x in nodes()):
+ sh('shell','input','keyevent','4');time.sleep(2);sh('shell','input','keyevent','4');time.sleep(2);sh('shell','am','start','-n','com.nexumid.iptv.sbc/com.nexumid.iptv.ui.SplashActivity');time.sleep(20);shot('aviso2');print(texts()[:600])
 tap('^Actualizar',3);shot('bajando')
 for i in range(20):
  time.sleep(5);t=texts();print(i,t[:140])
