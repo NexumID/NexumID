@@ -14,7 +14,7 @@ def texts():return ' | '.join(x['text'] for x in nodes() if x['text'])
 def tap(rx,wait=2,must=True):
  for _ in range(6):
   for x in nodes():
-   if re.search(rx,x['text']+'#'+x['resource-id']+'#'+x['content-desc']):
+   if re.search('(?i)'+rx,x['text']+'#'+x['resource-id']+'#'+x['content-desc']):
     a,b,c,d=map(int,re.findall(r'\d+',x['bounds']))
     if c>a and d>b:
      sh('shell','input','tap',str((a+c)//2),str((b+d)//2));time.sleep(wait);print('OK toque',rx);return True
@@ -38,12 +38,11 @@ tap('Cambiar de lista',4);shot('listas');leak('listas');sh('shell','input','keye
 sh('shell','input','keyevent','4');time.sleep(2)
 tap('tileLive',8);shot('tv')
 tap('Canal Bueno',12);shot('canal-bueno')
-sh('shell','input','keyevent','4');time.sleep(2)
 print('=== canal cortado');tap('Canal Cortado',5,False)
 for i in range(9):time.sleep(12);shot('cortado')
-for _ in range(2):sh('shell','input','keyevent','4');time.sleep(3)
-shot('vuelta')
-if not any('tileMovies' in x['resource-id'] for x in nodes()):sh('shell','input','keyevent','4');time.sleep(3)
+for _ in range(4):
+ if any('tileMovies' in x['resource-id'] for x in nodes()):break
+ sh('shell','input','keyevent','4');time.sleep(3)
 print('=== pelicula');tap('tileMovies',8);shot('peliculas')
 tap('Pelicula Prueba',5);shot('ficha');tap('btnPlay|Reproducir|Ver ',5,False)
 for i in range(10):time.sleep(10);shot('pelicula')
