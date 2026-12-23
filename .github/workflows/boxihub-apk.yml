@@ -68,7 +68,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [33, 34]
+        include:
+          - { api: 33, gpu: swiftshader_indirect }
+          - { api: 35, gpu: guest }
     env:
       CLAVE: clave-Solo-De-Prueba-7
     steps:
@@ -97,7 +99,7 @@ jobs:
           cores: 3
           ram-size: 3072M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: timeout -k 10 720 python3 -u boxihub/pruebas/android.py prueba.apk "$IP"
       - if: always()
         run: |

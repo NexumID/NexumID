@@ -59,7 +59,7 @@ class Pagina:
     def espera(self, e, que, seg=60):
         fin = time.time() + seg
         while time.time() < fin:
-            if self.js(e):
+            if self.js(f'!!({e})'):
                 print('  bien:', que, flush=True)
                 return
             time.sleep(.5)
@@ -78,7 +78,7 @@ def foto(n):
 @atexit.register
 def registro():
     r = subprocess.run(['adb', 'logcat', '-d', '-v', 'brief'], capture_output=True, text=True, errors='replace', timeout=30).stdout
-    print('\n'.join([x for x in r.splitlines() if 'chromium' in x or 'AndroidRuntime' in x or 'boxihub' in x or 'ANR' in x][-60:]))
+    print('\n'.join([x for x in r.splitlines() if 'I/chromium' in x or 'E/' in x and ('AndroidRuntime' in x or 'boxihub' in x)][-30:]))
 
 
 def forgejo(ruta):
@@ -88,6 +88,7 @@ def forgejo(ruta):
 
 
 adb('shell', 'wm', 'size', '720x1600'); adb('shell', 'wm', 'density', '290')  # menos carga para el emulador
+adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed')
 adb('install', '-r', APK)
 adb('shell', 'pm', 'grant', PAQ, 'android.permission.POST_NOTIFICATIONS')
 adb('shell', 'am', 'start', '-W', '-n', f'{PAQ}/.Principal')
