@@ -69,7 +69,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 33, gpu: swiftshader_indirect }
+          - { api: 33, gpu: guest }
           - { api: 35, gpu: guest }
     env:
       CLAVE: clave-Solo-De-Prueba-7

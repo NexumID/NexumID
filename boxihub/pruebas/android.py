@@ -24,7 +24,7 @@ class Pagina:
                 pid = adb('shell', 'pidof', PAQ).strip()
                 adb('forward', 'tcp:9222', f'localabstract:webview_devtools_remote_{pid}')
                 for t in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json', timeout=5)):
-                    if contiene in t['url']:
+                    if contiene in t['url'] or contiene == t['title']:
                         self.ws = websocket.create_connection(t['webSocketDebuggerUrl'], timeout=15, suppress_origin=True)
                         self.n = 0
                         return
@@ -32,6 +32,10 @@ class Pagina:
                 pass
             time.sleep(1)
         foto('falla')
+        try:
+            print([(t['url'][:80], t['title']) for t in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json', timeout=5))])
+        except OSError:
+            pass
         raise SystemExit(f'No apareció la página {contiene}')
 
     def js(self, e, intentos=3):
@@ -151,7 +155,7 @@ print('  bien: copia automática de un proyecto de GitHub')
 
 print('Paneles')
 p.js("Android.panel('iptv','NexumID IPTV','')")
-q = Pagina('nxpanel.invalid')
+q = Pagina('NexumID · Panel SBC')
 q.espera("document.getElementById('token')", 'panel de NexumID IPTV')
 q.js("NxPrivate.putToken('claveDePruebaSinValor123')")
 time.sleep(1); foto('5-iptv')
