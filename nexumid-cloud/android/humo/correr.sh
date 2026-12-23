@@ -4,9 +4,9 @@ set -u
 python3 humo/servidor.py 2283 > servidor.log 2>&1 &
 S=$!
 sleep 2
-python3 humo/probar.py "$1" "$2"; R=$?
+timeout 1500 python3 -u humo/probar.py "$1" "$2"; R=$?
 mkdir -p capturas; cp servidor.log capturas/
-[ -e capturas/logcat.txt ] || adb logcat -d > capturas/logcat.txt
+[ -e capturas/logcat.txt ] || timeout 30 adb logcat -d > capturas/logcat.txt
 kill $S
 # Copia reducida en el registro, para revisar el diseño sin descargar artefactos (datos simulados)
 python3 - <<'PY'

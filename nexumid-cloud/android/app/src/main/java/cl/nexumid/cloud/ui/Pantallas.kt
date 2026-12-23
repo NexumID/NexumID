@@ -455,7 +455,9 @@ private fun Momentos(m: Modelo, lista: List<Momento>) {
             val x = lista.getOrNull(p) ?: return@HorizontalPager
             Box(Modifier.fillMaxSize().clickable(onClickLabel = "Ver las fotos") { m.visor.value = x.fotos to x.foto.id }) {
                 AsyncImage(m.api.vista(x.foto.id), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x66000000), 0.25f to Color.Transparent, 0.40f to Color.Transparent, 1f to Color(0xE6000000))))
+                // Dos sombras simples: una sola con cuatro tramos hacía caer el dibujado del emulador
+                Box(Modifier.fillMaxWidth().height(70.dp).background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent))))
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(190.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000)))))
                 Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(0.62f).padding(start = 22.dp, bottom = 62.dp)) {
                     Text(x.titulo, color = Color.White, style = MaterialTheme.typography.headlineSmall)
                     Text(x.detalle, Modifier.padding(top = 3.dp), color = Color(0xFFE8EDF4))
