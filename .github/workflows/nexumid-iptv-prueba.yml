@@ -1,0 +1,55 @@
+name: Probar NexumID IPTV en emulador
+# Instala la versión de prueba en un Android virtual con un servidor falso que se corta. No publica nada.
+on:
+  push:
+    branches: ['claude/iptv-2.5.1']
+    paths: ['nexumid-iptv/prueba/**', '.github/workflows/nexumid-iptv-prueba.yml']
+permissions: {contents: write}
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with: {sparse-checkout: nexumid-iptv/prueba, fetch-depth: 1}
+      - name: Preparar
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg > /dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          mkdir -p sal/2.5.4 med/hls
+          for v in 2.5.4; do gh release download iptv-$v-panel-2.5.1-prueba -R "$GITHUB_REPOSITORY" -p 'NexumID-IPTV-SBC-*.apk' -O app-$v.apk; done
+          ffmpeg -v error -f lavfi -i testsrc2=s=640x360:r=25 -f lavfi -i sine=440 -t 240 -c:v libx264 -preset veryfast -profile:v baseline -g 50 -b:v 1500k -minrate 1500k -maxrate 1500k -bufsize 1500k -c:a aac -ac 2 -movflags +faststart med/peli.mp4
+          python3 - <<'P'
+          for l,t in (('es','Subtitulo en espanol'),('en','English subtitle')):
+            open('med/%s.srt'%l,'w').write(''.join('%d\n00:%02d:%02d,000 --> 00:%02d:%02d,900\n%s %d\n\n'%(i+1,i*2//60,i*2%60,(i*2+1)//60,(i*2+1)%60,t,i+1) for i in range(110)))
+          P
+          for x in "m 230" "e 60"; do set -- $x; ffmpeg -v error -i med/peli.mp4 -f lavfi -i sine=880 -i med/es.srt -i med/en.srt -t $2 -map 0:v -map 0:a -map 1:a -map 2 -map 3 -c:v copy -c:a aac -ac 2 -c:s srt -metadata:s:a:0 language=spa -metadata:s:a:1 language=eng -metadata:s:s:0 language=spa -metadata:s:s:1 language=eng -disposition:s 0 med/$1.mkv; done
+          nohup python3 nexumid-iptv/prueba/servidor.py med >> sal/servidor.txt 2>&1 &
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: Nexus 5
+          ram-size: 2048M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            adb install app-2.5.4.apk
+            adb logcat -c
+            echo VERSION-2.5.4 >> sal/servidor.txt
+            python3 -u nexumid-iptv/prueba/probar.py sal/2.5.4 > sal/2.5.4/pasos.txt 2>&1 || true
+            adb logcat -d > sal/2.5.4/log.txt
+            adb uninstall com.nexumid.iptv.sbc
+      - if: always()
+        run: |
+          cat sal/*/pasos.txt sal/servidor.txt
+          grep -E 'NexumWatch|NexumPistas|NexumDescargas|FATAL|VerifyError|NoSuchMethod|NoSuchField|AndroidRuntime' sal/*/log.txt | head -60 || true
+      - name: Dejar resultados en rama temporal
+        if: always()
+        run: |
+          cd sal && gzip -f */log.txt || true
+          git init -q -b r . && git add -A
+          git -c user.name=prueba -c user.email=prueba@localhost commit -qm "Resultados de prueba"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" r:claude/iptv-2.5.1-resultados
