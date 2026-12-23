@@ -24,7 +24,7 @@ def tap(rx,wait=2,must=True):
 def leak(where):
  t=texts();bad=[x for x in ['clienteprueba77','clavesecreta88','10.0.2.2'] if x in t]
  print(where,'->',('FUGA '+str(bad)) if bad else 'sin datos de cuenta','::',t[:700])
-sh('shell','wm','size','1080x1920');sh('shell','wm','density','320');time.sleep(3)
+sh('shell','wm','density','320');time.sleep(3)
 sh('shell','am','start','-n','com.nexumid.iptv.sbc/com.nexumid.iptv.ui.SplashActivity');time.sleep(14)
 shot('inicio');print(texts())
 tap('optTv',4,False);shot('login')
