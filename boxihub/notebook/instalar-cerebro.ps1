@@ -41,13 +41,23 @@ powercfg /change hibernate-timeout-ac 0
 powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0
 powercfg /setactive SCHEME_CURRENT
 
-Paso "5/5 Descarga del cerebro ($Modelo, unos 5 GB)"
+Paso "5/5 Descarga del cerebro $Modelo (el normal pesa unos 5 GB)"
 Get-Process 'ollama*' -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep 2
+function Espera($veces) {
+  foreach ($i in 1..$veces) { try { Invoke-RestMethod 'http://127.0.0.1:11434/api/version' -TimeoutSec 3 | Out-Null; return $true } catch { Start-Sleep 2 } }
+  return $false
+}
 $app = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama app.exe'
-if (Test-Path $app) { Start-Process $app } else { Start-Process $exe -ArgumentList 'serve' -WindowStyle Hidden }
-$listo = $false
-foreach ($i in 1..30) { try { Invoke-RestMethod 'http://127.0.0.1:11434/api/version' -TimeoutSec 3 | Out-Null; $listo = $true; break } catch { Start-Sleep 2 } }
+if (Test-Path $app) { Start-Process $app }
+$listo = Espera 15
+if (-not $listo) {
+  # La ventana de Ollama no abrió: se inicia solo el motor
+  Get-Process 'ollama*' -ErrorAction SilentlyContinue | Stop-Process -Force
+  Start-Sleep 2
+  Start-Process $exe -ArgumentList 'serve' -WindowStyle Hidden
+  $listo = Espera 30
+}
 if (-not $listo) { Morir 'Ollama no inició. Reinicia el notebook y repite.' }
 $env:OLLAMA_HOST = '127.0.0.1:11434'
 & $exe pull $Modelo

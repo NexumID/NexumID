@@ -1,5 +1,5 @@
 """Maneja BoxiHub en el emulador como lo haría una persona, contra Forgejo y el cerebro reales."""
-import base64, hashlib, json, os, subprocess, sys, time, urllib.request
+import atexit, base64, hashlib, json, os, subprocess, sys, time, urllib.request
 import websocket
 
 APK, IP, CLAVE = sys.argv[1], sys.argv[2], os.environ['CLAVE']
@@ -14,13 +14,18 @@ def adb(*a):
 class Pagina:
     """Conexión de depuración con una de las páginas de la app."""
     def __init__(self, contiene):
+        self.contiene = contiene
+        self.conectar()
+
+    def conectar(self):
+        contiene = self.contiene
         for _ in range(40):
             try:
                 pid = adb('shell', 'pidof', PAQ).strip()
                 adb('forward', 'tcp:9222', f'localabstract:webview_devtools_remote_{pid}')
                 for t in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json', timeout=5)):
                     if contiene in t['url']:
-                        self.ws = websocket.create_connection(t['webSocketDebuggerUrl'], timeout=60, suppress_origin=True)
+                        self.ws = websocket.create_connection(t['webSocketDebuggerUrl'], timeout=15, suppress_origin=True)
                         self.n = 0
                         return
             except (OSError, subprocess.SubprocessError):
@@ -29,7 +34,19 @@ class Pagina:
         foto('falla')
         raise SystemExit(f'No apareció la página {contiene}')
 
-    def js(self, e):
+    def js(self, e, intentos=3):
+        try:
+            return self.evaluar(e)
+        except (websocket.WebSocketException, OSError) as x:
+            # La conexión puede engancharse justo cuando la página está cambiando
+            print('  (reconecto:', type(x).__name__ + ')', flush=True)
+            foto('reconexion')
+            if not intentos:
+                raise SystemExit('La página no responde')
+            self.conectar()
+            return self.js(e, intentos - 1)
+
+    def evaluar(self, e):
         self.n += 1
         self.ws.send(json.dumps({'id': self.n, 'method': 'Runtime.evaluate', 'params': {'expression': e, 'returnByValue': True, 'awaitPromise': True, 'userGesture': True}}))
         while True:
@@ -53,6 +70,12 @@ class Pagina:
 def foto(n):
     with open(f'capturas/{n}.png', 'wb') as f:
         f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=60).stdout)
+
+
+@atexit.register
+def registro():
+    r = subprocess.run(['adb', 'logcat', '-d', '-v', 'brief'], capture_output=True, text=True, errors='replace').stdout
+    print('\n'.join([x for x in r.splitlines() if 'chromium' in x or 'AndroidRuntime' in x or 'boxihub' in x or 'ANR' in x][-60:]))
 
 
 def forgejo(ruta):
