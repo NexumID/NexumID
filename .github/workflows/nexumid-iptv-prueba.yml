@@ -1,0 +1,43 @@
+name: Probar NexumID IPTV en emulador
+# Instala la versión de prueba en un Android virtual con un servidor falso que se corta. No publica nada.
+on:
+  push:
+    branches: ['claude/iptv-2.5.1']
+    paths: ['nexumid-iptv/prueba/**', '.github/workflows/nexumid-iptv-prueba.yml']
+permissions: {contents: read}
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+        with: {sparse-checkout: nexumid-iptv/prueba, fetch-depth: 1}
+      - name: Preparar
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg > /dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          mkdir -p sal med/hls
+          gh release download iptv-2.5.1-panel-2.5.1-prueba -R "$GITHUB_REPOSITORY" -p 'NexumID-IPTV-SBC-*.apk' -O app.apk
+          ffmpeg -v error -f lavfi -i testsrc2=s=640x360:r=25 -f lavfi -i sine=440 -t 240 -c:v libx264 -preset veryfast -profile:v baseline -g 50 -b:v 1500k -minrate 1500k -maxrate 1500k -bufsize 1500k -c:a aac -ac 2 -movflags +faststart med/peli.mp4
+          nohup python3 nexumid-iptv/prueba/servidor.py med > sal/servidor.txt 2>&1 &
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          ram-size: 2048M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            adb install app.apk
+            adb logcat -c
+            python3 -u nexumid-iptv/prueba/probar.py sal > sal/pasos.txt 2>&1 || true
+            adb logcat -d > sal/log.txt
+      - if: always()
+        run: |
+          cat sal/pasos.txt sal/servidor.txt
+          grep -E 'NexumWatch|FATAL|VerifyError|NoSuchMethod|NoSuchField|AndroidRuntime' sal/log.txt | head -60 || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: sal, path: sal}
