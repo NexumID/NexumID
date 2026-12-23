@@ -37,13 +37,17 @@ tap('tileMovies',7);tap('Pelicula Prueba',5);shot('ficha')
 tap('btnDownload',2);shot('confirmar');tap('button1',4);shot('bajando');print(texts()[:300]);ls()
 tap('btnDownload',2);shot('en-curso');tap('button1',30);shot('lista');print(texts()[:300]);ls()
 tap('btnPlay',10);sh('shell','input','tap','600','500');time.sleep(1);shot('controles')
-def controles():
+def abrir():
+ # Los controles se ocultan a los pocos segundos: sin leer la pantalla entremedio.
  for _ in range(4):
-  if any('btnTracks' in x['resource-id'] for x in nodes()):return
-  sh('shell','input','tap','600','500');time.sleep(1)
-controles();tap('btnTracks',2);shot('menu');print(texts())
+  sh('shell','input','tap','600','500');time.sleep(.6);sh('shell','input','tap','1700','72');time.sleep(2)
+  if 'Idioma:' in texts():return
+  time.sleep(5)
+ print('NO abre el menu')
+time.sleep(6)
+abrir();shot('menu');print(texts())
 tap('^Subt.tulos:',2);shot('subs');print(texts());tap('^Espa',5);shot('subs-es')
-controles();tap('btnTracks',2);tap('^Idioma:',2);shot('idiomas');print(texts());tap('^Ingl',4);shot('ingles')
+abrir();tap('^Idioma:',2);shot('idiomas');print(texts());tap('^Ingl',4);shot('ingles')
 sh('shell','input','keyevent','222');time.sleep(2);shot('tecla-audio');print(texts());sh('shell','input','keyevent','4');time.sleep(1)
 for _ in range(5):
  if any('tileSeries' in x['resource-id'] for x in nodes()):break
