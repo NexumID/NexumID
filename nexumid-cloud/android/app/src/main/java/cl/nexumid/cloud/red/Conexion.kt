@@ -160,7 +160,8 @@ class Conexion(private val c: Context, private val almacen: Almacen) {
         val j = JSONObject(Puente.estado())
         if (BuildConfig.CONTROL.isNotEmpty()) android.util.Log.i("NexumRed", j.toString())
         val pagina = j.optString("url").takeIf { u -> u.startsWith("https://login.tailscale.com/") || (BuildConfig.CONTROL.isNotEmpty() && u.startsWith(BuildConfig.CONTROL)) }
-        if (BuildConfig.CONTROL.isNotEmpty() && pagina != null && _estado.value.pagina != pagina) android.util.Log.i("NexumRed", pagina)
+        // La prueba automática lee de aquí el código para aprobar el teléfono
+        if (BuildConfig.CONTROL.isNotEmpty() && pagina != null) File(c.filesDir, "pagina.txt").writeText(pagina)
         val fase = when (j.optString("estado")) {
             "Running" -> Fase.LISTA
             "NeedsLogin" -> if (pagina != null) Fase.AUTORIZAR else Fase.INICIANDO

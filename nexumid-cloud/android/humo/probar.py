@@ -150,7 +150,7 @@ tocar(bajar("^Estoy fuera de casa$")); t = bajar("^Conexión integrada$"); y = c
 tocar([x for x in nodos() if x.get("checkable") == "true"][-1])
 llave, fin = None, time.time() + 90
 while time.time() < fin and not llave:
-    m = re.findall(r"http://10\.0\.2\.2:8085/register/([\w-]+)", adb("logcat", "-d"))
+    m = re.findall(r"http://10\.0\.2\.2:8085/register/([\w-]+)", adb("shell", "run-as", PKG, "cat", "files/pagina.txt"))
     if m: llave = m[-1]
     time.sleep(2)
 captura("autorizar"); print("REGISTRO:", bool(llave))
