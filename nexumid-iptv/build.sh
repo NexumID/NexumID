@@ -8,9 +8,12 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 java -jar "$TOOLS/apk.jar" d -f "$1" -o "$tmp/base"
 python3 "$d/patch.py" "$tmp/base"
-mkdir "$tmp/classes" "$tmp/dex"
-java -jar "$TOOLS/ecj.jar" -proc:none -1.8 -cp "$TOOLS/android.jar:$TOOLS/json.jar" -d "$tmp/classes" "$d/Season.java"
-"$BT/d8" --min-api 21 --lib "$TOOLS/android.jar" --output "$tmp/dex" "$tmp"/classes/cl/nexumid/*.class
+mkdir "$tmp/classes" "$tmp/stubs" "$tmp/dex"
+# Firmas de las clases ofuscadas de la base: solo para compilar, no van en el APK.
+find "$d/stubs" -name '*.java' > "$tmp/stubs.txt"
+java -jar "$TOOLS/ecj.jar" -proc:none -nowarn -1.8 -cp "$TOOLS/android.jar" -d "$tmp/stubs" @"$tmp/stubs.txt"
+java -jar "$TOOLS/ecj.jar" -proc:none -1.8 -cp "$TOOLS/android.jar:$TOOLS/json.jar:$tmp/stubs" -nowarn -d "$tmp/classes" "$d/Season.java" "$d/Watch.java" "$d/Priv.java"
+"$BT/d8" --min-api 21 --lib "$TOOLS/android.jar" --classpath "$tmp/stubs" --output "$tmp/dex" "$tmp"/classes/cl/nexumid/*.class
 cp "$tmp/dex/classes.dex" "$tmp/base/classes2.dex"
 java -jar "$TOOLS/apk.jar" b "$tmp/base" -o "$tmp/base.apk"
 unzip -t "$tmp/base.apk" classes2.dex

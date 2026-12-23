@@ -1,0 +1,50 @@
+"""Cambios de la 2.5.1 sobre la base 2.4.7 (ver Watch.java y Priv.java)."""
+import re,shutil
+from pathlib import Path
+NAME='Lcl/nexumid/Priv;->name(LP1/r;)Ljava/lang/String;'
+def apply(root,rep):
+ S='smali/'
+ def sub(file,pat,new,n=1):
+  p=root/file;s=p.read_text()
+  s,k=re.subn(pat,new,s)
+  assert k==n,(file,pat,k)
+  p.write_text(s)
+ # --- Reproductor ---
+ rep(S+'D2/e.smali','invoke-static {}, LP1/o;->a()Lv2/r;','invoke-static {}, Lcl/nexumid/Watch;->client()Lv2/r;')
+ rep(S+'D2/e.smali','new-instance v9, LQ1/W;','invoke-static {}, Lcl/nexumid/Watch;->control()Ld0/k;\n\n    move-result-object v7\n\n    new-instance v9, LQ1/W;')
+ sub(S+'Q1/N.smali',r'(\.method public final t\(LV/H;\)V\n    \.locals \d+\n)',r'\1\n    invoke-static {p1}, Lcl/nexumid/Watch;->error(LV/H;)V\n')
+ order=r'(invoke-static \{[^}]*\}, Lk0/y;->e\(Ljava/lang/String;ZZ\)Ljava/util/List;\s+(?:\.line \d+\s+)*move-result-object (\w+)\n)'
+ new=r'\1\n    invoke-static {\2}, Lcl/nexumid/Watch;->order(Ljava/util/List;)Ljava/util/List;\n\n    move-result-object \2\n'
+ sub(S+'androidx/media3/exoplayer/video/g.smali',order,new)
+ sub(S+'k0/y.smali',order,new,2)
+ # --- Datos de la cuenta fuera de la vista del cliente ---
+ for f,n in [('O1/b',1),('Q1/s',1),('Q1/w',2),('com/nexumid/iptv/ui/HomeActivity',1),('Q1/S',1),('Q1/s0',1)]:
+  sub(S+f+'.smali',r'iget-object (\w+), (\w+), LP1/r;->a:Ljava/lang/String;',r'invoke-static {\2}, '+NAME+r'\n\n    move-result-object \1',n)
+ rep(S+'O1/b.smali','iget-object v2, v9, LP1/r;->c:Ljava/lang/String;','const-string v2, "Activa"')
+ rep(S+'Q1/s.smali','iget-object v0, p2, LP1/r;->b:Ljava/lang/String;','const-string v0, "NexumID IPTV"')
+ rep(S+'Q1/s.smali','iget-object p2, p2, LP1/r;->c:Ljava/lang/String;','const-string p2, "Guardada"')
+ rep(S+'Q1/s0.smali','iget-object v0, v0, LP1/r;->b:Ljava/lang/String;','const-string v0, "NexumID IPTV"')
+ rep(S+'Q1/s0.smali','"Servidor: "','"Servicio: "')
+ rep(S+'Q1/s0.smali','"Usuario: "','"Vence: "')
+ rep(S+'Q1/s0.smali','iget-object v0, p1, LP1/a;->a:Ljava/lang/String;','invoke-static {p1}, Lcl/nexumid/Priv;->expiry(LP1/a;)Ljava/lang/String;\n\n    move-result-object v0')
+ rep(S+'Q1/w.smali','iget-object v1, p1, LP1/a;->a:Ljava/lang/String;','const-string v1, ""')
+ rep(S+'com/nexumid/iptv/ui/LoginActivity.smali','iget-object v6, v6, LP1/r;->b:Ljava/lang/String;','const-string v6, ""')
+ for f,n in [('T',3),('g0',1),('M',1),('k',1)]:
+  sub(S+'Q1/'+f+'.smali',r'invoke-virtual \{(\w+)\}, Ljava/lang/Throwable;->getMessage\(\)',r'invoke-static {\1}, Lcl/nexumid/Priv;->message(Ljava/lang/Throwable;)',n)
+ sub(S+'O1/h.smali',r'(\.method public static c\(Lh/m;Ljava/lang/String;.*\n    \.locals \d+\n)',r'\1\n    invoke-static/range {p1 .. p1}, Lcl/nexumid/Priv;->scrub(Ljava/lang/String;)Ljava/lang/String;\n\n    move-result-object p1\n')
+ # --- Versión visible (la base decía 2.4.7) ---
+ rep(S+'O1/h.smali','2.4.7 (24)','2.5.1 (28)')
+ for f in ['O1/b','Q1/G0','com/nexumid/iptv/ui/HomeActivity','com/nexumid/iptv/ui/SettingsActivity']:
+  rep(S+f+'.smali','2.4.7','2.5.1')
+ # --- Aspecto: solo degradados y bordes, sin imágenes nuevas ---
+ here=Path(__file__).resolve().parent
+ for x in ['nx_row','nx_pill','glass_card']:
+  shutil.copyfile(here/('res/'+x+'.xml'),root/('res/drawable/'+x+'.xml'))
+ rep('res/layout/item_setting.xml','@drawable/bg_item','@drawable/nx_row')
+ rep('res/layout/item_setting.xml','android:layout_marginBottom="3.0dip" android:minHeight="50.0dip"','android:layout_marginBottom="6.0dip" android:minHeight="54.0dip"')
+ rep('res/layout/item_setting.xml','android:textSize="15.0sp"','android:fontFamily="sans-serif-medium" android:textSize="15.0sp"')
+ rep('res/layout/item_channel.xml','android:textSize="14.0sp"','android:fontFamily="sans-serif-medium" android:textSize="15.0sp"')
+ L='res/layout/live_player_layer.xml'
+ rep(L,'android:textSize="12.0sp" android:textColor="@color/text" android:layout_gravity="bottom|center" android:id="@id/tvStatus" android:background="@drawable/bg_badge" android:paddingTop="4.0dip" android:paddingBottom="4.0dip"','android:fontFamily="sans-serif-medium" android:textSize="13.0sp" android:textColor="@color/text" android:layout_gravity="bottom|center" android:id="@id/tvStatus" android:background="@drawable/nx_pill" android:paddingTop="7.0dip" android:paddingBottom="7.0dip"')
+ rep(L,'android:layout_marginBottom="10.0dip" android:paddingStart="10.0dip" android:paddingEnd="10.0dip"','android:layout_marginBottom="14.0dip" android:paddingStart="18.0dip" android:paddingEnd="18.0dip"')
+ rep(L,'android:indeterminateTint="@color/primary"','android:indeterminateTint="@color/cyan"')

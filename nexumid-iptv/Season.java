@@ -47,6 +47,7 @@ public final class Season implements Application.ActivityLifecycleCallbacks {
    shortSide=Math.max(360,Math.round(b*s));
   }
   app.registerActivityLifecycleCallbacks(new Season());
+  Watch.install(app);
  }
  public void onActivityCreated(Activity a, Bundle b){}
  public void onActivityStarted(Activity a){}
