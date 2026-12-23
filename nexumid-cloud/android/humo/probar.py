@@ -157,6 +157,7 @@ captura("autorizar"); print("REGISTRO:", bool(llave))
 if not llave:
     print("EN PANTALLA:", [(x.get("text"), x.get("checked"), x.get("bounds")) for x in nodos() if x.get("text") or x.get("checkable") == "true"])
     r = [l[19:260] for l in adb("logcat", "-d").splitlines() if "GoLog" in l or "NexumRed" in l or " E AndroidRuntime" in l]
+    print("CAIDA:", "\n".join(l[31:330] for l in adb("logcat", "-b", "crash", "-d").splitlines()[-70:]))
     print("RED:", "\n".join(r[:60] + ["..."] + r[-25:])); sys.exit("La red privada no pidió autorización")
 print(hs("auth", "register", "--user", "casa", "--auth-id", llave)[-300:])
 time.sleep(4); adb("shell", "am", "start", "-n", f"{PKG}/cl.nexumid.cloud.MainActivity"); time.sleep(3)
