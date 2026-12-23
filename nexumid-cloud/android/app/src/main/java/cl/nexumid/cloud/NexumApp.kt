@@ -19,12 +19,12 @@ class NexumApp : Application(), ImageLoaderFactory {
     val almacen by lazy { Almacen(this) }
     val medios by lazy { Medios(this) }
     val base by lazy { Base.crear(this) }
-    val conexion by lazy {
+    val conexion: Conexion by lazy {
         Conexion(this, almacen).also { x -> x.alCambiarRed = { listOf(http, immich.http).forEach { it.connectionPool.evictAll() } } }
     }
-    private val http by lazy { OkHttpClient.Builder().socketFactory(conexion.fabrica).build() }
-    val immich by lazy { Immich(http) { almacen.sesion.value } }
-    val nube by lazy { Nextcloud(http) { almacen.nube.value } }
+    private val http: OkHttpClient by lazy { OkHttpClient.Builder().socketFactory(conexion.fabrica).build() }
+    val immich: Immich by lazy { Immich(http) { almacen.sesion.value } }
+    val nube: Nextcloud by lazy { Nextcloud(http) { almacen.nube.value } }
 
     /** Aumenta cuando una subida termina, para refrescar la carpeta visible. */
     val cambiosNube = MutableStateFlow(0)
