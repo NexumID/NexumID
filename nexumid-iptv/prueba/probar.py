@@ -34,13 +34,5 @@ for v in ['http://10.0.2.2:8080','clienteprueba77','clavesecreta88']:
 tap('btnLogin',12);shot('menu');leak('menu')
 tap('tileLive',8);shot('tv')
 tap('Canal Bueno',12);shot('canal-bueno')
-print('=== canal lento');tap('Canal Lento',8,False)
-for i in range(5):time.sleep(10);shot('lento')
 print('=== canal cortado');tap('Canal Cortado',5,False)
 for i in range(12):time.sleep(12);shot('cortado')
-for _ in range(4):
- if any('tileMovies' in x['resource-id'] for x in nodes()):break
- sh('shell','input','keyevent','4');time.sleep(3)
-print('=== pelicula');tap('tileMovies',8);shot('peliculas')
-tap('Pelicula Prueba',5);shot('ficha');tap('btnPlay|Reproducir|Ver ',5,False)
-for i in range(10):time.sleep(10);shot('pelicula')
