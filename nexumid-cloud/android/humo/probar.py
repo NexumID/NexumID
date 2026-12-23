@@ -129,6 +129,41 @@ v = adb("shell", "dumpsys", "package", PKG); print([l.strip() for l in v.splitli
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/cl.nexumid.cloud.MainActivity")
 buscar("^Conectado$"); tocar(buscar("^Archivos$")); buscar("^informe.pdf$"); captura("actualizada-encima")
 
+# ---------- Conexión integrada: el servidor 192.168.77.6 solo existe dentro de la red privada ----------
+def hs(*a): return subprocess.run(["docker", "exec", "headscale", "headscale", *a], capture_output=True, text=True).stdout
+def bajar(texto, n=8):
+    for _ in range(n):
+        c = [x for x in nodos() if re.search(texto, x.get("text", ""))]
+        if c and centro(c[0])[1] < 2050: return c[0]
+        adb("shell", "input", "swipe", "500", "1500", "500", "900", "400"); time.sleep(1)
+    captura("FALLO"); sys.exit(f"No apareció: {texto}")
+tocar(buscar("^Ajustes$")); tocar(bajar("^Cerrar sesión$")); time.sleep(1); tocar([x for x in nodos() if x.get("text") == "Cerrar sesión"][-1])
+buscar("^Estoy fuera de casa$", 40)
+escribir(0, "192.168.77.6:2283"); escribir(1, "gerardo@nexumid.cl"); escribir(2, "clave123")
+tocar(buscar("^Entrar$")); buscar("No se pudo conectar", 40); captura("fuera-sin-conexion")
+tocar(bajar("^Estoy fuera de casa$")); t = bajar("^Conexión integrada$"); y = centro(t)[1]
+tocar([x for x in nodos() if x.get("checkable") == "true"][-1])
+llave, fin = None, time.time() + 90
+while time.time() < fin and not llave:
+    m = re.findall(r"http://10\.0\.2\.2:8085/register/([\w-]+)", adb("logcat", "-d"))
+    if m: llave = m[-1]
+    time.sleep(2)
+captura("autorizar"); print("REGISTRO:", bool(llave))
+if not llave:
+    print("RED:", "\n".join(l for l in adb("logcat", "-d").splitlines() if "GoLog" in l or "AndroidRuntime" in l)[-4000:]); sys.exit("La red privada no pidió autorización")
+print(hs("auth", "register", "--user", "casa", "--auth-id", llave)[-300:])
+time.sleep(4); adb("shell", "am", "start", "-n", f"{PKG}/cl.nexumid.cloud.MainActivity"); time.sleep(3)
+bajar("Conectada por tu red privada", 20); captura("red-lista")
+for _ in range(4): adb("shell", "input", "swipe", "500", "700", "500", "1700", "300"); time.sleep(0.5)
+tocar(bajar("^Entrar$")); buscar("^Conectado$", 60); time.sleep(4); captura("inicio-desde-fuera")
+tocar([x for x in nodos() if x.get("content-desc") == "Galería"][-1]); buscar("^IMG_0000"); tocar(buscar("^IMG_0001")); tocar(buscar("Descargar original")); time.sleep(5)
+r = subprocess.run(["docker", "logs", "fotos"], capture_output=True, text=True); accesos = r.stdout + r.stderr
+print("POR LA RED PRIVADA:", accesos.count("/thumbnail"), "miniaturas,", accesos.count("/original"), "originales")
+if accesos.count("/thumbnail") < 5 or "/original" not in accesos: captura("FALLO"); sys.exit("Las fotos no pasaron por la red privada")
+# Se reabre desde cero: la autorización debe conservarse
+adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/cl.nexumid.cloud.MainActivity")
+buscar("^Conectado$", 60); captura("fuera-reabierta"); print("RED PRIVADA COMPLETA")
+
 log = adb("logcat", "-d"); open("capturas/logcat.txt", "w").write(log)
 if "FATAL EXCEPTION" in log and PKG in log[log.index("FATAL EXCEPTION"):][:400]: sys.exit("La app se cerró")
 print("PRUEBA COMPLETA")

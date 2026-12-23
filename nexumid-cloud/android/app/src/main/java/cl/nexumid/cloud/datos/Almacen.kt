@@ -57,6 +57,28 @@ class Almacen(contexto: Context) {
         null
     }
 
+    var conexionActivada: Boolean
+        get() = prefs.getBoolean("conexion", false)
+        set(v) { prefs.edit().putBoolean("conexion", v).commit() }
+
+    /** Secretos sueltos cifrados con Keystore. Vacío si no existe o ya no se puede leer. */
+    @Synchronized
+    fun leerSecreto(k: String): String = try {
+        prefs.getString("x_$k", null)?.let { descifrar(it) }.orEmpty()
+    } catch (_: Exception) {
+        ""
+    }
+
+    @Synchronized
+    fun guardarSecreto(k: String, v: String) {
+        prefs.edit().run { if (v.isEmpty()) remove("x_$k") else putString("x_$k", cifrar(v)) }.commit()
+    }
+
+    @Synchronized
+    fun borrarSecretos(prefijo: String) {
+        prefs.edit().apply { prefs.all.keys.filter { it.startsWith("x_$prefijo") }.forEach { remove(it) } }.commit()
+    }
+
     fun ultimoServidor(): String = prefs.getString("servidor", "").orEmpty()
 
     @Synchronized

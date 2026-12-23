@@ -10,3 +10,4 @@ local.properties
 nexumid-diagnostico-*.txt
 .gradle/
 build/
+app/libs/

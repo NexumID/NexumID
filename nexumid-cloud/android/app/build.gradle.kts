@@ -17,7 +17,9 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = (System.getenv("NXC_VERSION_CODE") ?: "1").toInt()
-        versionName = "0.3.0"
+        versionName = "0.4.0"
+        // Solo lo usa la prueba automática con un servidor de control propio
+        buildConfigField("String", "CONTROL", "\"${System.getenv("NXC_CONTROL").orEmpty()}\"")
     }
 
     signingConfigs {
@@ -38,6 +40,7 @@ android {
         }
         release {
             isMinifyEnabled = false
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             if (llave != null) signingConfig = signingConfigs.getByName("oficial")
         }
     }
@@ -48,10 +51,14 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
+    // Comprimidas: la app baja más liviana
+    packaging { jniLibs { useLegacyPackaging = true } }
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 
 dependencies {
+    // Conexión integrada; se genera con puente/compilar.sh
+    implementation(files("libs/puente.aar"))
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")

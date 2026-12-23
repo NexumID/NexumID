@@ -105,6 +105,7 @@ import cl.nexumid.cloud.BuildConfig
 import cl.nexumid.cloud.R
 import cl.nexumid.cloud.datos.EnCola
 import cl.nexumid.cloud.red.Elemento
+import cl.nexumid.cloud.red.Fase
 import cl.nexumid.cloud.red.Filtro
 import cl.nexumid.cloud.red.Perfil
 import coil.compose.AsyncImage
@@ -263,7 +264,51 @@ private fun Entrada(m: Modelo) {
             Spacer(Modifier.height(18.dp))
             BotonMarca(if (ocupado) "Entrando…" else "Entrar", Modifier.fillMaxWidth(), listo, ::ir)
         }
+        var fuera by rememberSaveable { mutableStateOf(false) }
+        if (fuera) {
+            Spacer(Modifier.height(14.dp))
+            ConexionTarjeta(m)
+        } else {
+            TextButton({ fuera = true }) { Text("Estoy fuera de casa") }
+        }
         Spacer(Modifier.height(20.dp))
+    }
+}
+
+@Composable
+private fun ConexionTarjeta(m: Modelo) {
+    val x by m.conexion.estado.collectAsStateWithLifecycle()
+    val contexto = LocalContext.current
+    fun abrir(u: String) = try {
+        contexto.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)))
+    } catch (_: android.content.ActivityNotFoundException) {
+        m.avisar("No hay un navegador instalado para autorizar.")
+    }
+    var esperaAbrir by remember { mutableStateOf(false) }
+    LaunchedEffect(x.pagina, esperaAbrir) {
+        val u = x.pagina
+        if (esperaAbrir && u != null) { esperaAbrir = false; abrir(u) }
+    }
+    Tarjeta("Conexión desde cualquier parte") {
+        Interruptor("Conexión integrada", "Sin otra app de VPN. En casa usa el Wi-Fi directo.", x.activada) { v ->
+            if (v) { esperaAbrir = true; m.conexion.activar() } else { esperaAbrir = false; m.conexion.desactivar(false) }
+        }
+        if (x.activada) {
+            Text(
+                when (x.fase) {
+                    Fase.LISTA -> if (x.directa == true) "Lista. Ahora estás conectado directo." else "Conectada por tu red privada"
+                    Fase.AUTORIZAR -> "Falta autorizar este teléfono"
+                    Fase.INICIANDO -> "Conectando…"
+                    Fase.ERROR -> "No pudo iniciar. ${x.error.orEmpty()}"
+                    Fase.APAGADA -> if (x.directa == true) "En reposo: estás conectado directo." else "En reposo. Se enciende sola cuando hace falta."
+                },
+                Modifier.padding(top = 6.dp), color = if (x.fase == Fase.ERROR) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            x.pagina?.let { u ->
+                Text("Entra con tu cuenta de Tailscale y aprueba. Se hace una sola vez.", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
+                BotonMarca("Autorizar") { abrir(u) }
+            }
+        }
     }
 }
 
@@ -332,7 +377,7 @@ private fun Inicio(m: Modelo, galeria: (Filtro) -> Unit, ir: (Int) -> Unit) {
                     Text("Hola, ${nombre.trim().substringBefore(' ')}", style = MaterialTheme.typography.headlineSmall)
                     Text(
                         when {
-                            e.conexion == Conexion.SIN_CONEXION -> "No encuentro el servidor. ¿Estás en el Wi-Fi de la casa?"
+                            e.conexion == Conexion.SIN_CONEXION -> "No encuentro el servidor. Fuera de casa, activa la conexión en Ajustes."
                             e.conexion == Conexion.SESION_VENCIDA -> "Tu sesión venció. Vuelve a entrar desde Ajustes."
                             av.activo -> "Estoy guardando tus fotos ahora mismo."
                             fallidos > 0 -> "$fallidos archivos no se pudieron respaldar. Revísalos."
@@ -568,6 +613,7 @@ private fun AjustesPantalla(m: Modelo) {
                 OutlinedButton({ dialogo = "salir" }) { Text("Cerrar sesión") }
             }
         }
+        ConexionTarjeta(m)
         if (admin) {
             Tarjeta("Personas") {
                 personas.forEach { p ->

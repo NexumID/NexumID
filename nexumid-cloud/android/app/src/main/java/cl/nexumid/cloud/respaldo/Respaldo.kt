@@ -110,7 +110,7 @@ class Trabajo(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
         }
         // En otra Wi-Fi puede haber otro equipo con la misma IP: se comprueba sin enviar el token
         if (!app.immich.responde()) {
-            avisar("No encuentro el servidor. ¿Estás en el Wi-Fi de la casa?")
+            avisar("No encuentro el servidor. Se reintentará solo.")
             return Result.retry()
         }
         while (true) {

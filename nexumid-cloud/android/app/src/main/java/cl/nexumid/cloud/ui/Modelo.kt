@@ -15,6 +15,7 @@ import cl.nexumid.cloud.red.Conteo
 import cl.nexumid.cloud.red.Direccion
 import cl.nexumid.cloud.red.Elemento
 import cl.nexumid.cloud.red.ErrorServidor
+import cl.nexumid.cloud.red.Fase
 import cl.nexumid.cloud.red.Filtro
 import cl.nexumid.cloud.red.Perfil
 import cl.nexumid.cloud.red.Recuerdo
@@ -33,7 +34,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -65,6 +68,7 @@ class Modelo(aplicacion: Application) : AndroidViewModel(aplicacion) {
     val sesion = app.almacen.sesion
     val ajustes = app.almacen.ajustes
     val avance = Respaldo.avance
+    val conexion get() = app.conexion
 
     val inicio = MutableStateFlow(EstadoInicio())
     val galeria = MutableStateFlow(EstadoGaleria())
@@ -95,7 +99,7 @@ class Modelo(aplicacion: Application) : AndroidViewModel(aplicacion) {
 
     private fun explicar(e: Exception) = when (e) {
         is ErrorServidor, is Direccion.Invalida -> e.message.orEmpty()
-        is IOException -> "No se pudo conectar. Revisa que estés en el Wi-Fi de la casa y que el servidor esté encendido."
+        is IOException -> "No se pudo conectar. Revisa que el servidor esté encendido. Fuera de casa, activa «Conexión desde cualquier parte» en Ajustes."
         else -> "Error inesperado: ${e.javaClass.simpleName}"
     }
 
@@ -134,6 +138,7 @@ class Modelo(aplicacion: Application) : AndroidViewModel(aplicacion) {
             }
             app.almacen.cambiar { it.copy(automatico = false, carpetas = emptySet(), ultimoRespaldo = 0) }
             app.almacen.guardarSesion(null)
+            if (app.conexion.estado.value.activada) app.conexion.desactivar(olvidar = true)
             app.imageLoader.memoryCache?.clear()
             app.imageLoader.diskCache?.clear()
             inicio.value = EstadoInicio()
@@ -321,6 +326,9 @@ class Modelo(aplicacion: Application) : AndroidViewModel(aplicacion) {
     private var cargaArchivos: Job? = null
 
     init {
+        viewModelScope.launch {
+            conexion.estado.map { it.fase == Fase.LISTA }.distinctUntilChanged().collect { if (it && sesion.value != null && inicio.value.conexion != Conexion.CONECTADO) actualizarInicio() }
+        }
         viewModelScope.launch { app.cambiosNube.collect { if (it > 0 && cuentaNube.value != null) listar() } }
     }
 

@@ -23,7 +23,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Motor de la conexión integrada (tsnet, de Tailscale)
+  puente:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: nexumid-cloud/android/puente
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: nexumid-cloud
+      - id: aar
+        uses: actions/cache@v4
+        with:
+          path: nexumid-cloud/android/app/libs/puente.aar
+          key: puente-aar-${{ hashFiles('nexumid-cloud/android/puente/**') }}
+      - uses: actions/setup-go@v5
+        if: steps.aar.outputs.cache-hit != 'true'
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - if: steps.aar.outputs.cache-hit != 'true'
+        run: |
+          if [ ! -e go.sum ]; then go mod tidy; echo "<<<GOMOD"; cat go.mod; echo "===GOSUM"; cat go.sum; echo ">>>FIN"; fi
+          go vet .
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          chmod +x compilar.sh && ./compilar.sh
+          ls -la ../app/libs; unzip -l ../app/libs/puente.aar | tail -8
+      - uses: actions/upload-artifact@v4
+        with:
+          name: puente
+          path: nexumid-cloud/android/app/libs/puente.aar
+          if-no-files-found: error
+          retention-days: 3
+
   compilar:
+    needs: puente
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -41,6 +77,10 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: puente
+          path: nexumid-cloud/android/app/libs
 
       # Conserva la llave de PRUEBAS entre compilaciones para poder actualizar sin
       # desinstalar. No es la llave oficial; si la caché vence, se genera otra.
@@ -86,7 +126,7 @@ jobs:
           fi
           # Segunda compilación, con número mayor, para probar que se instala encima
           cd "$GITHUB_WORKSPACE/nexumid-cloud/android"
-          NXC_VERSION_CODE=$((NXC_VERSION_CODE + 1)) ./gradlew -q assembleDebug --no-daemon
+          NXC_CONTROL=http://10.0.2.2:8085 NXC_VERSION_CODE=$((NXC_VERSION_CODE + 1)) ./gradlew -q assembleDebug --no-daemon
           mkdir -p "$RUNNER_TEMP/siguiente" && cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/siguiente/siguiente.apk"
       - uses: actions/upload-artifact@v4
         with:
@@ -130,6 +170,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - run: sudo apt-get install -y -q python3-pil
+      - name: Red privada de prueba
+        run: bash nexumid-cloud/android/humo/red.sh
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -151,6 +193,7 @@ jobs:
 
   # La app contra Immich y Nextcloud reales, levantados con los mismos Compose del servidor
   integracion:
+    needs: puente
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -166,6 +209,10 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: puente
+          path: nexumid-cloud/android/app/libs
       - name: Levantar servidores
         run: |
           set -e
