@@ -1,4 +1,4 @@
-# App Android NexumID Cloud 0.3.0 (pruebas)
+# App Android NexumID Cloud 0.4.0
 
 Kotlin, Jetpack Compose y Material 3. Android 8.0 o superior. Paquete de pruebas `cl.nexumid.cloud.pruebas`; el oficial será `cl.nexumid.cloud`.
 
@@ -11,11 +11,13 @@ Kotlin, Jetpack Compose y Material 3. Android 8.0 o superior. Paquete de pruebas
 | Archivos: carpetas, subir, bajar, renombrar, mover, copiar, papelera, enlaces con clave | Nextcloud 35.0.4 real, automática |
 | Subida por partes cortada y retomada sin repetir lo enviado | Nextcloud 35.0.4 real, automática |
 | Pantallas, respaldo por carpetas y actualización instalada encima | Emulador Android 14, servidor simulado |
-| Conexión y galería en el Motorola Edge 60 Fusion | Usuario, versión 0.1.0 |
+| Conexión desde cualquier parte integrada: autorizar, entrar, ver y descargar fotos, y reabrir sin volver a autorizar | Emulador Android 14 con una red privada de prueba (Headscale), en un recorrido completo |
+| Conexión y galería en el Motorola Edge 60 Fusion, y acceso con datos móviles usando la app de Tailscale | Usuario |
+| Conexión integrada con la cuenta real de Tailscale, en un teléfono ARM; cambio entre Wi-Fi y datos; gasto de batería | **Sin probar** |
 | Autorización de Nextcloud en el navegador contra el servidor real | **Sin probar** |
 | Ver videos, zoom, pellizco, respaldo automático en segundo plano, subir archivos grandes desde el teléfono | **Sin probar** |
 
-De cuatro recorridos completos en emulador con la 0.3.0, uno no inició el respaldo de fotos a tiempo; no se repitió en los siguientes y su causa no quedó identificada. Conviene observarlo en el teléfono.
+En versiones anteriores, recién concedido el permiso, la app podía mostrar solo una parte de las carpetas. Desde la 0.4.0 vuelve a consultarlas durante unos segundos.
 
 La app usa interfaces que Immich marca como estables. No usa `/timeline` (interna) ni `/uploads` (alfa en la 4.0).
 
@@ -29,6 +31,16 @@ La app usa interfaces que Immich marca como estables. No usa `/timeline` (intern
 ## Diseño
 
 Vidrio sobre negro OLED con Boxi (gráfico original entregado por el usuario, recortado). El desenfoque real del menú requiere Android 12; en versiones anteriores se ve translúcido. Fuente Outfit, licencia OFL. El fondo es fijo y Boxi se anima solo unos segundos, para no gastar batería.
+
+## Conexión desde cualquier parte
+
+`android/puente/` usa `tsnet`, la biblioteca de código abierto de Tailscale (BSD de 3 cláusulas, ver `LICENCIA-TAILSCALE.txt`), empaquetada con gomobile. Funciona dentro de la app y no ocupa la VPN de Android.
+
+- En Wi-Fi, cable o con otra VPN activa se prueba primero el camino directo, confirmando que responda Immich sin enviar credenciales. Con datos móviles se usa la red privada.
+- Se apaga a los 90 segundos fuera de pantalla si no hay transferencias.
+- Las llaves se guardan cifradas con Android Keystore. No se envían registros de uso a Tailscale.
+- El acceso local al motor exige una clave aleatoria y solo permite destinos de red privada.
+- Depende de una cuenta de Tailscale. La autorización de cada teléfono vence a los 180 días, salvo que se desactive su caducidad en la consola.
 
 ## Espacios separados
 
