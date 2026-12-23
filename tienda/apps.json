@@ -7,7 +7,7 @@
       "nombre": "Tienda SBC (actualización)",
       "version": "1.0.18",
       "versionCode": 18,
-      "descripcion": "Nueva versión de la tienda Smart Box Connect: nuevo diseño e ícono, códigos de acceso más seguros, aviso de vencimiento, descargas que se retoman si se corta el internet y la tienda se actualiza sola desde ahora.",
+      "descripcion": "Tienda Smart Box Connect con soporte remoto: pide ayuda desde la tienda, dicta tu código de 6 dígitos y Smart Box Connect entra a tu equipo solo cuando tú lo autorizas. El soporte remoto funciona desde Android 7.",
       "categoria": "Herramientas",
       "plataforma": "todas",
       "paquete": "cl.smartboxconnect.tienda",
@@ -17,7 +17,8 @@
       "tamano": "3.5 MB",
       "sha256": "09292f31bba4d63da1c7dbb9bdb357d1b9c2b8a4fe0cf2f47c4ad7d088a21262",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/sbc-tienda.png?v=243ec7f9",
-      "actualizado": "2026-12-14"
+      "actualizado": "2026-12-14",
+      "novedades": "Nuevo: Soporte remoto desde la misma tienda, sin instalar otra app. Puedes terminarlo cuando quieras."
     },
     {
       "id": "xuper-sbc-premium-vpn",
