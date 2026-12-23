@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/netip"
 	"strings"
@@ -79,6 +80,9 @@ func Iniciar() error {
 		ControlURL: control,
 		Logf:       func(string, ...any) {},
 		UserLogf:   func(string, ...any) {},
+	}
+	if control != "" { // solo en la prueba automática
+		s.Logf, s.UserLogf = log.Printf, log.Printf
 	}
 	if err := s.Start(); err != nil {
 		s.Close()

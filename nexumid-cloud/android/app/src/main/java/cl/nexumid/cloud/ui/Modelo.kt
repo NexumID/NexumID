@@ -92,6 +92,7 @@ class Modelo(aplicacion: Application) : AndroidViewModel(aplicacion) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private var cargaInicio: Job? = null
+    private var cargaCarpetas: Job? = null
     private var cargaGaleria: Job? = null
 
     fun permisos() = app.medios.permisos()
@@ -285,7 +286,14 @@ class Modelo(aplicacion: Application) : AndroidViewModel(aplicacion) {
     fun revisarTelefono() {
         permiso.value = app.medios.puedeLeer()
         ubicacion.value = app.medios.conservaUbicacion()
-        viewModelScope.launch { carpetas.value = app.medios.carpetas() }
+        cargaCarpetas?.cancel()
+        cargaCarpetas = viewModelScope.launch {
+            // Recién concedido el permiso, Android tarda un poco en mostrar todas las fotos
+            for (espera in longArrayOf(0, 1500, 4000, 8000)) {
+                delay(espera)
+                carpetas.value = app.medios.carpetas()
+            }
+        }
     }
 
     fun cambiarAjustes(f: (Ajustes) -> Ajustes) {

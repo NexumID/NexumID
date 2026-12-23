@@ -146,6 +146,7 @@ class Conexion(private val c: Context, private val almacen: Almacen) {
                     delay(if (_estado.value.fase == Fase.LISTA) 5000 else 700)
                 }
             } catch (e: Exception) {
+                android.util.Log.w("NexumRed", "No inició", e)
                 _estado.update { it.copy(fase = Fase.ERROR, error = e.message) }
             } finally {
                 synchronized(candado) { vigia = false }
@@ -157,6 +158,7 @@ class Conexion(private val c: Context, private val almacen: Almacen) {
 
     private fun leerEstado() {
         val j = JSONObject(Puente.estado())
+        if (BuildConfig.CONTROL.isNotEmpty()) android.util.Log.i("NexumRed", j.toString())
         val pagina = j.optString("url").takeIf { u -> u.startsWith("https://login.tailscale.com/") || (BuildConfig.CONTROL.isNotEmpty() && u.startsWith(BuildConfig.CONTROL)) }
         if (BuildConfig.CONTROL.isNotEmpty() && pagina != null && _estado.value.pagina != pagina) android.util.Log.i("NexumRed", pagina)
         val fase = when (j.optString("estado")) {

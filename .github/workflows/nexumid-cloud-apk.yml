@@ -77,6 +77,9 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          # Guarda los complementos también en esta rama: a veces su repositorio no responde
+          cache-read-only: false
       - uses: actions/download-artifact@v4
         with:
           name: puente
@@ -209,6 +212,9 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          # Guarda los complementos también en esta rama: a veces su repositorio no responde
+          cache-read-only: false
       - uses: actions/download-artifact@v4
         with:
           name: puente
