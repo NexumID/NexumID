@@ -17,7 +17,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = (System.getenv("NXC_VERSION_CODE") ?: "1").toInt()
-        versionName = "0.5.0"
+        versionName = "0.5.1"
         // Solo lo usa la prueba automática con un servidor de control propio
         buildConfigField("String", "CONTROL", "\"${System.getenv("NXC_CONTROL").orEmpty()}\"")
     }

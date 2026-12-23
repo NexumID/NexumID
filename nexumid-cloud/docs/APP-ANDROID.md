@@ -1,4 +1,4 @@
-# App Android NexumID Cloud 0.5.0
+# App Android NexumID Cloud 0.5.1
 
 Kotlin, Jetpack Compose y Material 3. Android 8.0 o superior. Paquete de pruebas `cl.nexumid.cloud.pruebas`; el oficial será `cl.nexumid.cloud`.
 
