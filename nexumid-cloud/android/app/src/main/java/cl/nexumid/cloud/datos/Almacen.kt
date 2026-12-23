@@ -4,11 +4,13 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import cl.nexumid.cloud.red.Archivo
 import cl.nexumid.cloud.red.CuentaNube
 import cl.nexumid.cloud.red.Direccion
 import cl.nexumid.cloud.red.Sesion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
 import org.json.JSONObject
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -23,6 +25,8 @@ data class Ajustes(
     val carpetas: Set<String> = emptySet(),
     val oscuro: Boolean = true,
     val ultimoRespaldo: Long = 0,
+    /** Tema de color de este teléfono: true usa el rosa. */
+    val rosa: Boolean = false,
 )
 
 /** Sesión cifrada con una llave de Android Keystore, y preferencias. La clave del usuario nunca se guarda. */
@@ -40,7 +44,8 @@ class Almacen(contexto: Context) {
     @Synchronized
     fun guardarNube(c: CuentaNube?) {
         if (c == null) {
-            prefs.edit().remove("nube").commit()
+            prefs.edit().remove("nube").remove("usados").commit()
+            _usados.value = emptyList()
         } else {
             val j = JSONObject().put("s", c.servidor.toString()).put("u", c.usuario).put("c", c.clave)
             prefs.edit().putString("nube", cifrar(j.toString())).commit()
@@ -55,6 +60,28 @@ class Almacen(contexto: Context) {
         }
     } catch (_: Exception) {
         null
+    }
+
+    private val _usados = MutableStateFlow(leerUsados())
+    /** Últimos archivos abiertos, de más nuevo a más antiguo. Se borran al desconectar la cuenta. */
+    val usados: StateFlow<List<Archivo>> = _usados
+
+    @Synchronized
+    fun cambiarUsados(f: (List<Archivo>) -> List<Archivo>) {
+        val l = f(_usados.value).take(4)
+        val j = JSONArray()
+        l.forEach { j.put(JSONObject().put("r", it.ruta).put("t", it.tamano).put("f", it.modificado).put("m", it.mime).put("i", it.id).put("v", it.conVista)) }
+        prefs.edit().putString("usados", cifrar(j.toString())).apply()
+        _usados.value = l
+    }
+
+    private fun leerUsados(): List<Archivo> = try {
+        val a = JSONArray(prefs.getString("usados", null)?.let { descifrar(it) } ?: "[]")
+        (0 until a.length()).map { a.getJSONObject(it) }.map {
+            Archivo(it.getString("r"), false, it.optLong("t"), it.optLong("f"), if (it.isNull("m")) null else it.getString("m"), if (it.isNull("i")) null else it.getString("i"), it.optBoolean("v"))
+        }
+    } catch (_: Exception) {
+        emptyList()
     }
 
     var conexionActivada: Boolean
@@ -99,14 +126,15 @@ class Almacen(contexto: Context) {
         prefs.edit()
             .putBoolean("automatico", a.automatico).putBoolean("soloWifi", a.soloWifi)
             .putBoolean("soloCargando", a.soloCargando).putStringSet("carpetas", a.carpetas)
-            .putBoolean("oscuro", a.oscuro).putLong("ultimoRespaldo", a.ultimoRespaldo).apply()
+            .putBoolean("oscuro", a.oscuro).putLong("ultimoRespaldo", a.ultimoRespaldo)
+            .putBoolean("rosa", a.rosa).apply()
         _ajustes.value = a
     }
 
     private fun leerAjustes() = Ajustes(
         prefs.getBoolean("automatico", false), prefs.getBoolean("soloWifi", true),
         prefs.getBoolean("soloCargando", false), prefs.getStringSet("carpetas", emptySet()).orEmpty().toSet(),
-        prefs.getBoolean("oscuro", true), prefs.getLong("ultimoRespaldo", 0),
+        prefs.getBoolean("oscuro", true), prefs.getLong("ultimoRespaldo", 0), prefs.getBoolean("rosa", false),
     )
 
     private fun leerSesion(): Sesion? = try {

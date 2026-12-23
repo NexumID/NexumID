@@ -44,6 +44,9 @@ interface ColaDao {
     @Query("SELECT * FROM cola WHERE cuenta = :cuenta AND estado = 'PENDIENTE' ORDER BY creado DESC LIMIT 1")
     suspend fun siguiente(cuenta: String): EnCola?
 
+    @Query("SELECT COUNT(*) FROM cola WHERE cuenta = :cuenta AND estado = 'PENDIENTE'")
+    suspend fun pendientes(cuenta: String): Int
+
     @Query("UPDATE cola SET estado = :estado, intentos = intentos + :suma, error = :error WHERE clave = :clave")
     suspend fun marcar(clave: String, estado: String, suma: Int, error: String?)
 

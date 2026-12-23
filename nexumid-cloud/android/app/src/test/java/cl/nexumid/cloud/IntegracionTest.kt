@@ -81,6 +81,21 @@ class IntegracionTest {
         assertEquals(1, api.conteo().fotos)
         api.recuerdos("2026-12-22")
 
+        // Álbumes: agregar y quitar nunca borra la foto
+        val video = p.elementos.first { it.esVideo }
+        val album = api.crearAlbum(" Playa ", listOf(foto.id))
+        assertEquals("Playa", album.nombre)
+        assertTrue(album.propio)
+        assertTrue(api.agregarAlAlbum(album.id, video.id))
+        assertFalse("Repetida no es error", api.agregarAlAlbum(album.id, video.id))
+        assertEquals(2, api.albumes().single().cantidad)
+        assertNotNull(api.albumes().single().portada)
+        assertEquals(setOf(foto.id, video.id), api.pagina(Filtro.TODO, "", null, album = album.id).elementos.map { it.id }.toSet())
+        api.quitarDelAlbum(album.id, video.id)
+        assertEquals(listOf(foto.id), api.pagina(Filtro.TODO, "", null, album = album.id).elementos.map { it.id })
+        assertEquals(File(dir, "foto.jpg").length(), api.ficha(foto.id).tamano)
+        assertTrue(foto.hora, Regex("\\d\\d:\\d\\d").matches(foto.hora))
+
         // Espacios separados
         api.crearPersona("Pareja", "pareja@nexumid.cl", "inicial-123")
         assertEquals(2, api.personas().size)
@@ -89,12 +104,17 @@ class IntegracionTest {
         assertFalse(api.perfil().admin)
         assertEquals(0, api.pagina(Filtro.TODO, "", null).elementos.size)
         assertTrue(espera<ErrorServidor> { runBlocking { api.original(foto.id) } }.codigo in 400..404)
+        assertEquals("No ve álbumes ajenos", 0, api.albumes().size)
+        assertTrue(espera<ErrorServidor> { runBlocking { api.pagina(Filtro.TODO, "", null, album = album.id) } }.codigo in 400..404)
+        assertTrue(espera<ErrorServidor> { runBlocking { api.ficha(foto.id) } }.codigo in 400..404)
         assertEquals(403, espera<ErrorServidor> { runBlocking { api.personas() } }.codigo)
         api.cambiarClave("inicial-123", "definitiva-456")
         s = api.entrar(url, "pareja@nexumid.cl", "definitiva-456")
         api.salir()
         assertEquals(401, espera<ErrorServidor> { runBlocking { api.perfil() } }.codigo)
         s = admin
+        api.eliminarAlbum(album.id)
+        assertEquals(0, api.albumes().size)
         assertEquals(2, api.pagina(Filtro.TODO, "", null).elementos.size)
     }
 

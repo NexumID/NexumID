@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -140,17 +143,29 @@ private fun Explorador(m: Modelo) {
     var dialogo by remember { mutableStateOf<Dialogo?>(null) }
     var agregar by remember { mutableStateOf(false) }
     val elegir = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) m.subir(it) }
+    val usados by m.usados.collectAsStateWithLifecycle()
+    var busca by rememberSaveable(e.ruta) { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { m.listar() }
     BackHandler(e.ruta.isNotEmpty()) { m.listar(e.ruta.substringBeforeLast('/', "")) }
 
     Box(Modifier.fillMaxSize().statusBarsPadding()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 190.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item(key = "titulo") {
-                Text(if (e.ruta.isEmpty()) "Archivos" else e.ruta.substringAfterLast('/'), Modifier.padding(start = 4.dp), style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (e.ruta.isEmpty()) "Archivos" else e.ruta.substringAfterLast('/'), Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Redondo(if (busca == null) Icons.Filled.Search else Icons.Filled.Close, if (busca == null) "Buscar en esta carpeta" else "Cerrar búsqueda") { busca = if (busca == null) "" else null }
+                }
+                busca?.let { t -> Buscador(t, "Buscar en esta carpeta", Modifier.padding(top = 10.dp)) { busca = it } }
                 if (e.ruta.isNotEmpty()) Camino(e.ruta) { m.listar(it) }
             }
             val vivos = trabajos.filter { !it.estado.isFinished || it.error != null }
-            if (vivos.isNotEmpty()) item(key = "transferencias") { Transferencias(m, vivos) }
+            items(vivos.take(6), key = { it.id.toString() }) { EnCurso(m, it) }
+            if (vivos.size > 6 || vivos.any { it.error != null }) item(key = "transferencias") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (vivos.size > 6) Text("y ${vivos.size - 6} más", Modifier.padding(start = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (vivos.any { it.error != null }) TextButton({ m.limpiarTransferencias() }) { Text("Quitar avisos") }
+                }
+            }
             when {
                 e.error != null -> item(key = "error") {
                     Tarjeta {
@@ -166,8 +181,23 @@ private fun Explorador(m: Modelo) {
                         Text("Toca + para subir algo.", color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                     }
                 }
-                else -> items(e.lista!!, key = { it.ruta }) { a ->
-                    Fila(m, a, Modifier.animateItem()) { dialogo = it }
+                else -> {
+                    val filtro = busca.orEmpty().trim()
+                    val (carpetas, sueltos) = e.lista!!.filter { filtro.isEmpty() || it.nombre.contains(filtro, true) }.partition { it.carpeta }
+                    if (carpetas.isNotEmpty()) item(key = "carpetas") {
+                        LazyRow(Modifier.ignorarMargen(16.dp).padding(vertical = 4.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            itemsIndexed(carpetas, key = { _, c -> c.ruta }) { i, c -> TarjetaCarpeta(m, c, i) { dialogo = it } }
+                        }
+                    }
+                    if (e.ruta.isEmpty() && filtro.isEmpty() && usados.isNotEmpty()) {
+                        item(key = "t-usados") { Subtitulo("Últimos usados") }
+                        items(usados, key = { "u-" + it.ruta }) { a -> Fila(m, a, Modifier) { dialogo = it } }
+                    }
+                    if (sueltos.isNotEmpty()) {
+                        item(key = "t-archivos") { Subtitulo("Archivos sueltos") }
+                        items(sueltos, key = { it.ruta }) { a -> Fila(m, a, Modifier.animateItem()) { dialogo = it } }
+                    }
+                    if (filtro.isNotEmpty() && carpetas.isEmpty() && sueltos.isEmpty()) item(key = "nada") { Text("Nada con ese nombre en esta carpeta.", Modifier.padding(4.dp)) }
                 }
             }
         }
@@ -223,66 +253,88 @@ private fun Camino(ruta: String, ir: (String) -> Unit) {
 }
 
 @Composable
-private fun Fila(m: Modelo, a: Archivo, modifier: Modifier, pedir: (Dialogo) -> Unit) {
+private fun Subtitulo(t: String) = Text(t, Modifier.padding(start = 4.dp, top = 12.dp), style = MaterialTheme.typography.titleLarge)
+
+@Composable
+private fun Opciones(m: Modelo, a: Archivo, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant, pedir: (Dialogo) -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    Row(
-        modifier.fillMaxWidth().vidrio(LocalOscuro.current, RoundedCornerShape(20.dp))
-            .clickable { if (a.carpeta) m.listar(a.ruta) else m.ver(a) }.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(if (a.carpeta) DegradadoMarcaOscuro else androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.surfaceVariant)), Alignment.Center) {
-            if (a.carpeta) {
-                Icon(painterResource(R.drawable.ic_carpeta), "Carpeta", tint = Color.White)
-            } else {
-                Text(a.nombre.substringAfterLast('.', "").take(4).uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (a.conVista && a.id != null) AsyncImage(m.vistaArchivo(a.id), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    Box(modifier) {
+        IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "Opciones de ${a.nombre}", tint = color) }
+        DropdownMenu(menu, { menu = false }) {
+            @Composable
+            fun opcion(t: String, f: () -> Unit) = DropdownMenuItem({ Text(t) }, { menu = false; f() })
+            if (!a.carpeta) {
+                opcion("Abrir") { m.ver(a) }
+                opcion("Descargar") { m.bajar(a) }
             }
-        }
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text(a.nombre, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val fecha = if (a.modificado > 0) DateUtils.getRelativeTimeSpanString(a.modificado).toString() else ""
-            Text(listOf(tamano(a.tamano), fecha).filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Box {
-            IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "Opciones de ${a.nombre}") }
-            DropdownMenu(menu, { menu = false }) {
-                @Composable
-                fun opcion(t: String, f: () -> Unit) = DropdownMenuItem({ Text(t) }, { menu = false; f() })
-                if (!a.carpeta) {
-                    opcion("Abrir") { m.ver(a) }
-                    opcion("Descargar") { m.bajar(a) }
-                }
-                opcion("Compartir enlace") { pedir(Dialogo.Compartir(a)) }
-                opcion("Renombrar") { pedir(Dialogo.Renombrar(a)) }
-                opcion("Mover") { m.tomar(a) }
-                opcion("Copiar") { m.tomar(a, true) }
-                opcion("Eliminar") { pedir(Dialogo.Eliminar(a)) }
-            }
+            opcion("Compartir enlace") { pedir(Dialogo.Compartir(a)) }
+            opcion("Renombrar") { pedir(Dialogo.Renombrar(a)) }
+            opcion("Mover") { m.tomar(a) }
+            opcion("Copiar") { m.tomar(a, true) }
+            opcion("Eliminar") { pedir(Dialogo.Eliminar(a)) }
         }
     }
 }
 
 @Composable
-private fun Transferencias(m: Modelo, lista: List<Transferencia>) {
-    Tarjeta("Transferencias", radio = 24.dp, relleno = 16.dp) {
-        lista.take(6).forEach { t ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
-                    Text((if (t.subida) "Subiendo " else "Descargando ") + t.nombre, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    when {
-                        t.error != null -> Text(t.error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                        t.estado == WorkInfo.State.RUNNING && t.total > 0 -> {
-                            LinearProgressIndicator(progress = { (t.hecho.toFloat() / t.total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp))
-                            Text("${tamano(t.hecho)} de ${tamano(t.total)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        else -> Text("En espera", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                if (!t.estado.isFinished) IconButton({ m.cancelarTransferencia(t) }) { Icon(Icons.Filled.Close, "Cancelar ${t.nombre}") }
-            }
+private fun TarjetaCarpeta(m: Modelo, a: Archivo, i: Int, pedir: (Dialogo) -> Unit) {
+    val colores = LocalPaleta.current.carpetas
+    Box(Modifier.size(136.dp, 134.dp).clip(RoundedCornerShape(28.dp)).background(colores[i % colores.size]).clickable { m.listar(a.ruta) }) {
+        Icon(painterResource(R.drawable.ic_carpeta), null, Modifier.padding(16.dp).size(30.dp), tint = Color.White)
+        Opciones(m, a, Modifier.align(Alignment.TopEnd).padding(4.dp), Color.White, pedir)
+        Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
+            Text(a.nombre, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(tamano(a.tamano), color = Color(0xFFF0F4FA), style = MaterialTheme.typography.bodySmall)
         }
-        if (lista.size > 6) Text("y ${lista.size - 6} más", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (lista.any { it.error != null }) TextButton({ m.limpiarTransferencias() }) { Text("Quitar avisos") }
+    }
+}
+
+private fun colorTipo(extension: String) = when (extension.lowercase()) {
+    "pdf" -> Color(0xFFB3303A)
+    "apk", "aab" -> Color(0xFF14794F)
+    "xls", "xlsx", "csv", "ods" -> Color(0xFF1A6B86)
+    "doc", "docx", "odt", "txt", "md" -> Color(0xFF2A5DB0)
+    "jpg", "jpeg", "png", "webp", "gif", "mp4", "mov", "mkv" -> Color(0xFF7A3E9D)
+    else -> Color(0xFF4A5B73)
+}
+
+@Composable
+private fun Fila(m: Modelo, a: Archivo, modifier: Modifier, pedir: (Dialogo) -> Unit) {
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable { m.ver(a) }.padding(start = 4.dp, top = 5.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val extension = a.nombre.substringAfterLast('.', "").take(4)
+        Box(Modifier.size(50.dp).clip(RoundedCornerShape(16.dp)).background(colorTipo(extension)), Alignment.Center) {
+            Text(extension.uppercase(), style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, softWrap = false)
+            if (a.conVista && a.id != null) AsyncImage(m.vistaArchivo(a.id), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(a.nombre, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val fecha = if (a.modificado > 0) DateUtils.getRelativeTimeSpanString(a.modificado).toString() else ""
+            Text(listOf(tamano(a.tamano), fecha).filter { it.isNotEmpty() }.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Opciones(m, a, pedir = pedir)
+    }
+}
+
+@Composable
+private fun EnCurso(m: Modelo, t: Transferencia) {
+    val corre = t.estado == WorkInfo.State.RUNNING && t.total > 0
+    Tarjeta(radio = 28.dp, relleno = 12.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Anillo(if (corre) t.hecho.toFloat() / t.total else 0f, 52.dp, 6.dp) {
+                Icon(painterResource(if (t.subida) R.drawable.ic_respaldo else R.drawable.ic_descargar), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text((if (t.subida) "Subiendo " else "Descargando ") + t.nombre, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    t.error ?: if (corre) "${tamano(t.hecho)} de ${tamano(t.total)}" else "En espera", style = MaterialTheme.typography.bodySmall,
+                    color = if (t.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (!t.estado.isFinished) IconButton({ m.cancelarTransferencia(t) }) { Icon(Icons.Filled.Close, "Cancelar ${t.nombre}") }
+        }
     }
 }
 

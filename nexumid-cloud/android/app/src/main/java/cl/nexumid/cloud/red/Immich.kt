@@ -38,8 +38,12 @@ data class Elemento(
     val duracionMs: Long?,
     val favorito: Boolean,
     val mime: String?,
+    /** Hora local de la toma, HH:MM */
+    val hora: String = "",
 )
 
+data class Album(val id: String, val nombre: String, val cantidad: Int, val portada: String?, val propio: Boolean)
+data class Ficha(val tamano: Long?, val lugar: String?, val camara: String?, val ancho: Int?, val alto: Int?)
 data class Perfil(val id: String, val nombre: String, val correo: String, val admin: Boolean, val conFoto: Boolean)
 data class Recuerdo(val anio: Int, val elementos: List<Elemento>)
 data class Pagina(val elementos: List<Elemento>, val siguiente: String?)
@@ -157,15 +161,61 @@ class Immich(base: OkHttpClient, private val sesion: () -> Sesion?) {
 
     fun fotoPerfil(id: String) = raiz().ruta("api/users/$id/profile-image").toString()
 
-    suspend fun pagina(filtro: Filtro, texto: String, cursor: String?, cantidad: Int = 200): Pagina {
+    suspend fun pagina(filtro: Filtro, texto: String, cursor: String?, cantidad: Int = 200, album: String? = null): Pagina {
         val r = Request.Builder().url(raiz().ruta("api/search/metadata"))
-            .post(consulta(filtro, texto, cursor, cantidad).cuerpo()).build()
+            .post(consulta(filtro, texto, cursor, cantidad, album).cuerpo()).build()
         return leerPagina(json(r))
     }
 
     suspend fun favorito(id: String, valor: Boolean) {
         json(Request.Builder().url(raiz().ruta("api/assets/$id")).patch(JSONObject().put("isFavorite", valor).cuerpo()).build())
     }
+
+    /** Tamaño, lugar y cámara. Immich los completa un rato después de subir la foto. */
+    suspend fun ficha(id: String): Ficha {
+        val x = json(get("api/assets/$id")).optJSONObject("exifInfo") ?: return Ficha(null, null, null, null, null)
+        fun t(k: String) = if (x.isNull(k)) null else x.optString(k).trim().ifEmpty { null }
+        fun n(k: String) = if (x.isNull(k)) null else x.optInt(k).takeIf { it > 0 }
+        return Ficha(
+            if (x.isNull("fileSizeInByte")) null else x.optLong("fileSizeInByte"),
+            listOfNotNull(t("city"), t("country")).joinToString(", ").ifEmpty { null },
+            listOfNotNull(t("make"), t("model")).joinToString(" ").ifEmpty { null },
+            n("exifImageWidth"), n("exifImageHeight"),
+        )
+    }
+
+    // ---------- Álbumes ----------
+
+    suspend fun albumes(): List<Album> {
+        val a = JSONArray(texto(get("api/albums")))
+        val yo = sesion()?.usuarioId
+        return (0 until a.length()).map { leerAlbum(a.getJSONObject(it), yo) }.sortedBy { it.nombre.lowercase() }
+    }
+
+    suspend fun crearAlbum(nombre: String, fotos: List<String> = emptyList()): Album {
+        val j = JSONObject().put("albumName", nombre.trim()).put("assetIds", JSONArray(fotos))
+        return leerAlbum(json(Request.Builder().url(raiz().ruta("api/albums")).post(j.cuerpo()).build()), sesion()?.usuarioId)
+    }
+
+    /** Devuelve false si la foto ya estaba en el álbum. */
+    suspend fun agregarAlAlbum(album: String, foto: String): Boolean {
+        val r = JSONArray(texto(Request.Builder().url(raiz().ruta("api/albums/$album/assets")).put(ids(foto)).build())).getJSONObject(0)
+        if (r.optBoolean("success")) return true
+        if (r.optString("error") == "duplicate") return false
+        throw ErrorServidor(400, "El servidor no pudo agregar la foto al álbum.")
+    }
+
+    suspend fun quitarDelAlbum(album: String, foto: String) {
+        val r = JSONArray(texto(Request.Builder().url(raiz().ruta("api/albums/$album/assets")).delete(ids(foto)).build())).getJSONObject(0)
+        if (!r.optBoolean("success")) throw ErrorServidor(400, "El servidor no pudo quitar la foto del álbum.")
+    }
+
+    /** Borra solo el álbum: las fotos siguen en la galería. */
+    suspend fun eliminarAlbum(id: String) {
+        texto(Request.Builder().url(raiz().ruta("api/albums/$id")).delete().build())
+    }
+
+    private fun ids(foto: String) = JSONObject().put("ids", JSONArray().put(foto)).cuerpo()
 
     fun miniatura(id: String) = raiz().ruta("api/assets/$id/thumbnail").newBuilder().addQueryParameter("size", "thumbnail").build().toString()
     fun vista(id: String) = raiz().ruta("api/assets/$id/thumbnail").newBuilder().addQueryParameter("size", "preview").build().toString()
@@ -245,7 +295,7 @@ class Immich(base: OkHttpClient, private val sesion: () -> Sesion?) {
         private fun JSONObject.cuerpo() = toString().toRequestBody(JSON)
         private fun HttpUrl.ruta(r: String) = newBuilder().addPathSegments(r).build()
 
-        fun consulta(filtro: Filtro, texto: String, cursor: String?, cantidad: Int = 200): JSONObject {
+        fun consulta(filtro: Filtro, texto: String, cursor: String?, cantidad: Int = 200, album: String? = null): JSONObject {
             val f = JSONObject()
                 .put("visibility", JSONObject().put("eq", "timeline"))
                 .put("trashedAt", JSONObject().put("eq", JSONObject.NULL))
@@ -254,6 +304,7 @@ class Immich(base: OkHttpClient, private val sesion: () -> Sesion?) {
                 Filtro.VIDEOS -> f.put("type", JSONObject().put("eq", "VIDEO"))
                 Filtro.FAVORITOS -> f.put("isFavorite", JSONObject().put("eq", true))
             }
+            if (album != null) f.put("albumIds", JSONObject().put("any", JSONArray().put(album)))
             if (texto.isNotBlank()) f.put("originalFileName", JSONObject().put("like", texto.trim()))
             val j = JSONObject()
                 .put("filter", f)
@@ -278,6 +329,14 @@ class Immich(base: OkHttpClient, private val sesion: () -> Sesion?) {
             duracionMs = if (e.isNull("duration")) null else e.getLong("duration"),
             favorito = e.optBoolean("isFavorite"),
             mime = if (e.isNull("originalMimeType")) null else e.getString("originalMimeType"),
+            hora = e.getString("localDateTime").drop(11).take(5),
+        )
+
+        fun leerAlbum(j: JSONObject, yo: String?) = Album(
+            j.getString("id"), j.getString("albumName"), j.optInt("assetCount"),
+            if (j.isNull("albumThumbnailAssetId")) null else j.getString("albumThumbnailAssetId"),
+            // Immich pone siempre primero a quien creó el álbum
+            j.optJSONArray("albumUsers")?.optJSONObject(0)?.optJSONObject("user")?.optString("id") == yo,
         )
 
         private fun leerPerfil(j: JSONObject) = Perfil(

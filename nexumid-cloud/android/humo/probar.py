@@ -42,6 +42,12 @@ def buscar(texto, espera=25, clase=None):
 def centro(x):
     a, b, c, d = map(int, re.findall(r"\d+", x.get("bounds"))); return (a + c) // 2, (b + d) // 2
 def tocar(x): adb("shell", "input", "tap", *map(str, centro(x))); time.sleep(1.5)
+def bajar(texto, n=8):
+    for _ in range(n):
+        c = [x for x in nodos() if re.search(texto, x.get("text", ""))]
+        if c and centro(c[0])[1] < 2050: return c[0]
+        adb("shell", "input", "swipe", "500", "1500", "500", "900", "400"); time.sleep(1)
+    captura("FALLO"); sys.exit(f"No apareció: {texto}")
 
 for i in range(3):
     Image.effect_noise((900, 700), 60 + i).convert("RGB").save(f"/tmp/p{i}.jpg")
@@ -83,11 +89,20 @@ escribir(2, "clave123")
 tocar(buscar("^Entrar$")); buscar("^Conectado$"); time.sleep(3); captura("inicio")
 adb("shell", "input", "swipe", "500", "1700", "500", "600", "500"); time.sleep(2); captura("inicio-abajo")
 
-tocar([x for x in nodos() if x.get("content-desc") == "Galería"][-1]); buscar("^IMG_0000"); time.sleep(3); captura("galeria")
-tocar(buscar("^IMG_0001")); buscar("Descargar original"); time.sleep(2); captura("foto")
+tocar(buscar("^Galería$")); buscar("^IMG_0000"); time.sleep(3); captura("galeria")
+tocar(buscar("^IMG_0001")); buscar("Descargar original"); buscar("Rancagua, Chile"); captura("foto")
+tocar(buscar("^Información$")); buscar("Motorola Edge 60"); captura("informacion"); tocar(buscar("^Cerrar$"))
+tocar(buscar("^Agregar a un álbum$")); tocar(buscar("^Nuevo álbum$")); escribir(0, "Playa"); tocar(buscar("^Crear álbum$")); time.sleep(6)
 tocar(buscar("Descargar original")); time.sleep(4); captura("descarga")
 if "IMG_0001" not in adb("shell", "ls", "/sdcard/Download/NexumID\\ Cloud/"): sys.exit("La descarga no quedó guardada")
-tocar(buscar("^Volver$")); tocar(buscar("^Favoritos$")); time.sleep(3); captura("favoritos")
+tocar(buscar("^Compartir original$")); time.sleep(5); captura("compartir")
+foco = [l for l in adb("shell", "dumpsys", "window").splitlines() if "mCurrentFocus" in l]; print("COMPARTIR:", foco)
+if not any("hooser" in l or "esolver" in l for l in foco): sys.exit("No se abrió el menú de compartir")
+adb("shell", "input", "keyevent", "4"); time.sleep(2)
+tocar(buscar("^Volver$")); tocar(buscar("^Álbumes$")); tocar(buscar("^Playa$")); buscar("^Eliminar álbum$"); buscar("^IMG_0001"); captura("album")
+if [x for x in nodos() if re.search("^IMG_0000", x.get("content-desc", ""))]: sys.exit("El álbum muestra fotos que no son suyas")
+tocar(buscar("^Volver a los álbumes$")); buscar("^Nuevo álbum$"); captura("albumes")
+tocar(buscar("^Favoritos$")); time.sleep(3); captura("favoritos")
 tocar(buscar("^Archivos$")); buscar("^Conectar$"); captura("archivos-conectar")
 escribir(0, "10.0.2.2:2283")
 tocar(buscar("^Conectar$")); time.sleep(8)
@@ -99,12 +114,7 @@ for _ in range(4):
     b = [x for x in nodos() if re.search("permission_allow(_all)?_button$|permission_allow_all_button", x.get("resource-id", ""))]
     if not b: break
     tocar(b[0])
-buscar("Carpetas del teléfono"); captura("respaldos")
-for _ in range(6):
-    c = [x for x in nodos() if x.get("text") == "Camera"]
-    if c: break
-    adb("shell", "input", "swipe", "500", "1500", "500", "700", "400"); time.sleep(1)
-tocar(buscar("^Camera$")); captura("carpeta-elegida")
+time.sleep(3); captura("respaldos"); bajar("Carpetas del teléfono"); tocar(bajar("^Camera$")); captura("carpeta-elegida")
 adb("shell", "input", "swipe", "500", "600", "500", "1800", "300"); time.sleep(1)
 adb("shell", "input", "swipe", "500", "600", "500", "1800", "300"); time.sleep(1)
 tocar(buscar("^Respaldar ahora$")); captura("respaldando")
@@ -121,13 +131,18 @@ if len(e["subidos"]) != 3 or e["fallas"]:
     print("TRABAJOS:", "\n".join(l for l in adb("logcat", "-d").splitlines() if "WM-" in l or "AndroidRuntime" in l or "nexumid" in l)[-5000:])
     print("JOBS:", "\n".join(l.strip() for l in adb("shell", "dumpsys", "jobscheduler", PKG).splitlines() if "constraints" in l or "Ready" in l or "JOB #" in l)[:2500])
     sys.exit("El respaldo no subió los 3 archivos íntegros")
-buscar("^3 respaldados · 0 en espera · 0 con error"); captura("respaldo-completo")
-tocar(buscar("^Ajustes$")); buscar("^Personas$"); captura("ajustes")
-tocar(buscar("^Agregar persona$")); buscar("^Crear cuenta$")
+buscar("^3 respaldados, 0 en espera, 0 con error"); buscar("^Todo a salvo$"); captura("respaldo-completo")
+tocar(buscar("^Ajustes$")); buscar("^Elige tu tema$"); captura("ajustes")
+def color(): 
+    captura("tema"); im = Image.open(f"capturas/{n:02d}-tema.png").convert("RGB"); return im.getpixel((im.width - 6, 400))
+azul = color(); tocar(buscar("^Rosa$")); time.sleep(2); rosa = color(); print("TEMA:", azul, rosa)
+if not (azul[2] > azul[0] and rosa[0] > rosa[2]): sys.exit("El tema no cambió de color")
+bajar("^Personas$"); tocar(bajar("^Agregar persona$")); buscar("^Crear cuenta$")
 for i, valor in enumerate(["Pareja", "pareja@nexumid.cl", "inicial123"]): escribir(i, valor)
 captura("agregar-persona"); tocar(buscar("^Crear cuenta$")); buscar("^pareja@nexumid.cl$"); captura("persona-creada")
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/cl.nexumid.cloud.MainActivity")
-buscar("^Conectado$"); captura("reabierta-con-sesion")
+buscar("^Conectado$"); time.sleep(3); captura("reabierta-rosa")
+if color()[0] <= color()[2]: sys.exit("El tema rosa no se conservó al reabrir")
 
 print("ACTUALIZACION:", adb("install", "-r", sys.argv[2]).strip())
 v = adb("shell", "dumpsys", "package", PKG); print([l.strip() for l in v.splitlines() if "versionCode" in l])
@@ -136,15 +151,9 @@ buscar("^Conectado$"); tocar(buscar("^Archivos$")); buscar("^informe.pdf$"); cap
 
 # ---------- Conexión integrada: el servidor 192.168.77.6 solo existe dentro de la red privada ----------
 def hs(*a): return subprocess.run(["docker", "exec", "headscale", "headscale", *a], capture_output=True, text=True).stdout
-def bajar(texto, n=8):
-    for _ in range(n):
-        c = [x for x in nodos() if re.search(texto, x.get("text", ""))]
-        if c and centro(c[0])[1] < 2050: return c[0]
-        adb("shell", "input", "swipe", "500", "1500", "500", "900", "400"); time.sleep(1)
-    captura("FALLO"); sys.exit(f"No apareció: {texto}")
 tocar(buscar("^Ajustes$")); tocar(bajar("^Cerrar sesión$")); time.sleep(1); tocar([x for x in nodos() if x.get("text") == "Cerrar sesión"][-1])
 buscar("^Estoy fuera de casa$", 40)
-escribir(0, "192.168.77.6:2283"); escribir(1, "gerardo@nexumid.cl"); escribir(2, "clave123")
+tocar(bajar("^Cambiar servidor$")); escribir(0, "192.168.77.6:2283"); escribir(1, "gerardo@nexumid.cl"); escribir(2, "clave123")
 tocar(buscar("^Entrar$")); buscar("No se pudo conectar", 40); captura("fuera-sin-conexion")
 tocar(bajar("^Estoy fuera de casa$")); t = bajar("^Conexión integrada$"); y = centro(t)[1]
 tocar([x for x in nodos() if x.get("checkable") == "true"][-1])
@@ -164,7 +173,7 @@ time.sleep(4); adb("shell", "am", "start", "-n", f"{PKG}/cl.nexumid.cloud.MainAc
 bajar("Conectada por tu red privada", 20); captura("red-lista")
 for _ in range(4): adb("shell", "input", "swipe", "500", "700", "500", "1700", "300"); time.sleep(0.5)
 tocar(bajar("^Entrar$")); buscar("^Conectado$", 60); time.sleep(4); captura("inicio-desde-fuera")
-tocar([x for x in nodos() if x.get("content-desc") == "Galería"][-1]); buscar("^IMG_0000"); tocar(buscar("^IMG_0001")); tocar(buscar("Descargar original")); time.sleep(5)
+tocar(buscar("^Galería$")); buscar("^IMG_0000"); tocar(buscar("^IMG_0001")); tocar(buscar("Descargar original")); time.sleep(5)
 r = subprocess.run(["docker", "logs", "fotos"], capture_output=True, text=True); accesos = r.stdout + r.stderr
 print("POR LA RED PRIVADA:", accesos.count("/thumbnail"), "miniaturas,", accesos.count("/original"), "originales")
 if accesos.count("/thumbnail") < 5 or "/original" not in accesos: captura("FALLO"); sys.exit("Las fotos no pasaron por la red privada")

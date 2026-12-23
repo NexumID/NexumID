@@ -7,6 +7,7 @@ subidos = {}
 fallas = []
 personas = []
 carpetas = ['Proyectos']
+albumes = []
 
 def foto(i, lado):
     im = Image.new("RGB", (lado, lado * 3 // 4), ((i * 53) % 200 + 30, (i * 97) % 200 + 30, 200))
@@ -62,8 +63,23 @@ class M(BaseHTTPRequestHandler):
             if j["isAdmin"] or len(j["password"]) < 8: fallas.append("cuenta mal creada")
             personas.append({"id": "u2", "name": j["name"], "email": j["email"], "isAdmin": False, "profileImagePath": ""}); return self.enviar(201, personas[-1])
         if r == "/api/memories": return self.enviar(200, [{"type": "on_this_day", "data": {"year": 2024}, "assets": [activo(20), activo(21)]}])
+        def album(a): return {"id": a["id"], "albumName": a["n"], "assetCount": len(a["f"]), "albumThumbnailAssetId": a["f"][0] if a["f"] else None, "albumUsers": [{"user": yo, "role": "owner"}]}
+        if r == "/api/albums" and m == "GET": return self.enviar(200, [album(a) for a in albumes])
+        if r == "/api/albums":
+            j = json.loads(c); albumes.append({"id": f"a{len(albumes)}", "n": j["albumName"], "f": j["assetIds"]}); return self.enviar(201, album(albumes[-1]))
+        x = re.match(r"/api/albums/(a\d+)(/assets)?$", r)
+        if x:
+            a = next(a for a in albumes if a["id"] == x[1])
+            if not x[2]: albumes.remove(a); return self.enviar(204, b"")
+            i = json.loads(c)["ids"][0]
+            if m == "PUT" and i in a["f"]: return self.enviar(200, [{"id": i, "success": False, "error": "duplicate"}])
+            a["f"].append(i) if m == "PUT" else a["f"].remove(i)
+            return self.enviar(200, [{"id": i, "success": True}])
+        x = re.match(r"/api/assets/([0-9a-f-]{36})$", r)
+        if x and m == "GET": return self.enviar(200, {**activo(int(x[1][-12:])), "exifInfo": {"city": "Rancagua", "country": "Chile", "fileSizeInByte": 2400000, "make": "Motorola", "model": "Edge 60", "exifImageWidth": 4000, "exifImageHeight": 3000}})
         if r == "/api/search/metadata":
             f = json.loads(c)["filter"]; l = [activo(i) for i in range(40)]
+            if "albumIds" in f: l = [a for a in l if a["id"] in next(b for b in albumes if b["id"] == f["albumIds"]["any"][0])["f"]]
             if "type" in f: l = [a for a in l if a["type"] == f["type"]["eq"]]
             if "isFavorite" in f: l = [a for a in l if a["isFavorite"]]
             if "originalFileName" in f: l = [a for a in l if f["originalFileName"]["like"].lower() in a["originalFileName"].lower()]
@@ -83,6 +99,6 @@ class M(BaseHTTPRequestHandler):
         if x: return self.enviar(200, foto(int(x[1]), 1200 if "preview" in self.path or x[2] == "original" else 250), "image/jpeg")
         if r == "/api/estado": return self.enviar(200, {"subidos": list(subidos.values()), "fallas": fallas})
         return self.enviar(404, {"message": "no simulado"})
-    do_GET = do_POST = do_PATCH = do_PROPFIND = do_MKCOL = todo
+    do_GET = do_POST = do_PATCH = do_PUT = do_DELETE = do_PROPFIND = do_MKCOL = todo
 
 ThreadingHTTPServer(("0.0.0.0", int(sys.argv[1])), M).serve_forever()

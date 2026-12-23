@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
                 val barra = if (a.oscuro) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.BLACK)
                 enableEdgeToEdge(barra, barra)
             }
-            Tema(a.oscuro) { Raiz(modelo) }
+            Tema(a.oscuro, a.rosa) { Raiz(modelo) }
         }
     }
 }

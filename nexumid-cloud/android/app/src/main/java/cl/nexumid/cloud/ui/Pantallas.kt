@@ -1,80 +1,29 @@
 package cl.nexumid.cloud.ui
 
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -91,14 +40,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cl.nexumid.cloud.BuildConfig
@@ -114,13 +63,15 @@ import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.delay
 import java.time.LocalDate
+import java.util.Locale
 
 private class Destino(val nombre: String, val icono: Int)
 
 private val destinos = listOf(
     Destino("Inicio", R.drawable.ic_inicio), Destino("Galería", R.drawable.ic_galeria), Destino("Archivos", R.drawable.ic_carpeta),
-    Destino("Respaldos", R.drawable.ic_mono), Destino("Ajustes", R.drawable.ic_ajustes),
+    Destino("Respaldos", R.drawable.ic_respaldo), Destino("Ajustes", R.drawable.ic_ajustes),
 )
 
 @Composable
@@ -131,6 +82,16 @@ fun Raiz(m: Modelo) {
     val avisos = remember { SnackbarHostState() }
     val vidrio = remember { HazeState() }
     LaunchedEffect(Unit) { m.mensajes.collect { avisos.showSnackbar(it) } }
+    val contexto = LocalContext.current
+    val porCompartir by m.compartirFoto.collectAsStateWithLifecycle()
+    LaunchedEffect(porCompartir) {
+        val (f, mime) = porCompartir ?: return@LaunchedEffect
+        m.compartirFoto.value = null
+        val uri = FileProvider.getUriForFile(contexto, contexto.packageName + ".archivos", f)
+        val envio = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        envio.clipData = ClipData.newRawUri(f.name, uri)
+        contexto.startActivity(Intent.createChooser(envio, null))
+    }
 
     Box(Modifier.fillMaxSize()) {
         if (sesion == null) {
@@ -148,7 +109,7 @@ fun Raiz(m: Modelo) {
                     },
                 ) { p ->
                     when (p) {
-                        0 -> Inicio(m, { f -> m.abrirGaleria(f, ""); pestana = 1 }, { pestana = it })
+                        0 -> Inicio(m, { f -> m.abrirGaleria(f, "", album = null); pestana = 1 }, { pestana = it })
                         1 -> Galeria(m)
                         2 -> ArchivosPantalla(m)
                         3 -> Respaldos(m)
@@ -164,44 +125,47 @@ fun Raiz(m: Modelo) {
             if (visor != null) ultimo.value = visor
             ultimo.value?.let { (lista, id) -> Visor(m, lista, id) { m.visor.value = null } }
         }
-        SnackbarHost(avisos, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp))
+        SnackbarHost(avisos, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (visor != null) 200.dp else 104.dp))
     }
 }
 
 @Composable
 private fun Menu(actual: Int, vidrio: HazeState, modifier: Modifier, ir: (Int) -> Unit) {
     val oscuro = LocalOscuro.current
-    val forma = RoundedCornerShape(34.dp)
+    val forma = RoundedCornerShape(36.dp)
     val estilo = HazeStyle(
         backgroundColor = MaterialTheme.colorScheme.background,
-        tints = listOf(HazeTint(if (oscuro) Color(0x8C07101F) else Color(0xA6FFFFFF))),
+        tints = listOf(HazeTint(MaterialTheme.colorScheme.surface.copy(alpha = if (oscuro) 0.62f else 0.70f))),
         blurRadius = 26.dp, noiseFactor = 0.04f,
     )
     Row(
-        modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp).widthIn(max = 480.dp).fillMaxWidth()
-            .clip(forma).hazeEffect(vidrio, estilo).vidrio(oscuro, forma).padding(7.dp),
-        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+        modifier.navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp).widthIn(max = 480.dp).fillMaxWidth()
+            .clip(forma).hazeEffect(vidrio, estilo).vidrio(oscuro, forma).padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         destinos.forEachIndexed { i, d ->
             val activo = i == actual
-            Row(
-                Modifier.height(54.dp).clip(RoundedCornerShape(27.dp))
-                    .then(if (activo) Modifier.background(DegradadoMarcaOscuro) else Modifier)
-                    .selectable(activo, role = Role.Tab) { ir(i) }
-                    .animateContentSize(spring(dampingRatio = 0.8f, stiffness = 380f))
-                    .padding(horizontal = if (activo) 18.dp else 15.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(30.dp)).selectable(activo, role = Role.Tab) { ir(i) },
+                Arrangement.Center, Alignment.CenterHorizontally,
             ) {
-                Icon(painterResource(d.icono), if (activo) null else d.nombre, Modifier.size(24.dp), tint = if (activo) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
-                if (activo) Text(d.nombre, Modifier.padding(start = 8.dp), color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Icon(painterResource(d.icono), null, Modifier.size(25.dp), tint = if (activo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                // Tamaño fijo: con letra muy grande en el sistema, los cinco nombres no cabrían
+                val letra = with(LocalDensity.current) { 11.5.dp.toSp() }
+                Text(
+                    d.nombre, Modifier.padding(top = 3.dp), fontSize = letra, maxLines = 1, softWrap = false,
+                    fontWeight = if (activo) FontWeight.Bold else FontWeight.Normal, style = MaterialTheme.typography.labelSmall,
+                    color = if (activo) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
 }
 
-/** Boxi flota unos segundos al aparecer y luego descansa, para no gastar batería. */
+/** El personaje del tema (Boxi o su novia) flota unos segundos al aparecer y luego descansa, para no gastar batería. */
 @Composable
 fun Boxi(alto: Dp, modifier: Modifier = Modifier, completo: Boolean = false) {
+    val paleta = LocalPaleta.current
     val y = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         repeat(3) {
@@ -210,14 +174,15 @@ fun Boxi(alto: Dp, modifier: Modifier = Modifier, completo: Boolean = false) {
         }
     }
     Image(
-        painterResource(if (completo) R.drawable.boxi_completo else R.drawable.boxi_busto), "Boxi",
+        painterResource(if (completo) paleta.completo else paleta.busto), paleta.personaje,
         modifier.height(alto).graphicsLayer { translationY = y.value * 8.dp.toPx() }, contentScale = ContentScale.Fit,
     )
 }
 
 @Composable
 private fun Avatar(m: Modelo, p: Perfil?, nombre: String, lado: Dp) {
-    Box(Modifier.size(lado).clip(CircleShape).background(DegradadoMarcaOscuro), Alignment.Center) {
+    val paleta = LocalPaleta.current
+    Box(Modifier.size(lado).border(2.5.dp, paleta.marca, CircleShape).padding(2.dp).clip(CircleShape).background(paleta.foco), Alignment.Center) {
         Text(nombre.trim().take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = (lado.value * 0.42f).sp)
         if (p?.conFoto == true) AsyncImage(m.api.fotoPerfil(p.id), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
@@ -226,6 +191,7 @@ private fun Avatar(m: Modelo, p: Perfil?, nombre: String, lado: Dp) {
 @Composable
 private fun Entrada(m: Modelo) {
     var servidor by rememberSaveable { mutableStateOf(m.ultimoServidor()) }
+    var cambiarServidor by rememberSaveable { mutableStateOf(servidor.isBlank()) }
     var correo by rememberSaveable { mutableStateOf("") }
     var clave by remember { mutableStateOf("") }
     val ocupado by m.entrando.collectAsStateWithLifecycle()
@@ -234,35 +200,45 @@ private fun Entrada(m: Modelo) {
     fun ir() { if (listo) m.entrar(servidor, correo, clave) }
 
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp),
+        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         // Con el teclado abierto Boxi cede su espacio al formulario
         val escribiendo = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-        AnimatedVisibility(!escribiendo) { Boxi(250.dp) }
-        Marca(34.sp)
-        Text("by Smartboxconnect", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, bottom = 18.dp))
-        Tarjeta(modifier = Modifier.widthIn(max = 460.dp)) {
-            val forma = RoundedCornerShape(18.dp)
-            OutlinedTextField(
-                servidor, { servidor = it }, Modifier.fillMaxWidth(), label = { Text("Servidor") }, placeholder = { Text("192.168.1.6:2283") },
-                singleLine = true, shape = forma, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
-            )
-            Spacer(Modifier.height(8.dp))
+        AnimatedVisibility(!escribiendo) { Boxi(300.dp) }
+        Marca(36.sp)
+        Text("by Smartboxconnect", Modifier.padding(top = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Tus fotos y archivos, en tu propia casa.", Modifier.padding(top = 4.dp, bottom = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Column(Modifier.widthIn(max = 460.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+            val forma = RoundedCornerShape(20.dp)
+            if (cambiarServidor) {
+                OutlinedTextField(
+                    servidor, { servidor = it }, Modifier.fillMaxWidth(), label = { Text("Servidor") }, placeholder = { Text("192.168.1.6:2283") },
+                    singleLine = true, shape = forma, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+                )
+            }
             OutlinedTextField(
                 correo, { correo = it }, Modifier.fillMaxWidth(), label = { Text("Correo") }, singleLine = true, shape = forma,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
             )
-            Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 clave, { clave = it }, Modifier.fillMaxWidth(), label = { Text("Clave") }, singleLine = true, shape = forma,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { ir() }),
             )
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 12.dp)) }
-            Spacer(Modifier.height(18.dp))
-            BotonMarca(if (ocupado) "Entrando…" else "Entrar", Modifier.fillMaxWidth(), listo, ::ir)
+            error?.let { Text(it, Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.error) }
+            BotonMarca(if (ocupado) "Entrando…" else "Entrar", Modifier.fillMaxWidth().padding(top = 8.dp), listo, ::ir)
+            if (!cambiarServidor) {
+                val responde by produceState<Boolean?>(null) {
+                    while (true) { value = m.servidorResponde(); delay(if (value == true) 60_000 else 6_000) }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Punto(when (responde) { null -> MaterialTheme.colorScheme.outline; true -> Verde; false -> MaterialTheme.colorScheme.error })
+                    Text(when (responde) { null -> "Buscando el servidor…"; true -> "Servidor de la casa encontrado"; false -> "No encuentro el servidor" }, Modifier.padding(start = 8.dp))
+                    TextButton({ cambiarServidor = true }) { Text("Cambiar servidor") }
+                }
+            }
         }
         var fuera by rememberSaveable { mutableStateOf(false) }
         if (fuera) {
@@ -276,7 +252,25 @@ private fun Entrada(m: Modelo) {
 }
 
 @Composable
-private fun ConexionTarjeta(m: Modelo) {
+private fun Punto(color: Color) = Box(Modifier.size(9.dp).clip(CircleShape).background(color))
+
+/** La casa y el mundo unidos: se muestra solo cuando la conexión funciona. */
+@Composable
+private fun Enlace() {
+    val paleta = LocalPaleta.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), Arrangement.Center, Alignment.CenterVertically) {
+        @Composable
+        fun nodo(icono: Int) = Box(Modifier.size(54.dp).border(2.5.dp, paleta.marca, CircleShape).padding(2.dp).clip(CircleShape).background(paleta.foco), Alignment.Center) {
+            Icon(painterResource(icono), null, Modifier.size(26.dp), tint = Color.White)
+        }
+        nodo(R.drawable.ic_inicio)
+        Box(Modifier.size(110.dp, 3.dp).background(paleta.marca))
+        nodo(R.drawable.ic_mundo)
+    }
+}
+
+@Composable
+fun ConexionTarjeta(m: Modelo) {
     val x by m.conexion.estado.collectAsStateWithLifecycle()
     val contexto = LocalContext.current
     fun abrir(u: String) = try {
@@ -290,6 +284,7 @@ private fun ConexionTarjeta(m: Modelo) {
         if (esperaAbrir && u != null) { esperaAbrir = false; abrir(u) }
     }
     Tarjeta("Conexión desde cualquier parte") {
+        if (x.activada && (x.fase == Fase.LISTA || x.directa == true)) Enlace()
         Interruptor("Conexión integrada", "Sin otra app de VPN. En casa usa el Wi-Fi directo.", x.activada) { v ->
             if (v) { esperaAbrir = true; m.conexion.activar() } else { esperaAbrir = false; m.conexion.desactivar(false) }
         }
@@ -333,21 +328,26 @@ fun Pagina(titulo: String?, contenido: @Composable () -> Unit) {
 }
 
 private fun hace(ms: Long): String =
-    if (ms == 0L) "todavía ninguno" else DateUtils.getRelativeTimeSpanString(ms, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+    if (ms == 0L) "todavía ninguno" else DateUtils.getRelativeTimeSpanString(ms, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString().replaceFirstChar { it.lowercase() }
+
+private fun miles(n: Int) = "%,d".format(Locale("es", "CL"), n)
 
 @Composable
-private fun Anillo(parte: Float, lado: Dp, contenido: @Composable () -> Unit) {
-    val v by animateFloatAsState(parte.coerceIn(0f, 1f), tween(1100, easing = FastOutSlowInEasing), label = "anillo")
-    val pista = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.10f)
+fun Anillo(parte: Float, lado: Dp, grosor: Dp, contenido: @Composable () -> Unit) {
+    val v by animateFloatAsState(parte.coerceIn(0f, 1f), tween(700, easing = FastOutSlowInEasing), label = "anillo")
+    val pista = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f)
+    val marca = DegradadoMarca
     Box(Modifier.size(lado), Alignment.Center) {
-        Canvas(Modifier.fillMaxSize().padding(6.dp)) {
-            val trazo = Stroke(10.dp.toPx(), cap = StrokeCap.Round)
+        Canvas(Modifier.fillMaxSize().padding(grosor / 2)) {
+            val trazo = Stroke(grosor.toPx(), cap = StrokeCap.Round)
             drawArc(pista, 0f, 360f, false, style = trazo)
-            if (v > 0f) drawArc(DegradadoMarca, -90f, (360f * v).coerceAtLeast(2f), false, style = trazo)
+            if (v > 0f) drawArc(marca, -90f, (360f * v).coerceAtLeast(2f), false, style = trazo)
         }
         contenido()
     }
 }
+
+private class Momento(val titulo: String, val detalle: String, val fotos: List<Elemento>, val foto: Elemento)
 
 @Composable
 private fun Inicio(m: Modelo, galeria: (Filtro) -> Unit, ir: (Int) -> Unit) {
@@ -363,128 +363,139 @@ private fun Inicio(m: Modelo, galeria: (Filtro) -> Unit, ir: (Int) -> Unit) {
     val pendientes = conteo.firstOrNull { it.estado == EnCola.PENDIENTE }?.cantidad ?: 0
     val fallidos = conteo.firstOrNull { it.estado == EnCola.ERROR }?.cantidad ?: 0
     val nombre = s?.nombre.orEmpty()
+    val momentos = remember(e.recuerdos, e.recientes) {
+        e.recuerdos.map { r ->
+            val n = LocalDate.now().year - r.anio
+            Momento(if (n == 1) "Hace un año, un día como hoy" else "Hace $n años, un día como hoy", (if (r.elementos.size == 1) "1 foto" else "${r.elementos.size} fotos") + " de ${r.anio}", r.elementos, r.elementos.first())
+        }.ifEmpty { e.recientes.take(1).map { Momento("Tu foto más reciente", titulo(it.dia), e.recientes, it) } }
+    }
 
     Pagina(null) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Marca(24.sp, Modifier.weight(1f))
-            Box(Modifier.clip(CircleShape).clickable(onClickLabel = "Abrir ajustes") { ir(4) }) { Avatar(m, e.perfil, nombre, 46.dp) }
+            Marca(25.sp, Modifier.weight(1f))
+            Box(Modifier.clip(CircleShape).clickable(onClickLabel = "Abrir ajustes") { ir(4) }) { Avatar(m, e.perfil, nombre, 48.dp) }
         }
 
-        // Portada: Boxi cuenta el estado real
+        // Portada: un recuerdo y, encima, el personaje contando el estado real
         Box(Modifier.fillMaxWidth()) {
-            Tarjeta(modifier = Modifier.padding(top = 26.dp), radio = 34.dp) {
-                Column(Modifier.fillMaxWidth(0.56f).heightIn(min = 158.dp)) {
-                    Text("Hola, ${nombre.trim().substringBefore(' ')}", style = MaterialTheme.typography.headlineSmall)
-                    Text(
-                        when {
-                            e.conexion == Conexion.SIN_CONEXION -> "No encuentro el servidor. Fuera de casa, activa la conexión en Ajustes."
-                            e.conexion == Conexion.SESION_VENCIDA -> "Tu sesión venció. Vuelve a entrar desde Ajustes."
-                            av.activo -> "Estoy guardando tus fotos ahora mismo."
-                            fallidos > 0 -> "$fallidos archivos no se pudieron respaldar. Revísalos."
-                            pendientes > 0 -> "Tengo $pendientes archivos en espera."
-                            a.carpetas.isEmpty() -> "Elige qué carpetas quieres que cuide."
-                            a.automatico && a.ultimoRespaldo > 0 -> "Cuido tus fotos automáticamente."
-                            a.ultimoRespaldo > 0 -> "Último respaldo completo: ${hace(a.ultimoRespaldo)}."
-                            else -> "Todo listo para tu primer respaldo."
-                        },
-                        Modifier.padding(top = 6.dp, bottom = 14.dp).weight(1f, false), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    val (texto, color) = when (e.conexion) {
-                        Conexion.COMPROBANDO -> "Conectando…" to MaterialTheme.colorScheme.outline
-                        Conexion.CONECTADO -> "Conectado" to Verde
-                        Conexion.SIN_CONEXION -> "Sin conexión" to MaterialTheme.colorScheme.error
-                        Conexion.SESION_VENCIDA -> "Sesión vencida" to MaterialTheme.colorScheme.error
-                    }
-                    Row(
-                        Modifier.vidrio(LocalOscuro.current, CircleShape).clickable(onClickLabel = "Comprobar otra vez") { m.actualizarInicio() }.padding(horizontal = 14.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.size(9.dp).clip(CircleShape).background(color))
-                        Text(texto, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge)
+            if (momentos.isNotEmpty()) Momentos(m, momentos)
+            Box(Modifier.fillMaxWidth().padding(top = if (momentos.isNotEmpty()) 252.dp else 70.dp)) {
+                val forma = RoundedCornerShape(30.dp)
+                Tarjeta(modifier = Modifier.background(if (LocalOscuro.current) LocalPaleta.current.portada else LocalPaleta.current.portadaClara, forma), radio = 30.dp) {
+                    Column(Modifier.fillMaxWidth(0.60f).heightIn(min = 84.dp), Arrangement.Center) {
+                        Text("Hola, ${nombre.trim().substringBefore(' ')}", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            when {
+                                e.conexion == Conexion.SIN_CONEXION -> "No encuentro el servidor. Fuera de casa, activa la conexión en Ajustes."
+                                e.conexion == Conexion.SESION_VENCIDA -> "Tu sesión venció. Vuelve a entrar desde Ajustes."
+                                av.activo && av.de > 0 -> "Guardando ${av.puesto} de ${av.de}."
+                                av.activo -> "Buscando fotos nuevas."
+                                fallidos > 0 -> "$fallidos archivos no se pudieron respaldar. Revísalos."
+                                pendientes > 0 -> "Tengo $pendientes archivos en espera."
+                                a.carpetas.isEmpty() -> "Elige qué carpetas quieres que cuide."
+                                a.ultimoRespaldo > 0 -> "Todo a salvo. Último respaldo ${hace(a.ultimoRespaldo)}."
+                                else -> "Todo listo para tu primer respaldo."
+                            },
+                            Modifier.padding(top = 3.dp, bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val (texto, color) = when (e.conexion) {
+                            Conexion.COMPROBANDO -> "Conectando…" to MaterialTheme.colorScheme.outline
+                            Conexion.CONECTADO -> "Conectado" to Verde
+                            Conexion.SIN_CONEXION -> "Sin conexión" to MaterialTheme.colorScheme.error
+                            Conexion.SESION_VENCIDA -> "Sesión vencida" to MaterialTheme.colorScheme.error
+                        }
+                        Row(Modifier.clip(CircleShape).clickable(onClickLabel = "Comprobar otra vez") { m.actualizarInicio() }.padding(vertical = 5.dp).padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Punto(color)
+                            Text(texto, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge)
+                        }
                     }
                 }
+                Boxi(196.dp, Modifier.align(Alignment.BottomEnd).offset(x = 10.dp).layout { medible, limites ->
+                    // Sobresale por arriba sin agrandar la tarjeta
+                    val p = medible.measure(limites.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+                    layout(p.width, 100.dp.roundToPx()) { p.place(0, 100.dp.roundToPx() - p.height) }
+                })
             }
-            Boxi(224.dp, Modifier.align(Alignment.BottomEnd).offset(x = 14.dp))
         }
+
+        if (a.carpetas.isEmpty()) BotonMarca("Elegir carpetas para respaldar", Modifier.fillMaxWidth()) { ir(3) }
 
         if (e.recientes.isNotEmpty()) {
             Encabezado("Recientes", "Ver todo") { galeria(Filtro.TODO) }
-            LazyRow(Modifier.ignorarMargen(16.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(e.recientes, key = { it.id }) { x -> Portada(m, x, titulo(x.dia)) { m.visor.value = e.recientes to x.id } }
-            }
-        }
-        if (e.recuerdos.isNotEmpty()) {
-            Encabezado("Un día como hoy", null) { }
-            LazyRow(Modifier.ignorarMargen(16.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(e.recuerdos, key = { it.anio }) { r ->
-                    val n = LocalDate.now().year - r.anio
-                    Portada(m, r.elementos.first(), if (n == 1) "Hace 1 año" else "Hace $n años") { m.visor.value = r.elementos to r.elementos.first().id }
+            LazyRow(Modifier.ignorarMargen(16.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(e.recientes, key = { it.id }) { x ->
+                    AsyncImage(
+                        m.api.vista(x.id), x.nombre, contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(108.dp, 122.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable { m.visor.value = e.recientes to x.id },
+                    )
                 }
             }
         }
 
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tarjeta(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                val d = e.almacen
-                val parte = if (d != null && d.total > 0) d.usado.toFloat() / d.total else 0f
-                Anillo(parte, 104.dp) { Text(if (d == null) "—" else if (parte in 0.0001f..0.01f) "<1%" else "${(parte * 100).toInt()}%", style = MaterialTheme.typography.titleLarge) }
-                Text("Espacio", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium)
-                Text(d?.let { "${tamano(it.libre)} libres" } ?: "Sin datos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(12.dp)) {
-                Dato(e.conteo?.fotos, "Fotos", Modifier.weight(1f)) { galeria(Filtro.TODO) }
-                Dato(e.conteo?.videos, "Videos", Modifier.weight(1f)) { galeria(Filtro.VIDEOS) }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Atajo("Favoritos", R.drawable.ic_corazon, Modifier.weight(1f)) { galeria(Filtro.FAVORITOS) }
-            Atajo("Respaldar", R.drawable.ic_mono, Modifier.weight(1f)) { ir(3) }
+            val d = e.almacen
+            Resumen(if (d != null && d.total > 0) d.usado.toFloat() / d.total else 0f, R.drawable.ic_disco, d?.let { tamano(it.usado) } ?: "—", d?.let { "de ${tamano(it.total)}" } ?: "Sin datos", Modifier.weight(1f).fillMaxHeight(), null)
+            val total = e.conteo?.let { it.fotos + it.videos }
+            Resumen(if ((total ?: 0) > 0) 1f else 0f, R.drawable.ic_listo, total?.let { miles(it) } ?: "—", if (total == 1) "archivo en tu nube" else "archivos en tu nube", Modifier.weight(1f).fillMaxHeight()) { galeria(Filtro.TODO) }
         }
     }
 }
 
-/** Deja que un carrusel llegue hasta los bordes de la pantalla pese al margen de la página. */
-private fun Modifier.ignorarMargen(margen: Dp) = layout { medible, limites ->
-    val extra = margen.roundToPx()
-    val p = medible.measure(limites.copy(minWidth = 0, maxWidth = limites.maxWidth + extra * 2))
-    layout(limites.maxWidth, p.height) { p.place(-extra, 0) }
+@Composable
+private fun Momentos(m: Modelo, lista: List<Momento>) {
+    val paginas = rememberPagerState { lista.size }
+    LaunchedEffect(paginas.settledPage, lista) {
+        if (lista.size > 1) {
+            delay(6000)
+            paginas.animateScrollToPage((paginas.settledPage + 1) % lista.size)
+        }
+    }
+    Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(36.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+        HorizontalPager(paginas, Modifier.fillMaxSize()) { p ->
+            val x = lista.getOrNull(p) ?: return@HorizontalPager
+            Box(Modifier.fillMaxSize().clickable(onClickLabel = "Ver las fotos") { m.visor.value = x.fotos to x.foto.id }) {
+                AsyncImage(m.api.vista(x.foto.id), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x66000000), 0.25f to Color.Transparent, 0.40f to Color.Transparent, 1f to Color(0xE6000000))))
+                Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(0.62f).padding(start = 22.dp, bottom = 62.dp)) {
+                    Text(x.titulo, color = Color.White, style = MaterialTheme.typography.headlineSmall)
+                    Text(x.detalle, Modifier.padding(top = 3.dp), color = Color(0xFFE8EDF4))
+                }
+            }
+        }
+        if (lista.size > 1) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp), Arrangement.spacedBy(6.dp)) {
+                lista.indices.forEach { Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = if (it <= paginas.currentPage) 1f else 0.4f))) }
+            }
+        }
+    }
 }
 
 @Composable
 private fun Encabezado(titulo: String, accion: String?, ir: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(titulo, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-        if (accion != null) TextButton(ir) { Text(accion) }
+        if (accion != null) TextButton(ir) { Text(accion, style = MaterialTheme.typography.titleMedium) }
     }
 }
 
 @Composable
-private fun Portada(m: Modelo, e: Elemento, texto: String, abrir: () -> Unit) {
-    Box(Modifier.size(150.dp, 200.dp).clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = abrir)) {
-        AsyncImage(m.api.vista(e.id), e.nombre, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        Text(
-            texto, Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xD9000000)))).padding(start = 14.dp, end = 10.dp, top = 34.dp, bottom = 12.dp),
-            color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun Dato(numero: Int?, texto: String, modifier: Modifier, abrir: () -> Unit) {
-    Tarjeta(modifier = modifier, relleno = 16.dp, abrir = abrir) {
-        Text(numero?.toString() ?: "—", style = MaterialTheme.typography.headlineMedium)
-        Text(texto, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun Atajo(texto: String, icono: Int, modifier: Modifier, abrir: () -> Unit) {
-    Tarjeta(modifier = modifier, relleno = 16.dp, abrir = abrir) {
+private fun Resumen(parte: Float, icono: Int, dato: String, detalle: String, modifier: Modifier, abrir: (() -> Unit)?) {
+    Tarjeta(modifier = modifier, radio = 26.dp, relleno = 12.dp, abrir = abrir) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(icono), null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(texto, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium)
+            Anillo(parte, 52.dp, 6.dp) { Icon(painterResource(icono), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary) }
+            Column(Modifier.padding(start = 10.dp)) {
+                Text(dato, style = MaterialTheme.typography.titleMedium)
+                Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
+}
+
+/** Deja que un carrusel llegue hasta los bordes de la pantalla pese al margen de la página. */
+fun Modifier.ignorarMargen(margen: Dp) = layout { medible, limites ->
+    val extra = margen.roundToPx()
+    val p = medible.measure(limites.copy(minWidth = 0, maxWidth = limites.maxWidth + extra * 2))
+    layout(limites.maxWidth, p.height) { p.place(-extra, 0) }
 }
 
 @Composable
@@ -496,6 +507,7 @@ private fun Respaldos(m: Modelo) {
     val carpetas by m.carpetas.collectAsStateWithLifecycle()
     val permiso by m.permiso.collectAsStateWithLifecycle()
     val ubicacion by m.ubicacion.collectAsStateWithLifecycle()
+    var elegir by remember { mutableStateOf(false) }
     val contexto = LocalContext.current
     val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { m.revisarTelefono() }
     LifecycleResumeEffect(Unit) {
@@ -503,6 +515,10 @@ private fun Respaldos(m: Modelo) {
         onPauseOrDispose { }
     }
     fun n(e: String) = conteo.firstOrNull { it.estado == e }?.cantidad ?: 0
+    val listos = n(EnCola.LISTO)
+    val espera = n(EnCola.PENDIENTE)
+    val malos = n(EnCola.ERROR)
+    fun alternar(id: String) = m.cambiarAjustes { it.copy(carpetas = if (id in it.carpetas) it.carpetas - id else it.carpetas + id) }
 
     Pagina("Respaldos") {
         if (!permiso) {
@@ -516,56 +532,90 @@ private fun Respaldos(m: Modelo) {
                 }
             }
         }
-        Tarjeta("Estado") {
-            if (av.activo) {
-                Text(av.nombre, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(8.dp))
-                if (av.total > 0) {
-                    LinearProgressIndicator(progress = { (av.enviado.toFloat() / av.total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-                    Text("${tamano(av.enviado)} de ${tamano(av.total)}", style = MaterialTheme.typography.bodySmall)
-                } else {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                }
-            } else {
-                Text("Último completo: ${hace(a.ultimoRespaldo)}")
-                av.aviso?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp)) }
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            val parte = when {
+                av.activo && av.de > 0 -> (av.puesto - 1 + if (av.total > 0) av.enviado.toFloat() / av.total else 0f) / av.de
+                listos + espera + malos > 0 -> listos.toFloat() / (listos + espera + malos)
+                else -> 0f
+            }
+            Anillo(parte, 256.dp, 14.dp) {
+                Box(Modifier.size(214.dp).clip(CircleShape).background(LocalPaleta.current.foco), Alignment.BottomCenter) { Boxi(196.dp) }
             }
             Text(
-                "${n(EnCola.LISTO)} respaldados · ${n(EnCola.PENDIENTE)} en espera · ${n(EnCola.ERROR)} con error",
-                Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                when {
+                    av.activo && av.de > 0 -> "Guardando ${av.puesto} de ${av.de}"
+                    av.activo -> "Buscando fotos nuevas"
+                    a.carpetas.isEmpty() -> "Elige qué cuidar"
+                    malos > 0 -> if (malos == 1) "1 archivo con problemas" else "$malos archivos con problemas"
+                    espera > 0 -> if (espera == 1) "1 archivo en espera" else "$espera archivos en espera"
+                    a.ultimoRespaldo > 0 -> "Todo a salvo"
+                    else -> "Listo para empezar"
+                },
+                Modifier.padding(top = 12.dp), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center,
             )
+            Text(
+                when {
+                    av.activo && av.total > 0 -> "${av.nombre}, ${tamano(av.enviado)} de ${tamano(av.total)}"
+                    av.activo -> "Un momento…"
+                    a.carpetas.isEmpty() -> "Toca una carpeta del teléfono más abajo."
+                    else -> "Último completo: ${hace(a.ultimoRespaldo)}"
+                },
+                Modifier.padding(top = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            if (!av.activo) av.aviso?.let { Text(it, Modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
+            if (listos + espera + malos > 0) {
+                Text("$listos respaldados, $espera en espera, $malos con error", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(14.dp))
             if (av.activo) {
-                OutlinedButton({ m.detenerRespaldo() }) { Text("Detener y desactivar automático") }
+                Box(Modifier.height(50.dp).vidrio(LocalOscuro.current, CircleShape).clickable(role = Role.Button) { m.pausarRespaldo() }.padding(horizontal = 40.dp), Alignment.Center) {
+                    Text("Pausar", style = MaterialTheme.typography.titleMedium)
+                }
             } else {
-                BotonMarca("Respaldar ahora", Modifier.fillMaxWidth(), permiso && a.carpetas.isNotEmpty()) { m.respaldarAhora() }
-                if (a.carpetas.isEmpty()) Text("Elige al menos una carpeta más abajo.", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)
+                BotonMarca("Respaldar ahora", activo = permiso && a.carpetas.isNotEmpty()) { m.respaldarAhora() }
             }
         }
-        Tarjeta("Reglas") {
-            Interruptor("Respaldo automático", "Revisa fotos nuevas cada 15 minutos aprox., cuando Android lo permite", a.automatico, permiso && a.carpetas.isNotEmpty()) { v -> m.cambiarAjustes { it.copy(automatico = v) } }
-            Interruptor("Solo con Wi-Fi", null, a.soloWifi) { v -> m.cambiarAjustes { it.copy(soloWifi = v) } }
-            Interruptor("Automático solo al cargar", null, a.soloCargando) { v -> m.cambiarAjustes { it.copy(soloCargando = v) } }
-        }
         if (permiso) {
-            Tarjeta("Carpetas del teléfono") {
-                if (!ubicacion) {
-                    Text("Sin el permiso de ubicación de fotos, las copias no incluirán el lugar donde se tomaron.", style = MaterialTheme.typography.bodySmall)
-                    TextButton({ pedir.launch(m.permisos()) }) { Text("Conceder permiso") }
-                }
-                if (carpetas.isEmpty()) Text("No encontré fotos ni videos.")
-                carpetas.forEach { c ->
+            Encabezado("Carpetas del teléfono", if (carpetas.isEmpty()) null else "Elegir") { elegir = true }
+            if (carpetas.isEmpty()) Text("No encontré fotos ni videos.", Modifier.padding(start = 4.dp))
+            // Las elegidas van primero, según como estaban al abrir la pantalla
+            val inicial = remember { a.carpetas }
+            LazyRow(Modifier.ignorarMargen(16.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(carpetas.sortedByDescending { it.id in inicial }, key = { it.id }) { c ->
                     val marcada = c.id in a.carpetas
-                    val cambiar = { m.cambiarAjustes { it.copy(carpetas = if (marcada) it.carpetas - c.id else it.carpetas + c.id) } }
-                    Row(Modifier.fillMaxWidth().clickable(onClick = cambiar).padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(marcada, { cambiar() })
-                        Text(c.nombre, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${c.cantidad}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val forma = RoundedCornerShape(24.dp)
+                    Box(
+                        Modifier.size(124.dp).clip(forma).background(LocalPaleta.current.foco)
+                            .then(if (marcada) Modifier.border(3.dp, DegradadoMarca, forma) else Modifier)
+                            .toggleable(marcada, role = Role.Checkbox) { alternar(c.id) },
+                    ) {
+                        AsyncImage(c.portada, null, Modifier.fillMaxSize().padding(if (marcada) 3.dp else 0.dp).clip(RoundedCornerShape(if (marcada) 21.dp else 24.dp)), contentScale = ContentScale.Crop)
+                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000)))).padding(start = 12.dp, end = 8.dp, top = 26.dp, bottom = 9.dp)) {
+                            Text(c.nombre, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(miles(c.cantidad), color = Color(0xFFE8EDF4), style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (marcada) {
+                            Box(Modifier.align(Alignment.TopEnd).padding(9.dp).size(26.dp).clip(CircleShape).background(DegradadoMarcaOscuro), Alignment.Center) {
+                                Icon(painterResource(R.drawable.ic_listo), null, Modifier.size(18.dp), tint = Color.White)
+                            }
+                        }
                     }
                 }
             }
+            if (!ubicacion) {
+                Tarjeta {
+                    Text("Sin el permiso de ubicación de fotos, las copias no incluirán el lugar donde se tomaron.", style = MaterialTheme.typography.bodySmall)
+                    TextButton({ pedir.launch(m.permisos()) }) { Text("Conceder permiso") }
+                }
+            }
+        }
+        Tarjeta {
+            Interruptor("Respaldo automático", "Revisa cada 15 minutos aprox., cuando Android lo permite", a.automatico, permiso && a.carpetas.isNotEmpty(), R.drawable.ic_respaldo) { v -> m.cambiarAjustes { it.copy(automatico = v) } }
+            Interruptor("Solo con Wi-Fi", null, a.soloWifi, icono = R.drawable.ic_wifi) { v -> m.cambiarAjustes { it.copy(soloWifi = v) } }
+            Interruptor("Automático solo al cargar", null, a.soloCargando, icono = R.drawable.ic_rayo) { v -> m.cambiarAjustes { it.copy(soloCargando = v) } }
         }
         if (errores.isNotEmpty()) {
-            Tarjeta("Errores") {
+            Tarjeta("Archivos con problemas") {
                 errores.forEach {
                     Text(it.nombre, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(it.error.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp))
@@ -574,13 +624,32 @@ private fun Respaldos(m: Modelo) {
             }
         }
     }
+    if (elegir) {
+        AlertDialog(
+            onDismissRequest = { elegir = false }, title = { Text("Carpetas a respaldar") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    carpetas.forEach { c ->
+                        val marcada = c.id in a.carpetas
+                        Row(Modifier.fillMaxWidth().toggleable(marcada, role = Role.Checkbox) { alternar(c.id) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(marcada, null)
+                            Text(c.nombre, Modifier.weight(1f).padding(horizontal = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(miles(c.cantidad), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton({ elegir = false }) { Text("Listo") } },
+        )
+    }
 }
 
 @Composable
-private fun Interruptor(titulo: String, detalle: String?, valor: Boolean, activo: Boolean = true, cambiar: (Boolean) -> Unit) {
+fun Interruptor(titulo: String, detalle: String?, valor: Boolean, activo: Boolean = true, icono: Int? = null, cambiar: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icono != null) Icon(painterResource(icono), null, Modifier.padding(end = 14.dp).size(24.dp), tint = MaterialTheme.colorScheme.primary)
         Column(Modifier.weight(1f)) {
-            Text(titulo)
+            Text(titulo, style = MaterialTheme.typography.titleMedium)
             if (detalle != null) Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.width(10.dp))
@@ -613,6 +682,14 @@ private fun AjustesPantalla(m: Modelo) {
                 OutlinedButton({ dialogo = "salir" }) { Text("Cerrar sesión") }
             }
         }
+        Tarjeta("Elige tu tema") {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+                TemaOpcion("Azul", PaletaAzul, !a.rosa, Modifier.weight(1f)) { m.cambiarAjustes { it.copy(rosa = false) } }
+                TemaOpcion("Rosa", PaletaRosa, a.rosa, Modifier.weight(1f)) { m.cambiarAjustes { it.copy(rosa = true) } }
+            }
+            Text("Se guarda solo en este teléfono.", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Interruptor("Fondo oscuro", "Negro puro para pantallas OLED", a.oscuro, icono = R.drawable.ic_luna) { v -> m.cambiarAjustes { it.copy(oscuro = v) } }
+        }
         ConexionTarjeta(m)
         if (admin) {
             Tarjeta("Personas") {
@@ -628,9 +705,6 @@ private fun AjustesPantalla(m: Modelo) {
                 Text("Cada persona entra con su cuenta y tiene su propio espacio.", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 BotonMarca("Agregar persona") { dialogo = "persona" }
             }
-        }
-        Tarjeta("Apariencia") {
-            Interruptor("Tema oscuro", "Negro puro para pantallas OLED", a.oscuro) { v -> m.cambiarAjustes { it.copy(oscuro = v) } }
         }
         Tarjeta("Servidor") {
             Text(s?.servidor.toString().trimEnd('/'))
@@ -679,6 +753,18 @@ private fun AjustesPantalla(m: Modelo) {
                 else -> null
             }
         }, { v, listo -> m.crearPersona(v[0], v[1], v[2], listo) }) { dialogo = null }
+    }
+}
+
+@Composable
+private fun TemaOpcion(nombre: String, p: Paleta, elegido: Boolean, modifier: Modifier, elegir: () -> Unit) {
+    val forma = RoundedCornerShape(24.dp)
+    Box(
+        modifier.height(196.dp).clip(forma).background(p.foco).then(if (elegido) Modifier.border(3.dp, p.acento, forma) else Modifier)
+            .selectable(elegido, role = Role.RadioButton, onClick = elegir),
+    ) {
+        Image(painterResource(p.busto), p.personaje, Modifier.align(Alignment.TopCenter).padding(top = 10.dp).height(150.dp), contentScale = ContentScale.Fit)
+        Text(nombre, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), color = Color.White, style = MaterialTheme.typography.titleMedium)
     }
 }
 

@@ -10,12 +10,14 @@ import cl.nexumid.cloud.datos.Carpeta
 import cl.nexumid.cloud.datos.EnCola
 import cl.nexumid.cloud.datos.Medios
 import cl.nexumid.cloud.datos.PorEstado
+import cl.nexumid.cloud.red.Album
 import cl.nexumid.cloud.red.Almacenamiento
 import cl.nexumid.cloud.red.Conteo
 import cl.nexumid.cloud.red.Direccion
 import cl.nexumid.cloud.red.Elemento
 import cl.nexumid.cloud.red.ErrorServidor
 import cl.nexumid.cloud.red.Fase
+import cl.nexumid.cloud.red.Ficha
 import cl.nexumid.cloud.red.Filtro
 import cl.nexumid.cloud.red.Perfil
 import cl.nexumid.cloud.red.Recuerdo
@@ -58,7 +60,7 @@ data class EstadoInicio(
 
 data class EstadoGaleria(
     val filtro: Filtro = Filtro.TODO, val texto: String = "", val elementos: List<Elemento> = emptyList(),
-    val siguiente: String? = null, val cargando: Boolean = false, val cargado: Boolean = false, val error: String? = null,
+    val album: Album? = null, val siguiente: String? = null, val cargando: Boolean = false, val cargado: Boolean = false, val error: String? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -145,6 +147,7 @@ class Modelo(aplicacion: Application) : AndroidViewModel(aplicacion) {
             inicio.value = EstadoInicio()
             galeria.value = EstadoGaleria()
             personas.value = emptyList()
+            albumes.value = null
             visor.value = null
         }
     }
@@ -175,11 +178,11 @@ class Modelo(aplicacion: Application) : AndroidViewModel(aplicacion) {
         }
     }
 
-    fun abrirGaleria(filtro: Filtro = galeria.value.filtro, texto: String = galeria.value.texto, espera: Long = 0) {
+    fun abrirGaleria(filtro: Filtro = galeria.value.filtro, texto: String = galeria.value.texto, espera: Long = 0, album: Album? = galeria.value.album) {
         cargaGaleria?.cancel()
         val previo = galeria.value
-        val igual = previo.filtro == filtro && previo.texto == texto
-        galeria.value = EstadoGaleria(filtro, texto, if (igual) previo.elementos else emptyList(), if (igual) previo.siguiente else null, cargando = true, cargado = igual && previo.cargado)
+        val igual = previo.filtro == filtro && previo.texto == texto && previo.album?.id == album?.id
+        galeria.value = EstadoGaleria(filtro, texto, if (igual) previo.elementos else emptyList(), album, if (igual) previo.siguiente else null, cargando = true, cargado = igual && previo.cargado)
         cargaGaleria = viewModelScope.launch {
             delay(espera)
             pedir(null)
@@ -205,7 +208,7 @@ class Modelo(aplicacion: Application) : AndroidViewModel(aplicacion) {
     private suspend fun pedir(cursor: String?) {
         val g = galeria.value
         try {
-            val p = app.immich.pagina(g.filtro, g.texto, cursor)
+            val p = app.immich.pagina(g.filtro, g.texto, cursor, album = g.album?.id)
             galeria.update {
                 val lista = if (cursor == null) p.elementos else (it.elementos + p.elementos).distinctBy { e -> e.id }
                 it.copy(elementos = lista, siguiente = p.siguiente, cargando = false, cargado = true, error = null)
@@ -231,6 +234,91 @@ class Modelo(aplicacion: Application) : AndroidViewModel(aplicacion) {
                 avisos.send(explicar(x))
             }
         }
+    }
+
+    // ---------- Álbumes ----------
+
+    val albumes = MutableStateFlow<List<Album>?>(null)
+    val errorAlbumes = MutableStateFlow<String?>(null)
+    val compartirFoto = MutableStateFlow<Pair<File, String>?>(null)
+
+    fun cargarAlbumes() {
+        viewModelScope.launch {
+            try {
+                albumes.value = app.immich.albumes()
+                errorAlbumes.value = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errorAlbumes.value = explicar(e)
+            }
+        }
+    }
+
+    fun crearAlbum(nombre: String, foto: Elemento?, listo: (String?) -> Unit) =
+        cambio("Álbum «${nombre.trim()}» creado", listo) {
+            app.immich.crearAlbum(nombre, listOfNotNull(foto?.id))
+            cargarAlbumes()
+        }
+
+    private fun accionAlbum(accion: suspend () -> String) {
+        viewModelScope.launch {
+            try {
+                val t = accion()
+                cargarAlbumes()
+                avisos.send(t)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                avisos.send(explicar(e))
+            }
+        }
+    }
+
+    fun agregarAlAlbum(a: Album, e: Elemento) = accionAlbum {
+        if (app.immich.agregarAlAlbum(a.id, e.id)) "Agregada a «${a.nombre}»" else "Ya estaba en «${a.nombre}»"
+    }
+
+    fun quitarDelAlbum(a: Album, e: Elemento) = accionAlbum {
+        app.immich.quitarDelAlbum(a.id, e.id)
+        galeria.update { g -> if (g.album?.id == a.id) g.copy(elementos = g.elementos.filter { it.id != e.id }) else g }
+        visor.value = null
+        "Quitada del álbum. Sigue en tu galería."
+    }
+
+    fun eliminarAlbum(a: Album) = accionAlbum {
+        app.immich.eliminarAlbum(a.id)
+        abrirGaleria(Filtro.TODO, "", album = null)
+        "Álbum eliminado. Las fotos siguen en tu galería."
+    }
+
+    suspend fun ficha(e: Elemento): Ficha? = try {
+        app.immich.ficha(e.id)
+    } catch (x: CancellationException) {
+        throw x
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Baja el original a una carpeta temporal y lo ofrece a otras apps. */
+    fun compartir(e: Elemento) {
+        viewModelScope.launch {
+            avisos.send("Preparando ${e.nombre}…")
+            try {
+                compartirFoto.value = temporal(e.nombre) { app.immich.original(e.id) } to (e.mime ?: if (e.esVideo) "video/*" else "image/*")
+            } catch (x: CancellationException) {
+                throw x
+            } catch (x: Exception) {
+                avisos.send("No se pudo compartir. " + explicar(x))
+            }
+        }
+    }
+
+    private suspend fun temporal(nombre: String, abrir: suspend () -> okhttp3.Response): File = withContext(Dispatchers.IO) {
+        val dir = File(app.cacheDir, "abrir").apply { deleteRecursively(); mkdirs() }
+        val f = File(dir, nombre.replace(Regex("[/\\\\]"), "_"))
+        abrir().use { r -> f.outputStream().use { s -> r.body!!.byteStream().copyTo(s) } }
+        f
     }
 
     fun cargarPersonas() {
@@ -318,14 +406,21 @@ class Modelo(aplicacion: Application) : AndroidViewModel(aplicacion) {
         }
     }
 
-    fun detenerRespaldo() {
-        Respaldo.detener(app)
-        app.almacen.cambiar { it.copy(automatico = false) }
+    fun pausarRespaldo() {
+        Respaldo.pausar(app, ajustes.value)
+        avisos.trySend(if (ajustes.value.automatico) "En pausa. El automático vuelve en una hora." else "En pausa. Toca «Respaldar ahora» para seguir.")
+    }
+
+    suspend fun servidorResponde(): Boolean = try {
+        app.immich.responde(Direccion.normalizar(ultimoServidor()))
+    } catch (_: Direccion.Invalida) {
+        false
     }
 
     // ---------- Archivos (Nextcloud) ----------
 
     val cuentaNube = app.almacen.nube
+    val usados = app.almacen.usados
     val archivos = MutableStateFlow(EstadoArchivos())
     val abrirPagina = MutableStateFlow<String?>(null)
     val abrirArchivo = MutableStateFlow<Pair<File, String>?>(null)
@@ -470,16 +565,13 @@ class Modelo(aplicacion: Application) : AndroidViewModel(aplicacion) {
         viewModelScope.launch {
             avisos.send("Abriendo ${a.nombre}…")
             try {
-                val f = withContext(Dispatchers.IO) {
-                    val dir = File(app.cacheDir, "abrir").apply { deleteRecursively(); mkdirs() }
-                    val f = File(dir, a.nombre.replace(Regex("[/\\\\]"), "_"))
-                    app.nube.abrir(a.ruta).use { r -> f.outputStream().use { s -> r.body!!.byteStream().copyTo(s) } }
-                    f
-                }
-                abrirArchivo.value = f to (a.mime ?: "*/*")
+                abrirArchivo.value = temporal(a.nombre) { app.nube.abrir(a.ruta) } to (a.mime ?: "*/*")
+                app.almacen.cambiarUsados { l -> listOf(a) + l.filter { it.ruta != a.ruta } }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // Si lo movieron o borraron, deja de ofrecerse en «Últimos usados»
+                if (e is ErrorServidor && e.codigo == 404) app.almacen.cambiarUsados { l -> l.filter { it.ruta != a.ruta } }
                 avisos.send(explicar(e))
             }
         }

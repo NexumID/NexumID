@@ -22,7 +22,7 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 
-data class Carpeta(val id: String, val nombre: String, val cantidad: Int)
+data class Carpeta(val id: String, val nombre: String, val cantidad: Int, val portada: String? = null)
 
 /** Fotos y videos del teléfono. Solo lee: nunca borra ni modifica originales. */
 class Medios(private val c: Context) {
@@ -63,17 +63,19 @@ class Medios(private val c: Context) {
 
     suspend fun carpetas(): List<Carpeta> = withContext(Dispatchers.IO) {
         if (!puedeLeer()) return@withContext emptyList()
-        val total = LinkedHashMap<String, Pair<String, Int>>()
+        val total = LinkedHashMap<String, Carpeta>()
         for (col in colecciones) {
-            c.contentResolver.query(col, arrayOf(Col.BUCKET, Col.BUCKET_NOMBRE), null, null, null)?.use { q ->
+            // La portada es la foto más nueva; un video solo sirve si no hay fotos
+            c.contentResolver.query(col, arrayOf(Col.BUCKET, Col.BUCKET_NOMBRE, MediaStore.MediaColumns._ID), null, null, MediaStore.MediaColumns.DATE_MODIFIED + " DESC")?.use { q ->
                 while (q.moveToNext()) {
                     val id = q.getString(0) ?: continue
                     val previo = total[id]
-                    total[id] = (previo?.first ?: q.getString(1) ?: "Sin nombre") to (previo?.second ?: 0) + 1
+                    total[id] = previo?.copy(cantidad = previo.cantidad + 1)
+                        ?: Carpeta(id, q.getString(1) ?: "Sin nombre", 1, ContentUris.withAppendedId(col, q.getLong(2)).toString())
                 }
             }
         }
-        total.map { Carpeta(it.key, it.value.first, it.value.second) }.sortedByDescending { it.cantidad }
+        total.values.sortedByDescending { it.cantidad }
     }
 
     suspend fun deCarpetas(ids: Set<String>, s: Sesion): List<EnCola> = withContext(Dispatchers.IO) {

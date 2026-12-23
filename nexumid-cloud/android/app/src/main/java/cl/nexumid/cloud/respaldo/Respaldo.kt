@@ -36,7 +36,7 @@ import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-data class Avance(val activo: Boolean = false, val nombre: String = "", val enviado: Long = 0, val total: Long = 0, val aviso: String? = null)
+data class Avance(val activo: Boolean = false, val nombre: String = "", val enviado: Long = 0, val total: Long = 0, val aviso: String? = null, val puesto: Int = 0, val de: Int = 0)
 
 object Respaldo {
     private const val MANUAL = "respaldo-manual"
@@ -56,7 +56,14 @@ object Respaldo {
         WorkManager.getInstance(c).enqueueUniqueWork(MANUAL, ExistingWorkPolicy.REPLACE, t)
     }
 
-    fun programar(c: Context, a: Ajustes) {
+    /** Corta lo que está subiendo. El automático no se desactiva: vuelve en una hora. */
+    fun pausar(c: Context, a: Ajustes) {
+        WorkManager.getInstance(c).cancelUniqueWork(MANUAL)
+        WorkManager.getInstance(c).cancelUniqueWork(PERIODICO)
+        programar(c, a, 60)
+    }
+
+    fun programar(c: Context, a: Ajustes, esperaMinutos: Long = 0) {
         val wm = WorkManager.getInstance(c)
         if (!a.automatico) {
             wm.cancelUniqueWork(PERIODICO)
@@ -67,6 +74,7 @@ object Respaldo {
                 Constraints.Builder().setRequiredNetworkType(red(a)).setRequiresCharging(a.soloCargando).build(),
             )
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
+            .setInitialDelay(esperaMinutos, TimeUnit.MINUTES)
             .build()
         wm.enqueueUniquePeriodicWork(PERIODICO, ExistingPeriodicWorkPolicy.UPDATE, t)
     }
@@ -113,12 +121,15 @@ class Trabajo(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
             avisar("No encuentro el servidor. Se reintentará solo.")
             return Result.retry()
         }
+        var puesto = 0
         while (true) {
             val x = cola.siguiente(cuenta) ?: break
+            puesto++
+            val de = puesto - 1 + cola.pendientes(cuenta)
             if (app.almacen.sesion.value?.usuarioId != sesion.usuarioId) return Result.success()
             primerPlano(x.nombre)
             try {
-                subir(x)
+                subir(x, puesto, de)
                 cola.marcar(x.clave, EnCola.LISTO, 0, null)
             } catch (e: CancellationException) {
                 throw e
@@ -162,8 +173,8 @@ class Trabajo(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
 
     private fun terminar() = app.almacen.cambiar { it.copy(ultimoRespaldo = System.currentTimeMillis()) }
 
-    private suspend fun subir(x: EnCola) = withContext(Dispatchers.IO) {
-        Respaldo.estado.value = Avance(true, x.nombre, 0, x.tamano)
+    private suspend fun subir(x: EnCola, puesto: Int, de: Int) = withContext(Dispatchers.IO) {
+        Respaldo.estado.value = Avance(true, x.nombre, 0, x.tamano, null, puesto, de)
         // El tamaño se mide al leer: el del catálogo de Android puede no coincidir
         val md = MessageDigest.getInstance("SHA-1")
         var tamano = 0L
@@ -182,7 +193,7 @@ class Trabajo(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
         app.immich.subir(
             x.nombre, x.mime, tamano, sha1, Instant.ofEpochMilli(x.creado), Instant.ofEpochMilli(x.modificado),
             { app.medios.abrir(x.uri) },
-        ) { Respaldo.estado.value = Avance(true, x.nombre, it, tamano) }
+        ) { Respaldo.estado.value = Avance(true, x.nombre, it, tamano, null, puesto, de) }
     }
 
     private suspend fun primerPlano(nombre: String) {
