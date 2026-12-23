@@ -49,6 +49,7 @@ public final class Season implements Application.ActivityLifecycleCallbacks {
   app.registerActivityLifecycleCallbacks(new Season());
   Watch.install(app);
   Descargas.install(app);
+  Cartel.install(app);
  }
  public void onActivityCreated(Activity a, Bundle b){}
  public void onActivityStarted(Activity a){}

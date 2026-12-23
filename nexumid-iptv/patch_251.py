@@ -95,9 +95,8 @@ def apply(root,rep):
 """)
  # Sin esto, al cambiar el texto de la descarga la fila de botones se descuadra.
  rep('res/layout/activity_vod_detail.xml','<LinearLayout android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="20.0dip">','<LinearLayout android:baselineAligned="false" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="20.0dip">')
- # --- Cartel de novedades: horizontal y vertical. Subir CARTEL al versionCode para que salga otra vez. ---
- CARTEL=33
+ # --- Cartel de novedades: lo muestra Cartel.java; el de la base queda apagado. ---
  shutil.copyfile(here/'res/whatsnew_cartel.jpg',root/'res/drawable-nodpi/whatsnew_cartel.jpg')
  port=root/'res/drawable-port-nodpi';port.mkdir(exist_ok=True)
  shutil.copyfile(here/'res/port/whatsnew_cartel.jpg',port/'whatsnew_cartel.jpg')
- rep(S+'com/nexumid/iptv/ui/HomeActivity.smali','const-string v1, "whatsnew_seen"','const-string v1, "whatsnew_seen"\n\n    const/16 v2, '+hex(CARTEL))
+ rep(S+'com/nexumid/iptv/ui/HomeActivity.smali','const-string v1, "whatsnew_seen"','const-string v1, "whatsnew_seen"\n\n    const/4 v2, 0x0')
