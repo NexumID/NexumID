@@ -1,0 +1,168 @@
+{
+  "nombreApp": "Boxi TV",
+  "paleta": "rojo",
+  "colorPersonalizado": "#00E5FF",
+  "fondoTv": "",
+  "fondoCelular": "",
+  "fondos": [],
+  "listas": [
+    {
+      "nombre": "para TV sbc (1)",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/boxitv/listas/mxx2qq2l_para_TV_sbc_1_.m3u",
+      "seccion": "auto",
+      "activo": true
+    },
+    {
+      "nombre": "para boxi TV(2)",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/boxitv/listas/mxx2r3tz_para_boxi_TV_2_.m3u",
+      "seccion": "auto",
+      "activo": true
+    },
+    {
+      "nombre": "boxiTV(+18)",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/boxitv/listas/mxx3i2ts_boxiTV_18_.m3u",
+      "seccion": "auto",
+      "activo": true
+    },
+    {
+      "nombre": "canales-que-funcionan (1)",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/boxitv/listas/mxymdqfn_canales-que-funcionan_1_.m3u",
+      "seccion": "auto",
+      "activo": true
+    },
+    {
+      "nombre": "canalesnubex",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/boxitv/listas/mxyp7n4x_canalesnubex.m3u",
+      "seccion": "auto",
+      "activo": true
+    }
+  ],
+  "plugins": [
+    {
+      "id": "pmxx2yq5c",
+      "nombre": "AnimeAV1",
+      "tipo": "kino",
+      "url": "https://raw.githubusercontent.com/cuentademo051092/kino-plugin-animeav1/HEAD/kino-plugin.json",
+      "descripcion": "Catálogo nativo y episodios en visor web",
+      "icono": "",
+      "paquete": "",
+      "seccion": "anime",
+      "activo": true,
+      "proveedor": "animeav1",
+      "catalogo": "https://animeav1.com/catalogo"
+    },
+    {
+      "id": "pmxxdvppu",
+      "nombre": "Fútbol Libre",
+      "tipo": "kino",
+      "url": "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-futbol-libre/HEAD/kino-plugin.json",
+      "descripcion": "Agenda y canales · Reproducción web",
+      "icono": "",
+      "paquete": "",
+      "seccion": "eventos",
+      "activo": true,
+      "proveedor": "futbol-libre",
+      "catalogo": "https://futbollibrego.org/"
+    },
+    {
+      "id": "pmxxfyj1j",
+      "nombre": "Movie+",
+      "tipo": "kino",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/boxitv/plugins/mxxfygnb_moviep-yxhel-0.1.15.kinoplugin",
+      "descripcion": "Películas y Series",
+      "icono": "",
+      "paquete": "",
+      "seccion": "peliculas",
+      "activo": true,
+      "proveedor": "moviep-yxhel",
+      "version": "0.1.15"
+    },
+    {
+      "id": "pmxy1nnx3",
+      "nombre": "Nuvio Sports",
+      "tipo": "kino",
+      "url": "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-nuvio-sports/HEAD/kino-plugin.json",
+      "descripcion": "En vivo, próximos eventos y canales · APK 1023+",
+      "icono": "",
+      "paquete": "",
+      "seccion": "eventos",
+      "activo": true,
+      "proveedor": "nuvio-sports",
+      "senales": "",
+      "catalogo": "https://nuviosports.xyz/"
+    }
+  ],
+  "secciones": [
+    {
+      "id": "live",
+      "nombre": "TV en vivo",
+      "claves": [],
+      "adulto": false
+    },
+    {
+      "id": "anime",
+      "nombre": "Anime",
+      "claves": [
+        "anime",
+        "animes",
+        "crunchyroll",
+        "otaku"
+      ],
+      "adulto": false
+    },
+    {
+      "id": "peliculas",
+      "nombre": "Películas",
+      "claves": [
+        "pelicula",
+        "peliculas",
+        "movie",
+        "movies",
+        "cine",
+        "vod",
+        "estreno",
+        "film"
+      ],
+      "adulto": false
+    },
+    {
+      "id": "series",
+      "nombre": "Series",
+      "claves": [
+        "serie",
+        "series",
+        "temporada",
+        "season",
+        "tv show",
+        "novela"
+      ],
+      "adulto": false
+    },
+    {
+      "id": "adultos",
+      "nombre": "+18",
+      "claves": [
+        "xxx",
+        "adult",
+        "adulto",
+        "adultos",
+        "+18",
+        "18+",
+        "for adults"
+      ],
+      "adulto": true
+    }
+  ],
+  "instrucciones": [],
+  "redes": [],
+  "donaciones": [],
+  "textoDonaciones": "",
+  "aviso": {
+    "id": "bienvenida-1",
+    "titulo": "¡Bienvenido a Boxi TV!",
+    "texto": "Esta es una prueba cerrada, aún no se publica de manera oficial",
+    "activo": true
+  },
+  "soporte": "+56 9 2609 7948",
+  "moverA": ""
+}

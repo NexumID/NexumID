@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Soporte técnico en TV: datos a la izquierda, QR a la derecha -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/soporte_fondo"
+    android:orientation="horizontal"
+    android:paddingLeft="40dp"
+    android:paddingTop="30dp"
+    android:paddingRight="40dp"
+    android:paddingBottom="30dp">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="0.6"
+        android:orientation="vertical">
+
+        <ImageView
+            android:layout_width="wrap_content"
+            android:layout_height="84dp"
+            android:adjustViewBounds="true"
+            android:contentDescription="Smart Box Connect"
+            android:src="@drawable/logo_soporte" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="58dp"
+                android:layout_height="58dp"
+                android:src="@drawable/ic_soporte" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="16dp"
+                android:shadowColor="#AA000000"
+                android:shadowDy="3"
+                android:shadowRadius="6"
+                android:text="Soporte técnico"
+                android:textColor="#F2F5F8"
+                android:textSize="38sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="2dp"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/linea" />
+
+        <TextView
+            android:id="@+id/mensaje"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:lineSpacingExtra="4dp"
+            android:textColor="#EEF2F6"
+            android:textSize="21sp" />
+
+        <LinearLayout
+            android:id="@+id/pildora"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:background="@drawable/pildora_wsp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="20dp"
+            android:paddingTop="14dp"
+            android:paddingRight="20dp"
+            android:paddingBottom="14dp">
+
+            <ImageView
+                android:layout_width="58dp"
+                android:layout_height="58dp"
+                android:src="@drawable/ic_chat_verde" />
+
+            <View
+                android:layout_width="2dp"
+                android:layout_height="52dp"
+                android:layout_marginLeft="18dp"
+                android:background="#4DC8FF" />
+
+            <TextView
+                android:id="@+id/numero"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="18dp"
+                android:layout_weight="1"
+                android:maxLines="1"
+                android:shadowColor="#AA000000"
+                android:shadowDy="3"
+                android:shadowRadius="6"
+                android:textColor="#FFFFFF"
+                android:textSize="30sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Soporte remoto (Android 7+): el técnico entra al TV -->
+        <Button
+            android:id="@+id/remoto"
+            style="@style/BotonPrincipal"
+            android:layout_width="match_parent"
+            android:layout_height="62dp"
+            android:layout_marginTop="20dp"
+            android:text="Soporte remoto: te ayudamos en tu TV"
+            android:textColor="#FFFFFF"
+            android:textSize="20sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="40dp"
+        android:layout_weight="0.4"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+
+        <ImageView
+            android:id="@+id/qr"
+            android:layout_width="250dp"
+            android:layout_height="250dp"
+            android:background="@drawable/marco_qr"
+            android:contentDescription="Código QR de WhatsApp"
+            android:padding="16dp"
+            android:scaleType="fitCenter" />
+
+        <TextView
+            android:id="@+id/qrTexto"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Escanea para abrir WhatsApp"
+            android:textColor="#EEF2F6"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/cerrar"
+            android:layout_width="170dp"
+            android:layout_height="56dp"
+            android:layout_gravity="right"
+            android:layout_marginTop="26dp"
+            android:background="@drawable/boton_metal"
+            android:stateListAnimator="@null"
+            android:text="Cerrar"
+            android:textAllCaps="false"
+            android:textColor="#0A0F18"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>

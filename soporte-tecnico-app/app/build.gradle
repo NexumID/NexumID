@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'cl.nexumid.tecnico'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'cl.nexumid.tecnico'
+        minSdk 24
+        targetSdk 34
+        versionCode Integer.parseInt((project.findProperty('vc') ?: '1').toString())
+        versionName "1.0.${project.findProperty('vc') ?: '0'}"
+    }
+
+    // El cliente WebSocket es el mismo de la tienda (un solo archivo para los dos)
+    sourceSets {
+        main.java.srcDirs += '../../tienda-app/app/src/main/java/cl/smartboxconnect/tienda/compartido'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+// Sin librerías externas: solo Android + Kotlin, igual que la tienda.
+dependencies {
+}

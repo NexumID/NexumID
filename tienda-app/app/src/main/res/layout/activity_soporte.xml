@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Soporte remoto: una sola pantalla que cambia según el paso. Todo se maneja con el control. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/fondo"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingLeft="28dp"
+        android:paddingTop="28dp"
+        android:paddingRight="28dp"
+        android:paddingBottom="28dp">
+
+        <LinearLayout
+            android:id="@+id/tarjeta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/soporte_fondo"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingLeft="32dp"
+            android:paddingTop="28dp"
+            android:paddingRight="32dp"
+            android:paddingBottom="28dp">
+
+            <TextView
+                android:id="@+id/titulo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:shadowColor="#AA000000"
+                android:shadowDy="3"
+                android:shadowRadius="6"
+                android:text="Soporte remoto"
+                android:textColor="#FFFFFF"
+                android:textSize="32sp"
+                android:textStyle="bold" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="2dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/linea" />
+
+            <TextView
+                android:id="@+id/estado"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:gravity="center"
+                android:lineSpacingExtra="4dp"
+                android:textColor="#EEF2F6"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/codigo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:letterSpacing="0.12"
+                android:shadowColor="#8000E5FF"
+                android:shadowRadius="18"
+                android:textColor="@color/cian"
+                android:textSize="64sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/pasos"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/redondeado"
+                android:lineSpacingExtra="6dp"
+                android:padding="18dp"
+                android:textColor="@color/texto"
+                android:textSize="18sp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/botones"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/principal"
+                    style="@style/BotonPrincipal"
+                    android:layout_height="58dp"
+                    android:minWidth="220dp"
+                    android:paddingLeft="26dp"
+                    android:paddingRight="26dp"
+                    android:textColor="#FFFFFF"
+                    android:textSize="19sp" />
+
+                <Button
+                    android:id="@+id/secundario"
+                    style="@style/Boton"
+                    android:layout_height="58dp"
+                    android:layout_marginLeft="14dp"
+                    android:minWidth="170dp"
+                    android:paddingLeft="22dp"
+                    android:paddingRight="22dp"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/ayuda"
+                style="@style/Boton"
+                android:layout_height="50dp"
+                android:layout_marginTop="12dp"
+                android:text="¿No te deja activarlo?"
+                android:textSize="16sp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/nota"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:gravity="center"
+                android:text="El técnico solo puede entrar cuando tú pides ayuda y compartes la pantalla. Verás un aviso mientras esté conectado y puedes terminar cuando quieras."
+                android:textColor="@color/gris"
+                android:textSize="14sp" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:background="@drawable/bg_item" android:focusable="true" android:clickable="true" android:layout_width="fill_parent" android:layout_height="52.0dip" android:layout_marginBottom="2.0dip" android:paddingEnd="10.0dip"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <View android:id="@id/playing" android:background="@drawable/playing_bar" android:visibility="invisible" android:layout_width="4.0dip" android:layout_height="30.0dip" />
+    <TextView android:textSize="13.0sp" android:textColor="@color/text_dim" android:gravity="center" android:id="@id/tvNum" android:layout_width="44.0dip" android:layout_height="wrap_content" />
+    <ImageView android:id="@id/ivLogo" android:layout_width="54.0dip" android:layout_height="38.0dip" android:scaleType="fitCenter" android:importantForAccessibility="no" />
+    <TextView android:textSize="14.0sp" android:textColor="@color/text" android:ellipsize="end" android:id="@id/tvName" android:layout_width="0.0dip" android:layout_height="wrap_content" android:maxLines="2" android:layout_weight="1.0" android:layout_marginStart="10.0dip" />
+    <TextView android:textSize="16.0sp" android:textColor="@color/gold" android:id="@id/tvFav" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="★" />
+</LinearLayout>

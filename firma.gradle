@@ -1,0 +1,8 @@
+// Firma: usa SBC_KEYSTORE, SBC_KEYSTORE_PASS, SBC_KEY_ALIAS y SBC_KEY_PASS si existen; si no, la firma de pruebas.
+def ks = System.getenv('SBC_KEYSTORE')
+android {
+    if (ks) signingConfigs { propia { storeFile file(ks); storePassword System.getenv('SBC_KEYSTORE_PASS'); keyAlias System.getenv('SBC_KEY_ALIAS'); keyPassword System.getenv('SBC_KEY_PASS') } }
+    buildTypes { release { minifyEnabled false; signingConfig(ks ? signingConfigs.propia : signingConfigs.debug) } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+    lint { abortOnError false; checkReleaseBuilds false }
+}

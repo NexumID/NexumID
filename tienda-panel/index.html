@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Panel Tienda SBC</title>
+<style>
+:root{--bg:#060b16;--panel:#0c1526;--line:#1a2a44;--ink:#e6f1ff;--mute:#8aa0bf;--neon:#21d4fd;--blue:#2b7bff;--ok:#2fe08a;--bad:#ff5c7a;--warn:#ffb35c;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+h1,h2{margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit}
+input,select,textarea{width:100%;background:#08101f;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:16px}
+textarea{min-height:84px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--neon);outline-offset:1px}
+button{min-height:44px;border:0;border-radius:10px;padding:0 16px;cursor:pointer;background:#13233d;color:var(--ink);font-weight:600}
+button.p{background:linear-gradient(90deg,var(--blue),var(--neon));color:#041020}
+button.s{min-height:36px;padding:0 12px;font-size:14px}
+button.bad{color:var(--bad)}
+button:disabled{opacity:.45;cursor:wait}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px}
+header{padding:22px 0 14px;border-bottom:1px solid var(--line);background:radial-gradient(120% 140% at 0 0,#0d2a55 0,var(--bg) 60%)}
+header h1{font-size:clamp(26px,6vw,38px);font-weight:800}header h1 b{color:var(--neon)}
+header p{color:var(--mute);margin:6px 0 0}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.tabs button[aria-selected=true]{background:var(--neon);color:#041020}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:0 12px}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+.hint{font-size:13px;color:var(--mute);margin:10px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.chk{display:flex;gap:8px;align-items:center;margin-top:12px}.chk input{width:auto}
+.bar{height:6px;background:#0a1222;border-radius:4px;margin-top:10px;overflow:hidden;display:none}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--blue),var(--neon));transition:width .3s}
+.ok{color:var(--ok)}.err{color:var(--bad)}.warn{color:var(--warn)}
+#prev{width:56px;height:56px;border-radius:12px;object-fit:contain;background:#08101f;display:none}
+.item{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.item .inf{flex:1 1 220px}.item b{display:block;overflow-wrap:anywhere}.item small{color:var(--mute);font-size:13px}
+.ic{width:44px;height:44px;border-radius:10px;background:#08101f;object-fit:contain;flex:none}
+.code{font-size:22px;font-weight:800;color:var(--neon);letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.st{font-size:12px;font-weight:700;padding:2px 8px;border-radius:20px;background:#0a1222}
+#nuevos{display:none;border-color:var(--ok)}
+#nuevos .code{font-size:26px}
+[hidden]{display:none!important}
+#edFondo{position:fixed;inset:0;background:#000b;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:20px 12px;z-index:8}
+#edFondo[hidden]{display:none}
+#edBox{width:min(760px,100%);margin:0;border-color:var(--neon);box-shadow:0 0 0 1px #21d4fd55,0 0 28px #21d4fd33}
+#edIco{width:64px;height:64px;border-radius:14px;object-fit:contain;background:#08101f}
+.tag2{font-size:12px;font-weight:700;padding:2px 8px;border-radius:20px;background:#3a2a0a;color:var(--warn);margin-left:6px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0f2546;border:1px solid var(--neon);padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s;font-size:14px;max-width:90vw;z-index:9}
+#toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Tienda <b>SBC</b> · Panel</h1>
+  <p>Publica apps en la tienda Smart Box Connect y crea los códigos de acceso de tus clientes.</p>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tApps" aria-selected="true">Apps</button>
+    <button role="tab" id="tCods" aria-selected="false">Códigos de acceso</button>
+    <button role="tab" id="tCfg" aria-selected="false">⚙ Configuración</button>
+  </div>
+</div></header>
+
+<main class="wrap">
+
+<!-- ===== Configuración ===== -->
+<section id="vCfg" class="box" hidden>
+  <h2>Conexión</h2>
+  <div class="grid">
+    <div><label for="owner">Usuario u organización</label><input id="owner"></div>
+    <div><label for="repo">Repositorio</label><input id="repo"></div>
+    <div><label for="branch">Rama</label><input id="branch"></div>
+  </div>
+  <label for="token">Token de GitHub (fine-grained, Contents: Read and write en ese repo)</label>
+  <input id="token" type="password" autocomplete="off" placeholder="github_pat_...">
+  <label for="admin">Clave de administración del servidor (la misma del secreto TIENDA_ADMIN_KEY)</label>
+  <input id="admin" type="password" autocomplete="off" placeholder="la que pusiste en GitHub">
+  <p class="hint" id="srvEstado" style="margin-top:6px"></p>
+  <label for="clave">Clave del panel (solo para los códigos antiguos, sin servidor)</label>
+  <input id="clave" type="password" autocomplete="off" placeholder="mínimo 6 caracteres">
+  <p class="hint">Todo queda guardado solo en este equipo. La clave del panel cifra los nombres de tus clientes y sus códigos, porque el repositorio es público: si la olvidas, los códigos siguen funcionando pero no podrás volver a verlos. Usa la misma clave en todos tus equipos.</p>
+  <div class="row"><button class="p" id="saveCfg">Guardar y conectar</button><span id="cfgMsg" class="hint" style="margin:0"></span></div>
+</section>
+
+<!-- ===== Apps ===== -->
+<section id="vApps">
+  <div class="box">
+    <h2 id="fTit">Nueva app</h2>
+    <label for="apk">APK</label>
+    <input id="apk" type="file" accept=".apk,application/vnd.android.package-archive">
+    <p class="hint" id="apkInfo" style="margin-top:4px">Hasta 200 MB. Los de más de 15 MB se suben en partes y quedan listos en unos 3 minutos (los de más de 95 MB, en unos 5).</p>
+    <label for="ico">Icono (PNG, JPG o WebP, cuadrado)</label>
+    <div class="row" style="margin-top:0;flex-wrap:nowrap"><img id="prev" alt=""><input id="ico" type="file" accept="image/png,image/jpeg,image/webp"></div>
+    <div class="grid">
+      <div><label for="nom">Nombre</label><input id="nom" placeholder="Smart Box TV"></div>
+      <div><label for="ver">Versión</label><input id="ver" placeholder="1.0.0"></div>
+      <div><label for="cat">Categoría</label><input id="cat" list="cats" placeholder="TV en vivo"><datalist id="cats"></datalist></div>
+      <div><label for="pla">Dónde aparece</label><select id="pla"><option value="todas">TV Box y celular</option><option value="tv">Solo TV Box</option><option value="movil">Solo celular</option></select></div>
+      <div><label for="paq">Paquete (se llena solo con el APK)</label><input id="paq" placeholder="cl.smartboxconnect.tv"></div>
+      <div><label for="vco">versionCode (se llena solo)</label><input id="vco" inputmode="numeric" placeholder="100"></div>
+      <div><label for="dlc">Código Downloader (opcional)</label><input id="dlc" inputmode="numeric" placeholder="1234567"></div>
+    </div>
+    <label for="des">Descripción</label>
+    <textarea id="des" placeholder="Qué hace la app, en una o dos frases."></textarea>
+    <label for="nov">Novedades de esta versión (opcional)</label>
+    <textarea id="nov" placeholder="Ej: Nuevos canales deportivos. Arreglo del corte de video."></textarea>
+    <label for="caps">Capturas de pantalla (opcional, hasta 4, horizontales)</label>
+    <input id="caps" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+    <p class="hint" id="capsInfo" style="margin-top:4px">Se ven en la ficha de la app dentro de la tienda.</p>
+    <label class="chk"><input id="dst" type="checkbox"> Destacada (sale primero en la tienda)</label>
+    <div class="bar" id="bar"><i></i></div>
+    <div class="row"><button class="p" id="pub">Publicar en la tienda</button><button id="limpiar">Limpiar</button></div>
+    <div id="log" class="hint" style="white-space:pre-wrap"></div>
+  </div>
+  <div class="box">
+    <h2>Portada y soporte</h2>
+    <p class="hint" style="margin-top:6px">El video se ve arriba en la tienda (TV y celular), en bucle y sin sonido. Si no subes ninguno, se usa el que trae la app.</p>
+    <label for="vid">Video de portada (MP4, horizontal, máximo 15 MB)</label>
+    <input id="vid" type="file" accept="video/mp4">
+    <div class="grid">
+      <div><label for="wsp">WhatsApp de soporte</label><input id="wsp" inputmode="tel" placeholder="56912345678"></div>
+      <div><label for="smsg">Mensaje de soporte (opcional)</label><input id="smsg" placeholder="Atención de lunes a sábado, 10 a 20 h"></div>
+    </div>
+    <div class="row" id="qrBox" hidden><img id="qrPrev" alt="QR de WhatsApp" style="width:110px;height:110px;border-radius:10px;background:#fff;padding:4px"><span class="hint" style="margin:0">QR que muestra la tienda en «Soporte técnico». Se crea solo al guardar el número.</span></div>
+    <div class="row"><button class="p" id="guardAj">Guardar portada y soporte</button><button id="quitVid">Usar video original</button><span id="ajMsg" class="hint" style="margin:0"></span></div>
+  </div>
+  <div class="box">
+    <div class="row" style="margin:0;justify-content:space-between"><h2>Apps en la tienda</h2><button class="s" id="recApps">↻ Actualizar</button></div>
+    <div id="lApps" style="margin-top:8px"><p class="hint">Conecta GitHub en Configuración.</p></div>
+  </div>
+</section>
+
+<!-- ===== Códigos de acceso ===== -->
+<section id="vCods" hidden>
+  <div class="box" id="modoBox"></div>
+  <div class="box">
+    <h2>Crear códigos</h2>
+    <div class="grid">
+      <div><label for="cli">Cliente</label><input id="cli" placeholder="Nombre o referencia"></div>
+      <div><label for="dur">Duración</label><select id="dur">
+        <option value="30">30 días</option><option value="60">60 días</option><option value="90">90 días</option>
+        <option value="180">6 meses</option><option value="365">1 año</option><option value="0">Sin vencimiento</option><option value="f">Hasta una fecha…</option></select></div>
+      <div id="fWrap" hidden><label for="fec">Vence el</label><input id="fec" type="date"></div>
+      <div><label for="can">Cantidad</label><input id="can" type="number" min="1" max="50" value="1"></div>
+    </div>
+    <label for="not">Nota (opcional)</label><input id="not" placeholder="Ej: TV Box del living, pagado por transferencia">
+    <div class="row"><button class="p" id="gen">Crear código</button><span id="genMsg" class="hint" style="margin:0"></span></div>
+  </div>
+  <div class="box" id="nuevos"><h2 class="ok">Códigos nuevos</h2><div id="lNuevos"></div>
+    <p class="hint">La tienda los acepta en 1 a 5 minutos.</p></div>
+  <div class="box">
+    <div class="row" style="margin:0;justify-content:space-between"><h2>Clientes</h2>
+      <div class="row" style="margin:0"><input id="buscar" placeholder="Buscar cliente o código" style="max-width:220px"><button class="s" id="recCods">↻</button><button class="s" id="expCsv">Respaldo CSV</button></div></div>
+    <div id="lCods" style="margin-top:8px"><p class="hint">Conecta GitHub y pon la clave del panel en Configuración.</p></div>
+  </div>
+</section>
+</main>
+<div id="edFondo" hidden>
+  <section class="box" id="edBox" role="dialog" aria-labelledby="edTit">
+    <div class="row" style="margin:0;justify-content:space-between;flex-wrap:nowrap">
+      <div class="row" style="margin:0;flex-wrap:nowrap"><img id="edIco" alt=""><h2 id="edTit">Editar app</h2></div>
+      <button class="s" id="edCerrar" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="grid">
+      <div><label for="eNom">Nombre</label><input id="eNom"></div>
+      <div><label for="eVer">Versión</label><input id="eVer"></div>
+      <div><label for="eCat">Categoría</label><input id="eCat" list="cats"></div>
+      <div><label for="ePla">Dónde aparece</label><select id="ePla"><option value="todas">TV Box y celular</option><option value="tv">Solo TV Box</option><option value="movil">Solo celular</option></select></div>
+      <div><label for="ePaq">Paquete</label><input id="ePaq" placeholder="cl.smartboxconnect.tv"></div>
+      <div><label for="eVco">versionCode</label><input id="eVco" inputmode="numeric"></div>
+      <div><label for="eDlc">Código Downloader</label><input id="eDlc" inputmode="numeric"></div>
+    </div>
+    <label for="eDes">Descripción</label><textarea id="eDes"></textarea>
+    <label for="eNov">Novedades de esta versión</label><textarea id="eNov"></textarea>
+    <div class="row">
+      <label class="chk" style="margin:0"><input id="eDst" type="checkbox"> Destacada</label>
+      <label class="chk" style="margin:0"><input id="eOcu" type="checkbox"> Oculta (no aparece en la tienda, pero no se borra)</label>
+    </div>
+
+    <h2 style="margin-top:18px;font-size:17px">Archivo de la app</h2>
+    <label for="eApk">Reemplazar APK (opcional, hasta 200 MB)</label>
+    <input id="eApk" type="file" accept=".apk,application/vnd.android.package-archive">
+    <label for="eUrl">Enlace del APK</label>
+    <input id="eUrl" placeholder="https://…">
+    <p class="hint" style="margin-top:4px">Cámbialo solo si el APK está en otro lugar (por ejemplo GitHub Releases). Si subes un APK nuevo, el enlace se pone solo.</p>
+
+    <h2 style="margin-top:18px;font-size:17px">Imágenes</h2>
+    <label for="eIcoF">Reemplazar icono</label>
+    <input id="eIcoF" type="file" accept="image/png,image/jpeg,image/webp">
+    <label for="eCaps">Reemplazar capturas (hasta 4)</label>
+    <input id="eCaps" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+    <p class="hint" id="eCapsInfo" style="margin-top:4px"></p>
+    <label class="chk"><input id="eSinCaps" type="checkbox"> Quitar las capturas actuales</label>
+
+    <div class="bar" id="eBar"><i></i></div>
+    <div class="row"><button class="p" id="edGuardar">Guardar cambios</button><button id="edCancelar">Cancelar</button></div>
+    <div id="eLog" class="hint" style="white-space:pre-wrap"></div>
+  </section>
+</div>
+<div id="toast"></div>
+
+<script>
+{
+const $ = s => document.getElementById(s);
+const KEY = 'sbc-tienda-cfg';
+const RUTA_APPS = 'tienda/apps.json', RUTA_ACC = 'tienda/accesos.json', RUTA_PRIV = 'tienda/accesos-privado.json', RUTA_REG = 'descargas/codes.json';
+const DOMINIO = 'https://nexumid.cl';
+const CH = 15 * 1048576;
+// App Android del panel: mantiene viva la subida aunque cambies de app o apagues la pantalla.
+// En el navegador (o con una app vieja sin estas funciones) no hace nada.
+const fondo = {
+  ini(t){ try{ if (window.NxApp && NxApp.fondoInicio) NxApp.fondoInicio(t); }catch(e){} },
+  prog(p){ try{ if (window.NxApp && NxApp.fondoProgreso) NxApp.fondoProgreso(p); }catch(e){} },
+  fin(ok, t){ try{ if (window.NxApp && NxApp.fondoFin) NxApp.fondoFin(!!ok, t || ''); }catch(e){} }
+};
+let cfg = {owner:'NexumID', repo:'NexumID', branch:'main', token:'', clave:'', admin:''};
+let srvUrl = '', srvLista = [];
+const srv = () => !!(srvUrl && cfg.admin);
+let cat = {tienda:'Smart Box Connect', apps:[]}, reg = [], pub = null, priv = [], editando = null;
+
+// ---------- utilidades ----------
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2400); };
+const te = new TextEncoder();
+const hoy = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+const sumarDias = (f, n) => { const [y,m,d] = f.split('-').map(Number); return hoy(new Date(y, m-1, d+n)); };
+const fechaCl = f => f ? f.split('-').reverse().join('-') : 'sin vencimiento';
+const mb = b => b > 1048576 ? (b/1048576).toFixed(1) + ' MB' : (b/1024).toFixed(0) + ' KB';
+const slug = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,50);
+const limpio = n => n.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,'-').replace(/[^A-Za-z0-9._-]/g,'');
+const bytesB64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i+0x8000)); return btoa(s); };
+const b64Bytes = s => Uint8Array.from(atob(s.replace(/\n/g,'')), c => c.charCodeAt(0));
+const txtB64 = s => bytesB64(te.encode(s));
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join('');
+const sha256 = async s => hex(await crypto.subtle.digest('SHA-256', te.encode(s)));
+const leerB64 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(r.error); r.readAsDataURL(f); });
+async function copiar(t, msg){ if (window.NxApp){ NxApp.copy(t); toast(msg || 'Copiado'); return; }
+  try{ await navigator.clipboard.writeText(t); toast(msg || 'Copiado'); }catch(e){ prompt('Copia esto:', t); } }
+
+// ---------- GitHub (API de contenidos) ----------
+const enc = p => p.split('/').map(encodeURIComponent).join('/');
+const api = p => `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${enc(p)}`;
+const raw = p => `https://raw.githubusercontent.com/${cfg.owner}/${cfg.repo}/${cfg.branch}/${enc(p)}`;
+const hdr = () => ({Authorization:'Bearer ' + cfg.token, Accept:'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28'});
+async function leer(p){
+  const r = await fetch(api(p) + '?ref=' + encodeURIComponent(cfg.branch) + '&t=' + Date.now(), {headers:hdr(), cache:'no-store'});
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(r.status === 401 ? 'Token inválido o vencido' : 'GitHub ' + r.status);
+  const j = await r.json();
+  return {sha:j.sha, texto:new TextDecoder().decode(b64Bytes(j.content))};
+}
+async function getSha(p){ const f = await leer(p).catch(() => null); return f ? f.sha : null; }
+async function escribir(p, b64, msg, sha){
+  if (sha === undefined) sha = await getSha(p);
+  const body = {message:msg, content:b64, branch:cfg.branch}; if (sha) body.sha = sha;
+  let r = await fetch(api(p), {method:'PUT', headers:hdr(), body:JSON.stringify(body)});
+  if (r.status === 409 || r.status === 422){ const s = await getSha(p); if (s) body.sha = s; else delete body.sha;
+    r = await fetch(api(p), {method:'PUT', headers:hdr(), body:JSON.stringify(body)}); }
+  if (!r.ok){ let m = ''; try{ m = (await r.json()).message || ''; }catch(e){}
+    throw new Error('GitHub ' + r.status + (m ? ': ' + m : '')); }
+  return (await r.json()).content.sha;
+}
+const escribirJson = (p, obj, msg) => escribir(p, txtB64(JSON.stringify(obj, null, 2) + '\n'), msg);
+
+/** Sube el APK a descargas/. Sobre 15 MB lo sube en partes y el flujo "Unir APK" lo arma. */
+const MAX_REPO = 95 * 1048576, MAX_APK = 200 * 1048576;
+const urlRelease = nombre => `https://github.com/${cfg.owner}/${cfg.repo}/releases/download/apks/${encodeURIComponent(nombre)}`;
+/** Sube el APK. Hasta 95 MB queda en descargas/; de 95 a 200 MB GitHub lo publica en Releases (no caben en el repo). */
+async function subirApk(f, nombre, prog){
+  const p = 'descargas/' + nombre, release = f.size > MAX_REPO;
+  if (f.size <= CH){ prog(30); await escribir(p, await leerB64(f), 'Sube ' + nombre); prog(90); return false; }
+  prog(3);
+  const huella = hex(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()));
+  const n = Math.ceil(f.size / CH), dir = 'descargas/_partes/' + nombre;
+  for (let i = 0; i < n; i++){
+    prog(5 + Math.round(85 * i / n));
+    await escribir(dir + '/parte-' + String(i).padStart(3,'0'), await leerB64(f.slice(i*CH, (i+1)*CH)), `Parte ${i+1}/${n} de ${nombre}`);
+  }
+  await escribir(dir + '/listo.json', txtB64(JSON.stringify({file:nombre, dest: release ? 'release' : p, parts:n, size:f.size, sha256:huella})), 'Une ' + nombre);
+  prog(92); return true;
+}
+
+// ---------- cifrado de la lista privada ----------
+async function llave(pass, salt, iter){
+  const k = await crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:iter, hash:'SHA-256'}, k, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+async function cifrar(obj){
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), iter = 150000;
+  const data = await crypto.subtle.encrypt({name:'AES-GCM', iv}, await llave(cfg.clave, salt, iter), te.encode(JSON.stringify(obj)));
+  return {salt:bytesB64(salt), iv:bytesB64(iv), data:bytesB64(new Uint8Array(data)), iter};
+}
+async function descifrar(env){
+  try{
+    const k = await llave(cfg.clave, b64Bytes(env.salt), env.iter);
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:b64Bytes(env.iv)}, k, b64Bytes(env.data))));
+  }catch(e){ throw new Error('La clave del panel no coincide con la usada antes'); }
+}
+
+// ---------- configuración ----------
+function cargarCfg(){
+  try{ const c = JSON.parse(localStorage.getItem(KEY)); if (c) cfg = {...cfg, ...c}; }catch(e){}
+  if (!cfg.token){ try{ const o = JSON.parse(localStorage.getItem('sbc-dlcodes-cfg')); if (o && o.token) cfg.token = o.token; }catch(e){} }
+  for (const k of ['owner','repo','branch','token','clave','admin']) $(k).value = cfg[k] || '';
+}
+const conectado = () => cfg.token && cfg.owner && cfg.repo;
+async function conectar(){
+  for (const k of ['owner','repo','branch','token','clave','admin']) cfg[k] = $(k).value.trim();
+  cfg.branch ||= 'main';
+  if (cfg.clave && cfg.clave.length < 6){ $('cfgMsg').innerHTML = '<span class="err">La clave del panel debe tener al menos 6 caracteres.</span>'; return; }
+  try{ localStorage.setItem(KEY, JSON.stringify(cfg)); }catch(e){}
+  $('cfgMsg').textContent = 'Conectando…';
+  try{
+    await cargarApps();
+    await cargarApi();
+    let extra = '';
+    if (srv() || cfg.clave){ await cargarCodigos(); extra = ` · ${srv() ? srvLista.length : pub.codigos.length} códigos`; }
+    $('cfgMsg').innerHTML = `<span class="ok">Conectado ✓ ${cat.apps.length} apps${extra}</span>`;
+  }catch(e){ $('cfgMsg').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+}
+
+// ---------- pestañas ----------
+function tab(n){
+  for (const [b, v] of [['tApps','vApps'],['tCods','vCods'],['tCfg','vCfg']]){ $(b).setAttribute('aria-selected', b === n); $(v).hidden = b !== n; }
+  if (n === 'tCods' && conectado() && (srv() || cfg.clave) && !pub && !srvLista.length) cargarCodigos().catch(e => $('lCods').innerHTML = `<p class="err">${esc(e.message)}</p>`);
+}
+
+// ========== APPS ==========
+async function cargarApps(){
+  const f = await leer(RUTA_APPS);
+  if (f){ const j = JSON.parse(f.texto); cat = Array.isArray(j) ? {tienda:'Smart Box Connect', apps:j} : {...j, apps:j.apps || []}; }
+  else cat = {tienda:'Smart Box Connect', apps:[]};
+  const r = await leer(RUTA_REG); reg = r ? JSON.parse(r.texto) : [];
+  pintarApps();
+}
+function pintarAjustes(){
+  $('wsp').value = (cat.soporte && cat.soporte.whatsapp) || '';
+  $('smsg').value = (cat.soporte && cat.soporte.mensaje) || '';
+  $('quitVid').hidden = !cat.portada;
+  const q = cat.soporte && cat.soporte.qr;
+  $('qrBox').hidden = !q; if (q) $('qrPrev').src = q;
+}
+function cargarLibQR(){
+  if (window.qrcode) return Promise.resolve();
+  return new Promise((ok, no) => { const e = document.createElement('script');
+    e.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+    e.onload = ok; e.onerror = () => no(new Error('No se pudo cargar el generador de QR. Revisa tu internet.')); document.head.appendChild(e); });
+}
+/** QR en PNG (base64) que abre el chat de WhatsApp. */
+async function qrWhatsapp(num){
+  await cargarLibQR();
+  const q = qrcode(0, 'M'); q.addData('https://wa.me/' + num + '?text=' + encodeURIComponent('Hola, necesito ayuda con la Tienda SBC')); q.make();
+  const n = q.getModuleCount(), m = 4, c = Math.max(4, Math.floor(250 / (n + 2*m)));
+  const cv = document.createElement('canvas'); cv.width = cv.height = (n + 2*m) * c;
+  const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect((k + m) * c, (r + m) * c, c, c);
+  return cv.toDataURL('image/png').split(',')[1];
+}
+async function guardarAjustes(original){
+  if (!conectado()){ tab('tCfg'); return toast('Primero conecta GitHub'); }
+  const v = $('vid').files[0];
+  if (v && v.size > CH) return $('ajMsg').innerHTML = '<span class="err">El video pasa los 15 MB. Comprímelo (720p, sin audio) e intenta de nuevo.</span>';
+  $('guardAj').disabled = $('quitVid').disabled = true; $('ajMsg').textContent = 'Guardando…';
+  try{
+    if (v && !original){ $('ajMsg').textContent = 'Subiendo video…'; await escribir('tienda/portada.mp4', await leerB64(v), 'Video de portada de la tienda'); }
+    await cargarApps();
+    if (original) delete cat.portada;
+    else if (v) cat.portada = raw('tienda/portada.mp4') + '?v=' + Date.now();
+    const num = $('wsp').value.replace(/\D/g,''), antes = cat.soporte || {};
+    let qr = '';
+    if (num && num === antes.whatsapp && antes.qr) qr = antes.qr;
+    else if (num){
+      $('ajMsg').textContent = 'Creando QR de WhatsApp…';
+      await escribir('tienda/soporte-qr.png', await qrWhatsapp(num), 'QR de WhatsApp de soporte');
+      qr = raw('tienda/soporte-qr.png') + '?v=' + Date.now();
+    }
+    cat.soporte = {whatsapp: num, mensaje: $('smsg').value.trim(), qr};
+    cat.actualizado = hoy();
+    await escribirJson(RUTA_APPS, cat, 'Ajustes de portada y soporte de la tienda');
+    $('vid').value = ''; pintarAjustes();
+    $('ajMsg').innerHTML = '<span class="ok">Guardado ✓ La tienda lo toma en 1 a 5 minutos.</span>';
+  }catch(e){ $('ajMsg').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  finally{ $('guardAj').disabled = $('quitVid').disabled = false; }
+}
+function pintarApps(){
+  pintarAjustes();
+  $('cats').innerHTML = [...new Set(cat.apps.map(a => a.categoria).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('');
+  $('lApps').innerHTML = cat.apps.length ? cat.apps.map((a, i) => `<div class="item">
+    ${a.icono ? `<img class="ic" src="${esc(a.icono)}" alt="">` : '<div class="ic"></div>'}
+    <div class="inf"><b>${esc(a.nombre)}${a.oculta ? '<span class="tag2">Oculta</span>' : ''}${a.destacada ? ' <span class="ok" title="Destacada">★</span>' : ''}</b><small>v${esc(a.version || '-')} · ${esc(a.categoria || '')} · ${esc(a.tamano || '')}${a.codigo ? ' · Downloader ' + esc(a.codigo) : ''}${a.plataforma && a.plataforma !== 'todas' ? ' · solo ' + esc(a.plataforma) : ''}</small></div>
+    <button class="s" data-mv="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="Subir">▲</button><button class="s" data-mv="${i}" data-d="1" ${i === cat.apps.length - 1 ? 'disabled' : ''} aria-label="Bajar">▼</button>
+    <button class="s p" data-ed="${i}">Editar</button><button class="s bad" data-qa="${i}">Quitar</button></div>`).join('')
+    : '<p class="hint">Todavía no hay apps. Publica la primera arriba.</p>';
+}
+function limpiarForm(){
+  editando = null; $('fTit').textContent = 'Nueva app';
+  for (const k of ['apk','ico','nom','ver','cat','paq','vco','dlc','des','nov','caps']) $(k).value = '';
+  $('capsInfo').textContent = 'Se ven en la ficha de la app dentro de la tienda.';
+  $('pla').value = 'todas'; $('dst').checked = false; $('prev').style.display = 'none'; $('log').textContent = '';
+  $('apkInfo').textContent = 'Hasta 200 MB. Los de más de 15 MB se suben en partes y quedan listos en unos 3 minutos (los de más de 95 MB, en unos 5).';
+}
+function editar(i){
+  const a = cat.apps[i]; editando = a.id;
+  $('fTit').textContent = 'Editar: ' + a.nombre;
+  $('nom').value = a.nombre || ''; $('ver').value = a.version || ''; $('cat').value = a.categoria || '';
+  $('pla').value = a.plataforma || 'todas'; $('paq').value = a.paquete || ''; $('vco').value = a.versionCode || '';
+  $('dlc').value = a.codigo || ''; $('des').value = a.descripcion || ''; $('dst').checked = !!a.destacada;
+  $('nov').value = a.novedades || ''; $('caps').value = '';
+  $('capsInfo').textContent = a.capturas && a.capturas.length ? `Tiene ${a.capturas.length} capturas. Deja vacío para mantenerlas o elige otras para reemplazarlas.` : 'Se ven en la ficha de la app dentro de la tienda.';
+  $('apk').value = ''; $('ico').value = ''; $('prev').style.display = 'none'; $('log').textContent = '';
+  $('apkInfo').textContent = 'Deja vacío para mantener el APK actual, o elige la versión nueva.';
+  $('vApps').scrollIntoView({behavior:'smooth'});
+}
+const log = (t, c = '') => { $('log').innerHTML += `<span class="${c}">${esc(t)}</span>\n`; };
+
+async function publicar(){
+  $('log').textContent = '';
+  if (!conectado()){ tab('tCfg'); return toast('Primero conecta GitHub'); }
+  const nombre = $('nom').value.trim(), version = $('ver').value.trim(), f = $('apk').files[0], ico = $('ico').files[0];
+  if (!nombre) return log('Falta el nombre.', 'err');
+  if (!version) return log('Falta la versión.', 'err');
+  if (!editando && !f) return log('Falta el APK.', 'err');
+  if (f && f.size > MAX_APK) return log('El APK pasa los 200 MB, el máximo permitido.', 'err');
+  if (f){ const h = new Uint8Array(await f.slice(0, 2).arrayBuffer()); if (h[0] !== 0x50 || h[1] !== 0x4B) return log('Ese archivo no es un APK válido.', 'err'); }
+  const bar = $('bar'), prog = p => { bar.style.display = 'block'; bar.firstChild.style.width = p + '%'; fondo.prog(p); };
+  $('pub').disabled = true;
+  fondo.ini('Publicando ' + nombre);
+  try{
+    log('Leyendo catálogo…');
+    await cargarApps();
+    const previa = cat.apps.find(a => a.id === (editando || slug(nombre)));
+    if (!editando && previa) log(`"${previa.nombre}" ya existía: se actualiza.`);
+    const id = previa ? previa.id : slug(nombre);
+    const app = {...(previa || {}), id, nombre, version,
+      descripcion: $('des').value.trim(), categoria: $('cat').value.trim() || 'Otras',
+      plataforma: $('pla').value, paquete: $('paq').value.trim(), destacada: $('dst').checked, actualizado: hoy(),
+      novedades: $('nov').value.trim()};
+    if (!app.novedades) delete app.novedades;
+    const vc = parseInt($('vco').value, 10); if (vc > 0) app.versionCode = vc; else delete app.versionCode;
+    let partes = false;
+
+    if (f){
+      // Mismo nombre de archivo en cada versión: así el código Downloader sigue sirviendo
+      const mf = await leerManifiesto(f);
+      if (mf && mf.paquete){ if (!app.paquete) app.paquete = mf.paquete; if (!(vc > 0) && mf.versionCode) app.versionCode = mf.versionCode; }
+      const archivo = previa?.archivo || (limpio(nombre) || id) + '.apk';
+      log(`Subiendo APK (${mb(f.size)})…`);
+      partes = await subirApk(f, archivo, prog);
+      const huella = hex(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()));
+      // Enlace único por versión (raw + ?v=huella): nunca se entrega una copia vieja guardada en caché
+      const enRelease = f.size > MAX_REPO;
+      Object.assign(app, {archivo, url: enRelease ? urlRelease(archivo) : raw('descargas/' + archivo) + '?v=' + huella.slice(0, 12), tamano: mb(f.size), sha256: huella});
+      // Registro de la herramienta de códigos Downloader
+      const p = (enRelease ? 'releases/' : 'descargas/') + archivo, viejo = reg.find(x => x.path === p);
+      const dato = {name: archivo.replace(/\.apk$/i,''), file: archivo, path: p, url: enRelease ? app.url : DOMINIO + '/descargas/' + enc(archivo), raw: enRelease ? app.url : raw(p), size: f.size, date: hoy()};
+      if (viejo) Object.assign(viejo, dato); else reg.unshift({...dato, code: ''});
+    }
+    if (ico){
+      const ext = (ico.name.split('.').pop() || 'png').toLowerCase().replace('jpeg','jpg');
+      log('Subiendo icono…');
+      await escribir(`tienda/iconos/${id}.${ext}`, await leerB64(ico), 'Icono de ' + nombre);
+      app.icono = raw(`tienda/iconos/${id}.${ext}`) + '?v=' + Date.now();
+    }
+    const caps = [...$('caps').files].slice(0, 4);
+    if (caps.length){
+      app.capturas = [];
+      for (let i = 0; i < caps.length; i++){
+        log(`Subiendo captura ${i+1} de ${caps.length}…`);
+        const ext = (caps[i].name.split('.').pop() || 'jpg').toLowerCase().replace('jpeg','jpg');
+        await escribir(`tienda/capturas/${id}-${i+1}.${ext}`, await leerB64(caps[i]), `Captura ${i+1} de ${nombre}`);
+        app.capturas.push(raw(`tienda/capturas/${id}-${i+1}.${ext}`) + '?v=' + Date.now());
+      }
+    }
+    const dl = $('dlc').value.replace(/\D/g,'');
+    const enReg = app.archivo && reg.find(x => x.file === app.archivo);
+    if (dl){ app.codigo = dl; if (enReg) enReg.code = dl; }
+    else if (enReg && enReg.code) app.codigo = enReg.code;
+    else delete app.codigo;
+
+    log('Guardando catálogo…'); prog(96);
+    cat.apps = previa ? cat.apps.map(a => a === previa ? app : a) : [...cat.apps, app];
+    cat.actualizado = hoy();
+    await escribirJson(RUTA_APPS, cat, `${previa ? 'Actualiza' : 'Agrega'} ${nombre} ${version} en la tienda`);
+    if (f || dl) await escribirJson(RUTA_REG, reg, 'Actualiza códigos Downloader');
+    prog(100);
+    log(`Listo ✓ ${nombre} ${version} publicada.` + (partes ? ' GitHub está uniendo el APK: estará disponible en unos 3 minutos.' : ' Aparece en la tienda en 1 a 5 minutos.'), 'ok');
+    fondo.fin(true, `${nombre} ${version} publicada`);
+    const msg = $('log').innerHTML; limpiarForm(); $('log').innerHTML = msg; pintarApps();
+  }catch(e){ fondo.fin(false, e.message); log(e.message, 'err'); }
+  finally{ $('pub').disabled = false; setTimeout(() => $('bar').style.display = 'none', 1500); }
+}
+// ---------- Leer paquete y versión del APK ----------
+// Lee paquete, versionCode y versionName de un APK en el navegador (sin subirlo ni cargarlo entero).
+async function leerManifiesto(f){
+  try{
+    const cola = Math.min(f.size, 65557);
+    const t = new DataView(await f.slice(f.size - cola).arrayBuffer());
+    let fin = -1;
+    for (let i = t.byteLength - 22; i >= 0; i--) if (t.getUint32(i, true) === 0x06054b50){ fin = i; break; }
+    if (fin < 0) return null;
+    const cdTam = t.getUint32(fin + 12, true), cdIni = t.getUint32(fin + 16, true);
+    const cd = new DataView(await f.slice(cdIni, cdIni + cdTam).arrayBuffer());
+    const td = new TextDecoder();
+    let p = 0, ent = null;
+    while (p + 46 <= cd.byteLength && cd.getUint32(p, true) === 0x02014b50){
+      const metodo = cd.getUint16(p + 10, true), csize = cd.getUint32(p + 20, true);
+      const n = cd.getUint16(p + 28, true), m = cd.getUint16(p + 30, true), k = cd.getUint16(p + 32, true), loc = cd.getUint32(p + 42, true);
+      if (td.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, n)) === 'AndroidManifest.xml'){ ent = {metodo, csize, loc}; break; }
+      p += 46 + n + m + k;
+    }
+    if (!ent) return null;
+    const lh = new DataView(await f.slice(ent.loc, ent.loc + 30).arrayBuffer());
+    const ini = ent.loc + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
+    let datos = await f.slice(ini, ini + ent.csize).arrayBuffer();
+    if (ent.metodo === 8) datos = await new Response(new Blob([datos]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+    return axml(new DataView(datos));
+  }catch(e){ return null; }
+}
+function axml(d){
+  let pos = 8; const str = [], ids = [];
+  while (pos + 8 <= d.byteLength){
+    const tipo = d.getUint16(pos, true), cab = d.getUint16(pos + 2, true), tam = d.getUint32(pos + 4, true);
+    if (tam < 8) break;
+    if (tipo === 0x0001){
+      const n = d.getUint32(pos + 8, true), utf8 = d.getUint32(pos + 16, true) & 0x100, base = pos + d.getUint32(pos + 20, true);
+      for (let i = 0; i < n; i++){
+        let q = base + d.getUint32(pos + 28 + i * 4, true);
+        if (utf8){
+          q += (d.getUint8(q) & 0x80) ? 2 : 1;
+          let l = d.getUint8(q);
+          if (l & 0x80){ l = ((l & 0x7f) << 8) | d.getUint8(q + 1); q += 2; } else q += 1;
+          str.push(new TextDecoder().decode(new Uint8Array(d.buffer, d.byteOffset + q, l)));
+        } else {
+          let l = d.getUint16(q, true); q += 2;
+          if (l & 0x8000){ l = ((l & 0x7fff) << 16) | d.getUint16(q, true); q += 2; }
+          str.push(new TextDecoder('utf-16le').decode(new Uint8Array(d.buffer, d.byteOffset + q, l * 2)));
+        }
+      }
+    } else if (tipo === 0x0180){
+      for (let i = 0; i < (tam - cab) / 4; i++) ids.push(d.getUint32(pos + cab + i * 4, true));
+    } else if (tipo === 0x0102){
+      const ext = pos + cab, nom = d.getUint32(ext + 4, true);
+      if (str[nom] === 'manifest'){
+        const aIni = d.getUint16(ext + 8, true), aTam = d.getUint16(ext + 10, true), n = d.getUint16(ext + 12, true), r = {};
+        for (let i = 0; i < n; i++){
+          const a = ext + aIni + i * aTam, nm = d.getUint32(a + 4, true), raw = d.getUint32(a + 8, true), td = d.getUint8(a + 15), dato = d.getUint32(a + 16, true);
+          let clave = str[nm] || ''; const rid = ids[nm] || 0;
+          if (rid === 0x0101021b) clave = 'versionCode'; else if (rid === 0x0101021c) clave = 'versionName';
+          r[clave] = raw !== 0xFFFFFFFF && raw < str.length ? str[raw] : (td === 3 && dato < str.length ? str[dato] : dato);
+        }
+        return {paquete: r.package || '', versionCode: parseInt(r.versionCode, 10) || 0, versionName: String(r.versionName ?? '')};
+      }
+    }
+    pos += tam;
+  }
+  return null;
+}
+
+// ---------- Editar una app ya publicada ----------
+let edId = null, edUrl = '';
+function abrirEditar(i){
+  const a = cat.apps[i]; if (!a) return;
+  edId = a.id; edUrl = a.url || '';
+  $('edTit').textContent = 'Editar: ' + a.nombre;
+  $('edIco').src = a.icono || ''; $('edIco').style.visibility = a.icono ? 'visible' : 'hidden';
+  const v = {eNom:a.nombre, eVer:a.version, eCat:a.categoria, ePla:a.plataforma || 'todas', ePaq:a.paquete, eVco:a.versionCode,
+    eDlc:a.codigo, eDes:a.descripcion, eNov:a.novedades, eUrl:a.url};
+  for (const k in v) $(k).value = v[k] ?? '';
+  $('eDst').checked = !!a.destacada; $('eOcu').checked = !!a.oculta; $('eSinCaps').checked = false;
+  for (const k of ['eApk','eIcoF','eCaps']) $(k).value = '';
+  $('eCapsInfo').textContent = a.capturas && a.capturas.length ? `Tiene ${a.capturas.length} capturas.` : 'No tiene capturas.';
+  $('eLog').textContent = ''; $('eBar').style.display = 'none';
+  $('edFondo').hidden = false; $('eNom').focus();
+}
+function cerrarEditar(){ $('edFondo').hidden = true; edId = null; }
+async function guardarEdicion(){
+  const L = (t, c = '') => { $('eLog').innerHTML += `<span class="${c}">${esc(t)}</span>\n`; };
+  $('eLog').textContent = '';
+  const nombre = $('eNom').value.trim(), version = $('eVer').value.trim(), f = $('eApk').files[0], ico = $('eIcoF').files[0];
+  if (!nombre) return L('Falta el nombre.', 'err');
+  if (!version) return L('Falta la versión.', 'err');
+  if (f && f.size > MAX_APK) return L('El APK pasa los 200 MB, el máximo permitido.', 'err');
+  if (f){ const h = new Uint8Array(await f.slice(0, 2).arrayBuffer()); if (h[0] !== 0x50 || h[1] !== 0x4B) return L('Ese archivo no es un APK válido.', 'err'); }
+  const urlNueva = $('eUrl').value.trim();
+  if (!f && urlNueva && !/^https:\/\//.test(urlNueva)) return L('El enlace del APK debe empezar con https://', 'err');
+  const bar = $('eBar'), prog = p => { bar.style.display = 'block'; bar.firstChild.style.width = p + '%'; fondo.prog(p); };
+  $('edGuardar').disabled = true;
+  fondo.ini('Guardando ' + nombre);
+  try{
+    L('Leyendo catálogo…');
+    await cargarApps();
+    const a = cat.apps.find(x => x.id === edId);
+    if (!a) throw new Error('Esta app ya no está en el catálogo. Recarga la lista.');
+    Object.assign(a, {nombre, version, categoria: $('eCat').value.trim() || 'Otras', plataforma: $('ePla').value,
+      paquete: $('ePaq').value.trim(), descripcion: $('eDes').value.trim(), novedades: $('eNov').value.trim(), actualizado: hoy()});
+    for (const k of ['novedades','paquete']) if (!a[k]) delete a[k];
+    const vc = parseInt($('eVco').value, 10); if (vc > 0) a.versionCode = vc; else delete a.versionCode;
+    if ($('eDst').checked) a.destacada = true; else delete a.destacada;
+    if ($('eOcu').checked) a.oculta = true; else delete a.oculta;
+    let partes = false, regCambio = false;
+
+    if (f){
+      const mf = await leerManifiesto(f);
+      if (mf && mf.paquete){ a.paquete = mf.paquete; if (mf.versionCode) a.versionCode = mf.versionCode; }
+      const archivo = a.archivo || (limpio(nombre) || a.id) + '.apk';
+      L(`Subiendo APK (${mb(f.size)})…`);
+      partes = await subirApk(f, archivo, prog);
+      const huella = hex(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()));
+      const enRelease = f.size > MAX_REPO;
+      Object.assign(a, {archivo, url: enRelease ? urlRelease(archivo) : raw('descargas/' + archivo) + '?v=' + huella.slice(0, 12), tamano: mb(f.size), sha256: huella});
+      const p = (enRelease ? 'releases/' : 'descargas/') + archivo, viejo = reg.find(x => x.path === p);
+      const dato = {name: archivo.replace(/\.apk$/i,''), file: archivo, path: p, url: enRelease ? a.url : DOMINIO + '/descargas/' + enc(archivo), raw: enRelease ? a.url : raw(p), size: f.size, date: hoy()};
+      if (viejo) Object.assign(viejo, dato); else reg.unshift({...dato, code: ''});
+      regCambio = true;
+    } else if (urlNueva && urlNueva !== edUrl){
+      // Enlace puesto a mano: la huella anterior ya no sirve para comprobar el archivo
+      a.url = urlNueva; delete a.sha256;
+    }
+    if (ico){
+      const ext = (ico.name.split('.').pop() || 'png').toLowerCase().replace('jpeg','jpg');
+      L('Subiendo icono…');
+      await escribir(`tienda/iconos/${a.id}.${ext}`, await leerB64(ico), 'Icono de ' + nombre);
+      a.icono = raw(`tienda/iconos/${a.id}.${ext}`) + '?v=' + Date.now();
+    }
+    const caps = [...$('eCaps').files].slice(0, 4);
+    if (caps.length){
+      a.capturas = [];
+      for (let i = 0; i < caps.length; i++){
+        L(`Subiendo captura ${i+1} de ${caps.length}…`);
+        const ext = (caps[i].name.split('.').pop() || 'jpg').toLowerCase().replace('jpeg','jpg');
+        await escribir(`tienda/capturas/${a.id}-${i+1}.${ext}`, await leerB64(caps[i]), `Captura ${i+1} de ${nombre}`);
+        a.capturas.push(raw(`tienda/capturas/${a.id}-${i+1}.${ext}`) + '?v=' + Date.now());
+      }
+    } else if ($('eSinCaps').checked) delete a.capturas;
+
+    const dl = $('eDlc').value.replace(/\D/g,'');
+    const enReg = a.archivo && reg.find(x => x.file === a.archivo);
+    if (dl){ a.codigo = dl; if (enReg && enReg.code !== dl){ enReg.code = dl; regCambio = true; } }
+    else delete a.codigo;
+
+    L('Guardando…'); prog(96);
+    cat.actualizado = hoy();
+    await escribirJson(RUTA_APPS, cat, `Edita ${nombre} en la tienda`);
+    if (regCambio) await escribirJson(RUTA_REG, reg, 'Actualiza códigos Downloader');
+    prog(100);
+    fondo.fin(true, nombre + ' guardada');
+    pintarApps();
+    toast(partes ? 'Guardado ✓ El APK estará listo en unos 3 minutos' : 'Guardado ✓ La tienda lo muestra en 1 a 5 minutos');
+    cerrarEditar();
+  }catch(e){ fondo.fin(false, e.message); L(e.message, 'err'); }
+  finally{ $('edGuardar').disabled = false; setTimeout(() => $('eBar').style.display = 'none', 1500); }
+}
+async function moverApp(i, d, b){
+  const j = i + d; if (j < 0 || j >= cat.apps.length) return;
+  b.disabled = true;
+  try{
+    const id = cat.apps[i].id;
+    await cargarApps();
+    const k = cat.apps.findIndex(a => a.id === id), m = k + d;
+    if (k < 0 || m < 0 || m >= cat.apps.length) return pintarApps();
+    [cat.apps[k], cat.apps[m]] = [cat.apps[m], cat.apps[k]];
+    cat.actualizado = hoy();
+    await escribirJson(RUTA_APPS, cat, 'Cambia el orden de las apps');
+    pintarApps(); toast('Orden guardado');
+  }catch(e){ toast(e.message); b.disabled = false; }
+}
+
+async function quitarApp(i, b){
+  if (b.dataset.ok !== '1'){ b.dataset.ok = '1'; b.textContent = '¿Seguro?'; setTimeout(() => { b.dataset.ok = ''; b.textContent = 'Quitar'; }, 4000); return; }
+  b.disabled = true;
+  try{
+    const id = cat.apps[i].id, nom = cat.apps[i].nombre;
+    await cargarApps(); cat.apps = cat.apps.filter(a => a.id !== id); cat.actualizado = hoy();
+    await escribirJson(RUTA_APPS, cat, 'Quita ' + nom + ' de la tienda'); pintarApps(); toast('Quitada de la tienda (el APK sigue en descargas)');
+  }catch(e){ toast(e.message); b.disabled = false; }
+}
+
+// ========== SERVIDOR (códigos de un solo uso) ==========
+async function cargarApi(){
+  const f = await leer('tienda/api.json').catch(() => null);
+  srvUrl = f ? (JSON.parse(f.texto).url || '').replace(/\/+$/, '') : '';
+  let t;
+  if (!srvUrl) t = '<span class="warn">Servidor aún no activo: los códigos funcionan con el sistema anterior (sirven en varios equipos).</span>';
+  else if (!cfg.admin) t = `<span class="warn">Servidor activo (${esc(srvUrl)}). Escribe la clave de administración para manejar los códigos.</span>`;
+  else {
+    try{ await apiFetch('/v1/admin/codigos'); t = `<span class="ok">Servidor activo ✓ Códigos de un solo uso.</span>`; }
+    catch(e){ t = `<span class="err">${esc(e.message)}</span>`; }
+  }
+  $('srvEstado').innerHTML = t;
+  pintarModo();
+}
+async function apiFetch(ruta, opts = {}){
+  let r;
+  try{ r = await fetch(srvUrl + ruta, {...opts, headers:{'Content-Type':'application/json', Authorization:'Bearer ' + cfg.admin}}); }
+  catch(e){ throw new Error('No se pudo conectar con el servidor de la tienda'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(j.error || 'Servidor: error ' + r.status);
+  return j;
+}
+function pintarModo(){
+  const b = $('modoBox');
+  if (srv()) b.innerHTML = `<h2 class="ok">Códigos de un solo uso</h2><p class="hint">Cada código queda amarrado al primer equipo donde se activa y ya no sirve en otro. Si un cliente cambia de TV Box, usa <b>Liberar equipo</b>.</p>
+    <div class="row" id="impRow" hidden><button class="s" id="imp">Pasar códigos antiguos al servidor</button><span class="hint" style="margin:0">Usa la clave del panel para leerlos.</span></div>`;
+  else b.innerHTML = srvUrl
+    ? `<h2 class="warn">Falta la clave de administración</h2><p class="hint">El servidor está activo. Escríbela en Configuración para manejar los códigos de un solo uso.</p>`
+    : `<h2 class="warn">Sistema anterior</h2><p class="hint">Los códigos funcionan, pero todavía sirven en varios equipos. Activa el servidor para que sean de un solo uso.</p>`;
+  const imp = $('imp');
+  if (imp){ imp.onclick = importarAntiguos; leer(RUTA_PRIV).then(f => { if (f && cfg.clave) $('impRow').hidden = false; }).catch(() => {}); }
+}
+function estadoSrv(c){
+  if (!c.activo) return ['Desactivado', 'err'];
+  if (c.dias != null && c.dias < 0) return ['Vencido', 'warn'];
+  if (c.dispositivo) return ['Usado', 'ok'];
+  return ['Sin usar', ''];
+}
+const fechaHora = t => t ? new Date(t).toLocaleString('es-CL', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'}) : '';
+function pintarSrv(){
+  const q = $('buscar').value.trim().toLowerCase();
+  const filas = srvLista.filter(c => !q || [c.cliente, c.codigo, c.nota, c.modelo].join(' ').toLowerCase().includes(q));
+  $('lCods').innerHTML = filas.length ? filas.map(c => { const [t, k] = estadoSrv(c); return `<div class="item" data-id="${esc(c.id)}">
+    <div class="inf"><span class="code">${esc(c.codigo)}</span> <span class="st ${k}">${t}</span>
+      <b>${esc(c.cliente || 'Sin nombre')}</b>
+      <small>Vence: ${esc(fechaCl(c.vence))}${c.dias != null && c.dias >= 0 && c.dias <= 5 ? ` <span class="warn">(quedan ${c.dias} días)</span>` : ''}${c.nota ? ' · ' + esc(c.nota) : ''}</small>
+      ${c.dispositivo ? `<small>Equipo: ${esc(c.modelo || 'desconocido')} · activado ${esc(fechaHora(c.activado))} · visto ${esc(fechaHora(c.visto))}${c.app_version ? ' · tienda ' + esc(c.app_version) : ''}</small>` : ''}</div>
+    <button class="s p" data-a="msg">Mensaje</button><button class="s" data-a="cop">Copiar</button>
+    <button class="s" data-a="ren">+30 días</button><button class="s" data-a="act">${c.activo ? 'Desactivar' : 'Activar'}</button>
+    ${c.dispositivo ? '<button class="s" data-a="lib">Liberar equipo</button>' : ''}
+    <button class="s bad" data-a="del">Borrar</button></div>`; }).join('')
+    : `<p class="hint">${srvLista.length ? 'Sin resultados.' : 'Aún no hay códigos. Crea el primero arriba.'}</p>`;
+}
+async function importarAntiguos(){
+  const b = $('imp'); b.disabled = true; b.textContent = 'Pasando…';
+  try{
+    const a = await leer(RUTA_ACC), p = await leer(RUTA_PRIV);
+    if (!p) throw new Error('No hay códigos antiguos');
+    const lp = await descifrar(JSON.parse(p.texto)), la = a ? JSON.parse(a.texto).codigos || [] : [];
+    const lista = lp.map(x => { const c = la.find(y => y.id === x.id) || {};
+      return {id:x.id, codigo:x.codigo, cliente:x.cliente, nota:x.nota, vence:c.vence || '', activo:c.activo !== false, creado:x.creado}; });
+    const r = await apiFetch('/v1/admin/importar', {method:'POST', body: JSON.stringify({codigos: lista})});
+    toast(`${r.importados} códigos pasados al servidor`); b.textContent = 'Listo ✓';
+    await cargarCodigos();
+  }catch(e){ toast(e.message); b.disabled = false; b.textContent = 'Pasar códigos antiguos al servidor'; }
+}
+function respaldo(){
+  const filas = srv()
+    ? srvLista.map(c => [c.cliente, c.codigo, c.vence, estadoSrv(c)[0], c.modelo || '', c.activado || '', c.visto || '', c.nota])
+    : (priv || []).map(p => { const c = pub && pub.codigos.find(x => x.id === p.id); return [p.cliente, p.codigo, c ? c.vence : '', estado(c)[0], '', '', '', p.nota]; });
+  if (!filas.length) return toast('No hay códigos para respaldar');
+  const csv = '\ufeff' + [['Cliente','Código','Vence','Estado','Equipo','Activado','Visto','Nota'], ...filas]
+    .map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(';')).join('\r\n');
+  if (window.NxApp) return copiar(csv, 'Respaldo copiado: pégalo en tus notas o en una planilla');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+  a.download = `codigos-tienda-${hoy()}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  toast('Respaldo descargado');
+}
+
+// ========== CÓDIGOS DE ACCESO (sistema anterior) ==========
+// Público (tienda/accesos.json): solo la huella SHA-256 de cada código, su vencimiento y estado.
+// Privado (tienda/accesos-privado.json): código y cliente, cifrados con la clave del panel.
+const ALF = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const norm = c => c.toUpperCase().replace(/[^A-Z0-9]/g,'');
+function nuevoCodigo(){ const r = crypto.getRandomValues(new Uint8Array(8)); const s = [...r].map(x => ALF[x % 32]).join(''); return s.slice(0,4) + '-' + s.slice(4); }
+const nuevoId = () => hex(crypto.getRandomValues(new Uint8Array(5)));
+
+async function cargarCodigos(){
+  if (srv()){ srvLista = (await apiFetch('/v1/admin/codigos')).codigos; pintarCodigos(); return; }
+  if (!cfg.clave) throw new Error('Pon la clave del panel en Configuración.');
+  const a = await leer(RUTA_ACC), b = await leer(RUTA_PRIV);
+  pub = a ? JSON.parse(a.texto) : {sal: hex(crypto.getRandomValues(new Uint8Array(16))), codigos: []};
+  pub.codigos ||= [];
+  priv = b ? await descifrar(JSON.parse(b.texto)) : [];
+  pintarCodigos();
+}
+async function guardarCodigos(msg){
+  pub.actualizado = hoy();
+  await escribirJson(RUTA_ACC, pub, msg);
+  await escribirJson(RUTA_PRIV, await cifrar(priv), msg + ' (lista privada)');
+}
+function estado(c){
+  if (!c) return ['Huérfano', 'warn'];
+  if (!c.activo) return ['Desactivado', 'err'];
+  if (c.vence && c.vence < hoy()) return ['Vencido', 'warn'];
+  return ['Activo', 'ok'];
+}
+function pintarCodigos(){
+  if (srv()) return pintarSrv();
+  const q = $('buscar').value.trim().toLowerCase();
+  const filas = priv.map(p => ({p, c: pub.codigos.find(x => x.id === p.id)}))
+    .filter(({p}) => !q || (p.cliente + ' ' + p.codigo + ' ' + (p.nota || '')).toLowerCase().includes(q))
+    .sort((x, y) => (y.p.creado || '').localeCompare(x.p.creado || ''));
+  $('lCods').innerHTML = filas.length ? filas.map(({p, c}) => { const [t, k] = estado(c); return `<div class="item" data-id="${esc(p.id)}">
+    <div class="inf"><span class="code">${esc(p.codigo)}</span> <span class="st ${k}">${t}</span>
+      <b>${esc(p.cliente || 'Sin nombre')}</b><small>Vence: ${esc(fechaCl(c && c.vence))}${p.nota ? ' · ' + esc(p.nota) : ''}</small></div>
+    <button class="s p" data-a="msg">Mensaje</button><button class="s" data-a="cop">Copiar</button>
+    <button class="s" data-a="ren">+30 días</button><button class="s" data-a="act">${c && c.activo ? 'Desactivar' : 'Activar'}</button>
+    <button class="s bad" data-a="del">Borrar</button></div>`; }).join('')
+    : `<p class="hint">${priv.length ? 'Sin resultados.' : 'Aún no hay códigos. Crea el primero arriba.'}</p>`;
+}
+function mensaje(p, c){
+  const tienda = reg.find(x => /SBC-Tienda\.apk$/i.test(x.file || ''));
+  return `🔑 Tu código de acceso Smart Box Connect: ${p.codigo}\nVálido hasta: ${fechaCl(c && c.vence)}\n\n`
+    + `1. Instala la tienda SBC${tienda && tienda.code ? ` con Downloader, código ${tienda.code}` : `: ${DOMINIO}/descargas/SBC-Tienda.apk`}\n2. Ábrela e ingresa tu código.`
+    + (srv() ? `\n\nImportante: el código funciona en un solo equipo. Actívalo en el equipo donde usarás la tienda.` : '');
+}
+async function generar(){
+  if (!conectado() || !(srv() || cfg.clave)){ tab('tCfg'); return toast('Configura la conexión en Configuración'); }
+  const n = Math.min(50, Math.max(1, parseInt($('can').value, 10) || 1));
+  const d = $('dur').value, vence = d === 'f' ? $('fec').value : d === '0' ? '' : sumarDias(hoy(), +d);
+  if (d === 'f' && !vence) return toast('Elige la fecha de vencimiento');
+  $('gen').disabled = true; $('genMsg').textContent = 'Creando…';
+  if (srv()) try{
+    const r = await apiFetch('/v1/admin/codigos', {method:'POST', body: JSON.stringify({cantidad:n, cliente:$('cli').value.trim(), nota:$('not').value.trim(), vence})});
+    srvLista = [...r.codigos, ...srvLista];
+    $('lNuevos').innerHTML = r.codigos.map(c => `<div class="item" data-id="${esc(c.id)}"><div class="inf"><span class="code">${esc(c.codigo)}</span><small> ${esc(c.cliente)} · vence ${esc(fechaCl(vence))}</small></div>
+      <button class="s p" data-a="msg">Copiar mensaje</button><button class="s" data-a="cop">Copiar código</button></div>`).join('');
+    $('nuevos').style.display = 'block'; $('genMsg').textContent = '';
+    $('cli').value = ''; $('not').value = ''; $('can').value = 1;
+    pintarCodigos(); $('nuevos').scrollIntoView({behavior:'smooth'}); return;
+  }catch(e){ $('genMsg').innerHTML = `<span class="err">${esc(e.message)}</span>`; return; }
+  finally{ $('gen').disabled = false; }
+  try{
+    await cargarCodigos();
+    const nuevos = [];
+    for (let i = 0; i < n; i++){
+      let codigo; do codigo = nuevoCodigo(); while (priv.some(p => p.codigo === codigo));
+      const id = nuevoId();
+      pub.codigos.push({id, h: await sha256(pub.sal + norm(codigo)), vence, activo: true});
+      const p = {id, codigo, cliente: $('cli').value.trim() + (n > 1 ? ` #${i+1}` : ''), nota: $('not').value.trim(), creado: hoy()};
+      priv.push(p); nuevos.push(p);
+    }
+    await guardarCodigos(`Crea ${n} código${n > 1 ? 's' : ''} de acceso`);
+    $('lNuevos').innerHTML = nuevos.map(p => `<div class="item" data-id="${esc(p.id)}"><div class="inf"><span class="code">${esc(p.codigo)}</span><small> ${esc(p.cliente)} · vence ${esc(fechaCl(vence))}</small></div>
+      <button class="s p" data-a="msg">Copiar mensaje</button><button class="s" data-a="cop">Copiar código</button></div>`).join('');
+    $('nuevos').style.display = 'block'; $('genMsg').textContent = '';
+    $('cli').value = ''; $('not').value = ''; $('can').value = 1;
+    pintarCodigos(); $('nuevos').scrollIntoView({behavior:'smooth'});
+  }catch(e){ $('genMsg').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  finally{ $('gen').disabled = false; }
+}
+async function accionCodigo(id, a, b){
+  if (srv()){
+    const c = srvLista.find(x => x.id === id); if (!c) return;
+    if (a === 'cop') return copiar(c.codigo, 'Código copiado');
+    if (a === 'msg') return copiar(mensaje(c, c), 'Mensaje copiado');
+    const conf = {del:'Borrar', lib:'Liberar equipo'};
+    if (conf[a] && b.dataset.ok !== '1'){ b.dataset.ok = '1'; b.textContent = '¿Seguro?'; setTimeout(() => { b.dataset.ok = ''; b.textContent = conf[a]; }, 4000); return; }
+    b.disabled = true;
+    try{
+      if (a === 'del') await apiFetch('/v1/admin/codigos/' + id, {method:'DELETE'});
+      else {
+        const cambio = a === 'ren' ? {vence: sumarDias(c.vence && c.vence > hoy() ? c.vence : hoy(), 30), activo: true}
+          : a === 'act' ? {activo: !c.activo} : {liberar: true};
+        await apiFetch('/v1/admin/codigos/' + id, {method:'PATCH', body: JSON.stringify(cambio)});
+      }
+      await cargarCodigos(); toast(a === 'lib' ? 'Equipo liberado: el código puede activarse en otro equipo' : 'Guardado ✓');
+    }catch(e){ toast(e.message); b.disabled = false; }
+    return;
+  }
+  const p = priv.find(x => x.id === id), c = pub.codigos.find(x => x.id === id);
+  if (!p) return;
+  if (a === 'cop') return copiar(p.codigo, 'Código copiado');
+  if (a === 'msg') return copiar(mensaje(p, c), 'Mensaje copiado');
+  if (a === 'del' && b.dataset.ok !== '1'){ b.dataset.ok = '1'; b.textContent = '¿Seguro?'; setTimeout(() => { b.dataset.ok = ''; b.textContent = 'Borrar'; }, 4000); return; }
+  b.disabled = true;
+  try{
+    await cargarCodigos();
+    const P = priv.find(x => x.id === id), C = pub.codigos.find(x => x.id === id);
+    let msg;
+    if (a === 'ren'){ if (!C) throw new Error('Código no encontrado'); const base = C.vence && C.vence > hoy() ? C.vence : hoy(); C.vence = sumarDias(base, 30); C.activo = true; msg = 'Renueva código de acceso'; }
+    if (a === 'act'){ if (!C) throw new Error('Código no encontrado'); C.activo = !C.activo; msg = C.activo ? 'Activa código de acceso' : 'Desactiva código de acceso'; }
+    if (a === 'del'){ pub.codigos = pub.codigos.filter(x => x.id !== id); priv = priv.filter(x => x.id !== id); msg = 'Borra código de acceso'; }
+    await guardarCodigos(msg); pintarCodigos(); toast('Guardado ✓');
+  }catch(e){ toast(e.message); b.disabled = false; }
+}
+
+// ---------- eventos ----------
+$('tApps').onclick = () => tab('tApps'); $('tCods').onclick = () => tab('tCods'); $('tCfg').onclick = () => tab('tCfg');
+$('saveCfg').onclick = conectar;
+$('pub').onclick = publicar;
+$('guardAj').onclick = () => guardarAjustes(false);
+$('quitVid').onclick = () => guardarAjustes(true); $('limpiar').onclick = limpiarForm;
+$('recApps').onclick = () => conectado() && cargarApps().then(() => toast('Lista actualizada')).catch(e => toast(e.message));
+$('recCods').onclick = () => cargarCodigos().then(() => toast('Lista actualizada')).catch(e => toast(e.message));
+$('gen').onclick = generar;
+$('expCsv').onclick = respaldo;
+$('caps').onchange = () => { const n = $('caps').files.length; $('capsInfo').textContent = n > 4 ? 'Se usarán solo las primeras 4.' : `${n} captura${n === 1 ? '' : 's'} elegida${n === 1 ? '' : 's'}.`; };
+$('buscar').oninput = pintarCodigos;
+$('dur').onchange = () => $('fWrap').hidden = $('dur').value !== 'f';
+$('ico').onchange = () => { const f = $('ico').files[0]; if (f){ $('prev').src = URL.createObjectURL(f); $('prev').style.display = 'block'; } };
+$('apk').addEventListener('change', async () => { const f = $('apk').files[0]; if (!f) return;
+  const m = await leerManifiesto(f); if (!m || !m.paquete) return;
+  $('paq').value = m.paquete; if (m.versionCode) $('vco').value = m.versionCode; if (!$('ver').value.trim()) $('ver').value = m.versionName;
+  $('apkInfo').textContent += ` · ${m.paquete} · versión ${m.versionName}`; });
+$('eApk').addEventListener('change', async () => { const f = $('eApk').files[0]; if (!f) return;
+  const m = await leerManifiesto(f); if (!m || !m.paquete) return;
+  $('ePaq').value = m.paquete; if (m.versionCode) $('eVco').value = m.versionCode; if (m.versionName) $('eVer').value = m.versionName;
+  toast(`APK leído: ${m.paquete} · versión ${m.versionName}`); });
+$('apk').onchange = () => { const f = $('apk').files[0]; if (!f) return;
+  $('apkInfo').textContent = `${f.name} · ${mb(f.size)}` + (f.size > MAX_APK ? ' — demasiado grande (máximo 200 MB)' : f.size > MAX_REPO ? ' · se sube en partes y GitHub lo publica en Releases' : f.size > CH ? ' · se sube en partes' : '');
+  if (!$('nom').value) $('nom').value = f.name.replace(/\.apk$/i,'').replace(/[-_]+/g,' ').replace(/\s*v?\d+(\.\d+)+.*$/i,'').trim();
+  const m = f.name.match(/(\d+(?:\.\d+)+)/); if (m && !$('ver').value) $('ver').value = m[1]; };
+$('lApps').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.ed) abrirEditar(+b.dataset.ed); if (b.dataset.qa) quitarApp(+b.dataset.qa, b);
+  if (b.dataset.mv) moverApp(+b.dataset.mv, +b.dataset.d, b); });
+$('edGuardar').onclick = guardarEdicion;
+$('edCancelar').onclick = cerrarEditar; $('edCerrar').onclick = cerrarEditar;
+$('edFondo').addEventListener('click', e => { if (e.target === $('edFondo')) cerrarEditar(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('edFondo').hidden) cerrarEditar(); });
+$('eCaps').onchange = () => { const n = $('eCaps').files.length; $('eCapsInfo').textContent = n > 4 ? 'Se usarán solo las primeras 4.' : `${n} captura${n === 1 ? '' : 's'} nueva${n === 1 ? '' : 's'}: reemplazarán las actuales.`; };
+for (const l of ['lCods','lNuevos']) $(l).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  accionCodigo(b.closest('.item').dataset.id, b.dataset.a, b); });
+
+cargarCfg();
+if (conectado()) conectar(); else tab('tCfg');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout android:background="@color/bg" android:layout_width="fill_parent" android:layout_height="fill_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <ImageView android:layout_width="fill_parent" android:layout_height="fill_parent" android:src="@drawable/brand_bg" android:scaleType="centerCrop" android:importantForAccessibility="no" />
+    <View android:background="@drawable/bg_scrim" android:layout_width="fill_parent" android:layout_height="fill_parent" />
+    <ScrollView android:layout_width="fill_parent" android:layout_height="fill_parent" android:fillViewport="true">
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:padding="28.0dip" android:layout_width="fill_parent" android:layout_height="wrap_content">
+            <LinearLayout android:orientation="vertical" android:background="@drawable/bg_panel" android:padding="22.0dip" android:layout_width="380.0dip" android:layout_height="wrap_content">
+                <ImageView android:layout_width="fill_parent" android:layout_height="64.0dip" android:src="@drawable/brand_title" android:scaleType="fitCenter" android:adjustViewBounds="true" android:importantForAccessibility="no" />
+                <TextView android:textSize="13.0sp" android:textColor="@color/text_dim" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10.0dip" android:text="Ingresa los datos de tu línea Xtream Codes o pega tu enlace M3U" />
+                <EditText android:id="@id/etName" android:hint="Nombre de la lista (opcional)" android:inputType="text" android:imeOptions="actionNext" style="@style/Field" />
+                <EditText android:id="@id/etServer" android:hint="Servidor o enlace M3U completo" android:inputType="textUri" android:imeOptions="actionNext" style="@style/Field" />
+                <EditText android:id="@id/etUser" android:hint="Usuario" android:inputType="text" android:imeOptions="actionNext" style="@style/Field" />
+                <EditText android:id="@id/etPass" android:hint="Contraseña" android:inputType="textPassword" android:imeOptions="actionDone" style="@style/Field" />
+                <TextView android:textSize="13.0sp" android:textColor="@color/danger" android:id="@id/tvError" android:visibility="gone" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="8.0dip" />
+                <FrameLayout android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="12.0dip">
+                    <Button android:id="@id/btnLogin" android:layout_width="fill_parent" android:text="Entrar" style="@style/Btn" />
+                    <ProgressBar android:layout_gravity="center" android:id="@id/progress" android:visibility="gone" android:layout_width="28.0dip" android:layout_height="28.0dip" android:indeterminateTint="@color/cyan" />
+                </FrameLayout>
+                <Button android:id="@id/btnActivate" android:layout_width="fill_parent" android:layout_marginTop="10.0dip" android:text="📲  Activar con código de equipo" style="@style/Btn" />
+                <TextView android:textSize="13.0sp" android:textColor="@color/cyan" android:id="@id/tvSaved" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="14.0dip" android:text="Listas guardadas (mantén OK para borrar)" />
+                <androidx.recyclerview.widget.RecyclerView android:id="@id/rvProfiles" android:padding="4.0dip" android:clipToPadding="false" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="6.0dip" />
+            </LinearLayout>
+            <View android:layout_width="0.0dip" android:layout_height="1.0dip" android:layout_weight="1.0" />
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>

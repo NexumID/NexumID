@@ -1,0 +1,52 @@
+name: Compilar DJ Chany IPTV (cliente)
+
+# Recompila clientes/djchany-iptv/ (proyecto APKTool: smali + recursos + splash.mp4).
+# Para actualizar: edita el proyecto y sube versionCode/versionName en apktool.yml.
+# El APK sale SIN FIRMA a la rama djchany-build (unsigned/djchany-iptv-unsigned.apk);
+# se firma fuera de GitHub con la llave de DJ Chany y se verifica con «Verificar firma DJ Chany».
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main']
+    paths:
+      - 'clientes/djchany-iptv/**'
+      - '.github/workflows/djchany-iptv-apk.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: djchany-iptv
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Recompilar con APKTool
+        run: |
+          set -euo pipefail
+          curl -sSfL -o "$RUNNER_TEMP/apktool.jar" https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar
+          java -jar "$RUNNER_TEMP/apktool.jar" b -o "$RUNNER_TEMP/raw.apk" clientes/djchany-iptv
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$BT/zipalign" -f -p 4 "$RUNNER_TEMP/raw.apk" "$RUNNER_TEMP/unsigned.apk"
+          "$BT/aapt2" dump badging "$RUNNER_TEMP/unsigned.apk" | head -3
+          rm -rf clientes/djchany-iptv/build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: djchany-iptv-sin-firma
+          path: ${{ runner.temp }}/unsigned.apk
+      - name: Dejar APK sin firma en rama djchany-build
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q origin djchany-build
+          git checkout -q -B djchany-build origin/djchany-build
+          mkdir -p unsigned && cp "$RUNNER_TEMP/unsigned.apk" unsigned/djchany-iptv-unsigned.apk
+          git add unsigned && git commit -qm "IPTV sin firma ${GITHUB_SHA::7}" && git push -q origin djchany-build

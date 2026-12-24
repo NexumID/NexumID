@@ -1,0 +1,14 @@
+SMART BOX RETRO 4
+Interfaz, catálogo y panel: GPL-3.0-or-later.
+
+MOTORES INCLUIDOS
+MAME 0.174 (mame2016-libretro, commit ae07c2f88ff2, versión reducida): GPL-2.0-or-later, MAMEDev y colaboradores. MAME es marca de Nicola Salmoria.
+Supafaust (commit 642d1d1b6684): GPL-2.0-or-later.
+libc++ (LLVM): Apache-2.0 con excepción LLVM.
+Los textos completos están dentro de la app, en assets/licenses.
+
+CÓDIGO FUENTE
+Quien recibe esta app tiene derecho a recibir también el código fuente de esta versión, incluidos los motores y el puente nativo.
+
+JUEGOS Y CARÁTULAS
+La app no incluye juegos comerciales ni BIOS. La ROM de prueba es propia (CC0). Las carátulas pueden venir de la base pública de miniaturas de Libretro y pertenecen a sus titulares; se puede desactivar en Ajustes.

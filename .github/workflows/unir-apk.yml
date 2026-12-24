@@ -1,0 +1,99 @@
+name: Unir APK subidos en partes
+
+# La herramienta nexumid.cl/codigos/ sube los APK de más de 15 MB en partes a
+# descargas/_partes/NOMBRE.apk/. Cuando llega listo.json, este flujo une las
+# partes y comprueba tamaño y SHA-256.
+# - Hasta 95 MB: publica descargas/NOMBRE.apk (se sirve en nexumid.cl).
+# - Más de 95 MB (dest "release"): lo sube a la versión "apks" de GitHub Releases,
+#   porque GitHub no admite archivos de más de 100 MB dentro del repo.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main']
+    paths:
+      - 'descargas/_partes/*/listo.json'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: unir-apk
+  cancel-in-progress: false
+
+jobs:
+  unir:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unir y verificar
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/rel"
+          python3 - <<'PY'
+          import glob, hashlib, json, os, re, shutil
+          rel = os.path.join(os.environ['RUNNER_TEMP'], 'rel')
+          done = open(os.path.join(os.environ['RUNNER_TEMP'], 'rel_dirs'), 'w')
+          ok = 0
+          for m in sorted(glob.glob('descargas/_partes/*/listo.json')):
+              d = os.path.dirname(m)
+              info = json.load(open(m))
+              name = os.path.basename(info['file'])
+              if not re.fullmatch(r'[A-Za-z0-9._-]+\.apk', name):
+                  raise SystemExit(f'Nombre no permitido: {name}')
+              if info['dest'] == 'release':
+                  dest = os.path.join(rel, name)
+              else:
+                  dest = os.path.normpath(info['dest'])
+                  if not (dest.startswith('descargas/') and dest.endswith('.apk')) or '_partes' in dest:
+                      raise SystemExit(f'Destino no permitido: {dest}')
+              parts = [os.path.join(d, 'parte-%03d' % i) for i in range(int(info['parts']))]
+              falta = [p for p in parts if not os.path.exists(p)]
+              if falta:
+                  print(f'::warning::Faltan partes de {name}: {falta}')
+                  continue
+              h = hashlib.sha256(); size = 0
+              tmp = dest + '.tmp'
+              with open(tmp, 'wb') as out:
+                  for p in parts:
+                      b = open(p, 'rb').read(); out.write(b); h.update(b); size += len(b)
+              if size != int(info['size']) or h.hexdigest() != info['sha256']:
+                  os.remove(tmp)
+                  raise SystemExit(f'{name}: tamaño o SHA-256 no coinciden')
+              os.replace(tmp, dest)
+              if info['dest'] == 'release':
+                  done.write(d + '\n')   # se borra después de subirlo a Releases
+              else:
+                  shutil.rmtree(d)
+              ok += 1
+              print(f'Unido {name} -> {info["dest"]} ({size} bytes, sha256 {info["sha256"]})')
+          print(f'APK unidos: {ok}')
+          PY
+
+      - name: Subir a GitHub Releases (más de 95 MB)
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=("$RUNNER_TEMP"/rel/*.apk)
+          if [ ${#files[@]} -eq 0 ]; then echo "Nada para Releases"; exit 0; fi
+          gh release view apks >/dev/null 2>&1 || gh release create apks \
+            --title "APK NexumID" --latest=false \
+            --notes "APK de más de 95 MB subidos con nexumid.cl/codigos/."
+          for f in "${files[@]}"; do
+            gh release upload apks "$f" --clobber
+            echo "Publicado: https://github.com/${{ github.repository }}/releases/download/apks/$(basename "$f")"
+          done
+          while read -r d; do [ -n "$d" ] && rm -rf "$d"; done < "$RUNNER_TEMP/rel_dirs"
+
+      - name: Publicar cambios del repo
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A descargas
+          if git diff --cached --quiet; then echo "Nada que publicar"; exit 0; fi
+          git commit -m "Une APK subidos en partes"
+          for i in 1 2 3 4 5; do git pull --rebase -q && git push && exit 0; sleep 6; done
+          exit 1

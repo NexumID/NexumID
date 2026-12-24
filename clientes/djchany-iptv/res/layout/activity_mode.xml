@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout android:background="@color/bg" android:layout_width="fill_parent" android:layout_height="fill_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <ImageView android:layout_width="fill_parent" android:layout_height="fill_parent" android:src="@drawable/brand_bg" android:scaleType="centerCrop" android:alpha="0.55" android:importantForAccessibility="no" />
+    <View android:background="@color/scrim" android:layout_width="fill_parent" android:layout_height="fill_parent" />
+    <ScrollView android:layout_width="fill_parent" android:layout_height="fill_parent" android:fillViewport="true">
+        <LinearLayout android:gravity="center" android:orientation="vertical" android:padding="20.0dip" android:layout_width="fill_parent" android:layout_height="wrap_content">
+            <ImageView android:id="@id/modeLogo" android:layout_width="wrap_content" android:layout_height="64.0dip" android:src="@drawable/brand_title" android:adjustViewBounds="true" android:importantForAccessibility="no" />
+            <TextView android:textSize="22.0sp" android:textStyle="bold" android:textColor="@color/text" android:gravity="center" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="14.0dip" android:text="¿Dónde vas a usar la app?" />
+            <TextView android:textSize="13.0sp" android:textColor="@color/text_dim" android:gravity="center" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4.0dip" android:text="La pantalla se adapta a tu equipo. Puedes cambiarlo después en Ajustes." />
+            <LinearLayout android:gravity="center" android:orientation="horizontal" android:id="@id/options" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="18.0dip">
+                <LinearLayout android:gravity="center" android:orientation="vertical" android:id="@id/optMobile" android:background="@drawable/bg_tile" android:padding="12.0dip" android:focusable="true" android:clickable="true" android:layout_width="210.0dip" android:layout_height="180.0dip" android:layout_margin="8.0dip">
+                    <ImageView android:id="@id/optMobileIcon" android:layout_width="56.0dip" android:layout_height="56.0dip" android:src="@drawable/ic_phone" android:importantForAccessibility="no" />
+                    <TextView android:textSize="18.0sp" android:textStyle="bold" android:textColor="@color/text" android:gravity="center" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8.0dip" android:text="Celular" />
+                    <TextView android:textSize="12.0sp" android:textColor="@color/text_dim" android:gravity="center" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Pantalla vertical y táctil" />
+                    <TextView android:textSize="12.0sp" android:textColor="@color/gold" android:id="@id/tvRecMobile" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6.0dip" android:text="★ Recomendado para este equipo" />
+                </LinearLayout>
+                <LinearLayout android:gravity="center" android:orientation="vertical" android:id="@id/optTablet" android:background="@drawable/bg_tile" android:padding="12.0dip" android:focusable="true" android:clickable="true" android:layout_width="210.0dip" android:layout_height="180.0dip" android:layout_margin="8.0dip">
+                    <ImageView android:id="@id/optTabletIcon" android:layout_width="56.0dip" android:layout_height="56.0dip" android:src="@drawable/ic_tablet" android:importantForAccessibility="no" />
+                    <TextView android:textSize="18.0sp" android:textStyle="bold" android:textColor="@color/text" android:gravity="center" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8.0dip" android:text="Tablet" />
+                    <TextView android:textSize="12.0sp" android:textColor="@color/text_dim" android:gravity="center" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Pantalla horizontal y táctil" />
+                    <TextView android:textSize="12.0sp" android:textColor="@color/gold" android:id="@id/tvRecTablet" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6.0dip" android:text="★ Recomendado para este equipo" />
+                </LinearLayout>
+                <LinearLayout android:gravity="center" android:orientation="vertical" android:id="@id/optTv" android:background="@drawable/bg_tile" android:padding="12.0dip" android:focusable="true" android:clickable="true" android:layout_width="210.0dip" android:layout_height="180.0dip" android:layout_margin="8.0dip">
+                    <ImageView android:id="@id/optTvIcon" android:layout_width="56.0dip" android:layout_height="56.0dip" android:src="@drawable/ic_tv" android:importantForAccessibility="no" />
+                    <TextView android:textSize="18.0sp" android:textStyle="bold" android:textColor="@color/text" android:gravity="center" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8.0dip" android:text="Android TV / TV Box" />
+                    <TextView android:textSize="12.0sp" android:textColor="@color/text_dim" android:gravity="center" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Pantalla horizontal y control remoto" />
+                    <TextView android:textSize="12.0sp" android:textColor="@color/gold" android:id="@id/tvRecTv" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6.0dip" android:text="★ Recomendado para este equipo" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>

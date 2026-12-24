@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "games": [
+    {
+      "name": "Mi homebrew",
+      "system": "snes",
+      "rom": "https://github.com/USUARIO/REPO/releases/download/juegos-v4/mi-homebrew.sfc",
+      "cover": "covers/mi-homebrew.png",
+      "license": "Homebrew libre",
+      "size": 524288,
+      "sha256": ""
+    }
+  ],
+  "packs": [
+    { "name": "Pack homebrew", "url": "https://github.com/USUARIO/REPO/releases/download/juegos-v4/pack.zip", "license": "Homebrew libre", "size": 9000000 }
+  ]
+}

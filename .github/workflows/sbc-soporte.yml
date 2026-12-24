@@ -1,0 +1,77 @@
+name: Servidor Soporte SBC
+
+# Publica el Worker de Cloudflare "sbc-soporte" (soporte remoto) con su Durable Object "Sala".
+# Es un servidor APARTE de la tienda: no toca el Worker sbc-tienda ni la tienda de los clientes.
+# Usa la misma base D1 (sbc-tienda) para leer los códigos de acceso y agrega solo su tabla "soporte".
+#
+# Secretos (los mismos de la tienda):
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
+#   SOPORTE_KEY (opcional): clave del técnico. Si no existe se usa TIENDA_ADMIN_KEY.
+#
+# Se puede publicar desde la rama soporte-remoto sin afectar a los clientes: la tienda actual no lo usa.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main', 'soporte-remoto']
+    paths:
+      - 'sbc-soporte/**'
+      - '.github/workflows/sbc-soporte.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sbc-soporte
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLAVE: ${{ secrets.SOPORTE_KEY || secrets.TIENDA_ADMIN_KEY }}
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Revisar secretos
+        run: |
+          falta=""
+          [ -z "$CLOUDFLARE_API_TOKEN" ] && falta="$falta CLOUDFLARE_API_TOKEN"
+          [ -z "$CLOUDFLARE_ACCOUNT_ID" ] && falta="$falta CLOUDFLARE_ACCOUNT_ID"
+          [ -z "$CLAVE" ] && falta="$falta SOPORTE_KEY/TIENDA_ADMIN_KEY"
+          if [ -n "$falta" ]; then echo "::error::Faltan secretos en GitHub:$falta"; exit 1; fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Base de datos (tabla soporte)
+        working-directory: sbc-soporte
+        run: |
+          set -euo pipefail
+          npm i -g wrangler@3 >/dev/null 2>&1
+          ID=$(wrangler d1 list --json 2>/dev/null | jq -r '.[] | select(.name=="sbc-tienda") | .uuid' | head -1)
+          [ -n "$ID" ] || { echo "::error::No existe la base sbc-tienda. Publica primero el Servidor Tienda SBC."; exit 1; }
+          sed -i "s/__D1_ID__/$ID/" wrangler.toml
+          wrangler d1 execute sbc-tienda --remote --file=schema.sql
+
+      - name: Publicar Worker
+        working-directory: sbc-soporte
+        run: |
+          set -euo pipefail
+          OUT=$(wrangler deploy 2>&1) || { echo "$OUT"; exit 1; }
+          echo "$OUT"
+          printf '%s' "$CLAVE" | wrangler secret put SOPORTE_KEY
+          URL=$(echo "$OUT" | grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' | head -1)
+          [ -n "$URL" ] || { echo "::error::No apareció la dirección workers.dev"; exit 1; }
+          sleep 5
+          curl -fsS "$URL/v1/estado" && echo
+          {
+            echo "### Servidor Soporte SBC publicado"
+            echo ""
+            echo "Panel del técnico: $URL"
+            echo ""
+            echo "La clave es SOPORTE_KEY (o, si no la creaste, la misma clave de administración de la tienda)."
+          } >> "$GITHUB_STEP_SUMMARY"

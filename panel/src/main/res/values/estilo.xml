@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fondo">#0B6FD6</color><color name="oscuro">#040A18</color>
+    <style name="Panel" parent="@android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">@color/oscuro</item><item name="android:colorAccent">#1E9BFF</item><item name="android:statusBarColor">@color/oscuro</item><item name="android:navigationBarColor">@color/oscuro</item></style>
+</resources>

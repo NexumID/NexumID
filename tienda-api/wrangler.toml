@@ -1,0 +1,10 @@
+name = "sbc-tienda"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+workers_dev = true
+
+# El flujo "Servidor Tienda SBC" reemplaza __D1_ID__ por el id real de la base
+[[d1_databases]]
+binding = "DB"
+database_name = "sbc-tienda"
+database_id = "__D1_ID__"

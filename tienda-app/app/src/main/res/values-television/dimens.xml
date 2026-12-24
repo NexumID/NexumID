@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Margen extra para que nada quede cortado en televisores (overscan) -->
+    <dimen name="margen">40dp</dimen>
+    <dimen name="columna">170dp</dimen>
+</resources>
