@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:background="@drawable/bg_item" android:focusable="true" android:clickable="true" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginBottom="3.0dip" android:minHeight="50.0dip" android:paddingStart="16.0dip" android:paddingEnd="16.0dip"
-  xmlns:android="http://schemas.android.com/apk/res/android">
-    <TextView android:textSize="15.0sp" android:textColor="@color/text" android:id="@id/tvName" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_weight="1.0" />
-    <TextView android:textSize="13.0sp" android:textColor="@color/cyan" android:gravity="end" android:id="@id/tvValue" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxWidth="320.0dip" android:layout_marginStart="12.0dip" />
-</LinearLayout>
