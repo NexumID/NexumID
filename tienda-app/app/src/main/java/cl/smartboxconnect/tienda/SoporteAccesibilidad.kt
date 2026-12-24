@@ -3,7 +3,10 @@ package cl.smartboxconnect.tienda
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
@@ -223,6 +226,107 @@ class SoporteAccesibilidad : AccessibilityService() {
     }
 
     private fun rect(n: AccessibilityNodeInfo) = Rect().also { n.getBoundsInScreen(it) }
+
+    // ---------- Pantalla sin el permiso de "compartir pantalla" ----------
+    // Algunos TV Box cancelan solos ese permiso. Solo se usa si el cliente lo aceptó en la tienda.
+
+    /** Captura real (Android 11+). Devuelve la imagen, o el código de error de Android (-1 si no hubo respuesta). */
+    @android.annotation.TargetApi(30)
+    fun capturar(ancho: Int, alto: Int): Pair<Bitmap?, Int> {
+        val listo = java.util.concurrent.CountDownLatch(1)
+        val gana = java.util.concurrent.atomic.AtomicReference<Bitmap?>()
+        val error = java.util.concurrent.atomic.AtomicInteger(-1)
+        try {
+            takeScreenshot(android.view.Display.DEFAULT_DISPLAY, { it.run() }, object : TakeScreenshotCallback {
+                override fun onSuccess(r: ScreenshotResult) {
+                    try {
+                        val hb = r.hardwareBuffer
+                        val duro = Bitmap.wrapHardwareBuffer(hb, r.colorSpace)
+                        val blando = duro?.copy(Bitmap.Config.ARGB_8888, false)
+                        duro?.recycle()
+                        hb.close()
+                        if (blando != null) {
+                            val chico = Bitmap.createScaledBitmap(blando, ancho, alto, true)
+                            if (chico !== blando) blando.recycle()
+                            gana.set(chico)
+                        }
+                    } catch (_: Throwable) {
+                    } finally { listo.countDown() }
+                }
+                override fun onFailure(codigo: Int) { error.set(codigo); listo.countDown() }
+            })
+        } catch (_: Exception) { return null to -1 }
+        listo.await(3, java.util.concurrent.TimeUnit.SECONDS)
+        return gana.get() to error.get()
+    }
+
+    /** Esquema de la pantalla (Android 7 a 10): textos, botones y lo que está seleccionado, en su lugar real. */
+    fun esquema(ancho: Int, alto: Int): Bitmap? {
+        val raices = try {
+            windows.filter { it.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }
+                .sortedBy { it.layer }.mapNotNull { it.root }
+        } catch (_: Exception) { emptyList<AccessibilityNodeInfo>() }.ifEmpty { listOfNotNull(raiz()) }
+        val (pw, _) = pantalla()
+        if (pw <= 0) return null
+        val bmp = Bitmap.createBitmap(ancho, alto, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val e = ancho.toFloat() / pw
+        c.drawColor(Color.parseColor("#0B1420"))
+        val fondo = Paint().apply { color = Color.parseColor("#0B1420") }
+        val caja = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#1C3550") }
+        val borde = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f; color = Color.parseColor("#4A7BA6") }
+        val foco = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 5f; color = Color.parseColor("#00E5FF") }
+        val letra = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        var total = 0
+        val focos = ArrayList<Rect>()
+        fun recorrer(n: AccessibilityNodeInfo?, prof: Int) {
+            if (n == null || prof > 40 || total > 800) return
+            total++
+            if (n.isVisibleToUser) {
+                val o = rect(n)
+                val r = Rect((o.left * e).toInt(), (o.top * e).toInt(), (o.right * e).toInt(), (o.bottom * e).toInt())
+                if (r.width() > 2 && r.height() > 2) {
+                    val grande = r.width() > ancho * 0.9 && r.height() > alto * 0.8
+                    if ((n.isClickable || n.isEditable) && !grande) {
+                        c.drawRect(r, caja); c.drawRect(r, borde)
+                    }
+                    if (n.isFocused && !grande) focos += r
+                    val t = when {
+                        n.isPassword -> "••••••"
+                        !n.text.isNullOrBlank() -> n.text.toString()
+                        n.childCount == 0 && !n.contentDescription.isNullOrBlank() -> n.contentDescription.toString()
+                        else -> ""
+                    }.let { if (n.isCheckable) (if (n.isChecked) "[ON] " else "[OFF] ") + it else it }
+                    if (t.isNotBlank()) {
+                        letra.textSize = (r.height() * 0.6f).coerceIn(ancho / 80f, ancho / 42f)
+                        c.save(); c.clipRect(r)
+                        var y = r.top + letra.textSize
+                        for (parrafo in t.take(600).split('\n')) {
+                            var i = 0
+                            while (i < parrafo.length && y < r.bottom + letra.textSize) {
+                                val k = letra.breakText(parrafo, i, parrafo.length, true, r.width().toFloat(), null).coerceAtLeast(1)
+                                c.drawText(parrafo, i, i + k, r.left.toFloat(), y, letra)
+                                i += k; y += letra.textSize * 1.2f
+                            }
+                        }
+                        c.restore()
+                    }
+                }
+            }
+            for (i in 0 until n.childCount) recorrer(try { n.getChild(i) } catch (_: Exception) { null }, prof + 1)
+        }
+        for (r in raices) {
+            val o = rect(r)
+            c.drawRect(o.left * e, o.top * e, o.right * e, o.bottom * e, fondo) // tapa lo que queda detrás de esta ventana
+            recorrer(r, 0)
+        }
+        for (r in focos) c.drawRect(r, foco)
+        letra.textSize = ancho / 70f
+        letra.color = Color.parseColor("#FFC107")
+        c.drawText(if (total <= 1) "Esta app no informa su contenido: guíate con el cliente" else "Esquema de la pantalla (este equipo no permite la imagen real)",
+            ancho * 0.02f, alto - letra.textSize, letra)
+        return bmp
+    }
 
     // ---------- Toques ----------
 

@@ -41,6 +41,8 @@ class SoporteActivity : Activity() {
     /** El cliente eligió seguir sin activar el control (el técnico solo podrá ver). */
     private var soloVer = false
     private val oyente: () -> Unit = { pintar() }
+    private var pedidoEn = 0L
+    private var cancelados = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -240,9 +242,10 @@ class SoporteActivity : Activity() {
         val i = if (Build.VERSION.SDK_INT >= 34) mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
         else mpm.createScreenCaptureIntent()
         try {
+            pedidoEn = android.os.SystemClock.elapsedRealtime()
             startActivityForResult(i, PEDIR_PANTALLA)
-        } catch (e: ActivityNotFoundException) {
-            estado.text = "Este equipo no permite compartir la pantalla.\nEscríbenos por WhatsApp y te ayudamos."
+        } catch (e: Exception) {
+            ofrecerAlterna()
         }
     }
 
@@ -251,10 +254,36 @@ class SoporteActivity : Activity() {
         if (requestCode != PEDIR_PANTALLA) return
         if (resultCode == Activity.RESULT_OK && data != null) {
             SoporteServicio.iniciar(this, resultCode, data)
+        } else if (android.os.SystemClock.elapsedRealtime() - pedidoEn < 1500 || ++cancelados >= 2) {
+            // Nadie alcanza a leer y responder tan rápido: el equipo canceló solo la pregunta de Android
+            ofrecerAlterna()
         } else {
             Toast.makeText(this, "Para que te ayudemos debes elegir «Iniciar ahora».", Toast.LENGTH_LONG).show()
             pintar()
         }
+    }
+
+    /** El equipo no muestra la pregunta de Android: se pide el consentimiento aquí y se usa el control remoto. */
+    private fun ofrecerAlterna() {
+        if (isFinishing) return
+        pintar()
+        if (!Soporte.controlActivo(this)) {
+            Soporte.autoActivar(this)
+            soloVer = false
+            pintar()
+            AlertDialog.Builder(this, R.style.Dialogo)
+                .setTitle("Falta activar el control remoto")
+                .setMessage("Este equipo no permite compartir la pantalla de la forma normal. Activa el control remoto y vuelve a presionar «Solicitar ayuda».")
+                .setPositiveButton("Entendido", null).show()
+            return
+        }
+        AlertDialog.Builder(this, R.style.Dialogo)
+            .setTitle("¿Permitir que veamos tu pantalla?")
+            .setMessage("Smart Box Connect podrá ver y manejar tu equipo solo durante este soporte. " +
+                "Verás un aviso mientras esté conectado y puedes terminar cuando quieras.")
+            .setPositiveButton("Permitir") { _, _ -> SoporteServicio.iniciarAlterna(this) }
+            .setNegativeButton("No", null)
+            .show().getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus()
     }
 
     private fun cancelar() {

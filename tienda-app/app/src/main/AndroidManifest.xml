@@ -12,6 +12,7 @@
     <!-- Soporte remoto (Android 7+): aviso fijo mientras se comparte la pantalla y desinstalar apps a pedido del técnico -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Opcional: si el técnico lo da una vez por ADB, la tienda activa (y reactiva) sola el control remoto -->
     <uses-permission
@@ -60,7 +61,11 @@
         <service
             android:name=".SoporteServicio"
             android:exported="false"
-            android:foregroundServiceType="mediaProjection" />
+            android:foregroundServiceType="mediaProjection|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Soporte remoto pedido por el cliente en equipos que no dejan compartir la pantalla" />
+        </service>
 
         <service
             android:name=".SoporteAccesibilidad"

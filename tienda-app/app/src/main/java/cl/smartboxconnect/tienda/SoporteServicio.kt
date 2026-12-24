@@ -53,6 +53,7 @@ class SoporteServicio : Service() {
         private const val AVISO_ID = 4821
         private const val EXTRA_CODIGO = "codigo"
         private const val EXTRA_DATOS = "datos"
+        private const val EXTRA_ALTERNA = "alterna"
         private const val ACCION_TERMINAR = "cl.smartboxconnect.tienda.SOPORTE_TERMINAR"
 
         @Volatile var activo = false
@@ -64,6 +65,12 @@ class SoporteServicio : Service() {
 
         fun iniciar(ctx: Context, resultado: Int, datos: Intent) {
             val i = Intent(ctx, SoporteServicio::class.java).putExtra(EXTRA_CODIGO, resultado).putExtra(EXTRA_DATOS, datos)
+            if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
+        }
+
+        /** Sin el permiso de compartir pantalla: la imagen sale del control remoto. El cliente ya lo aceptó en la tienda. */
+        fun iniciarAlterna(ctx: Context) {
+            val i = Intent(ctx, SoporteServicio::class.java).putExtra(EXTRA_ALTERNA, true)
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
         }
 
@@ -102,6 +109,8 @@ class SoporteServicio : Service() {
     @Volatile private var ultimoEnvio = 0L
     @Volatile private var ultimaCaptura = 0L
     private var reutilizable: Bitmap? = null
+    /** La imagen se saca con el control remoto (Accesibilidad) y no compartiendo la pantalla. */
+    @Volatile private var alterna = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -117,19 +126,24 @@ class SoporteServicio : Service() {
         @Suppress("DEPRECATION")
         val datos: Intent? = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra(EXTRA_DATOS, Intent::class.java)
         else intent?.getParcelableExtra(EXTRA_DATOS)
-        if (datos == null) { stopSelf(); return START_NOT_STICKY }
+        alterna = intent?.getBooleanExtra(EXTRA_ALTERNA, false) == true
+        if (datos == null && !alterna) { stopSelf(); return START_NOT_STICKY }
 
         // Android exige mostrar el aviso fijo ANTES de empezar a capturar la pantalla
         crearCanal()
         val aviso = notificacion("Preparando soporte remoto…")
-        if (Build.VERSION.SDK_INT >= 29) startForeground(AVISO_ID, aviso, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        if (alterna) {
+            if (Build.VERSION.SDK_INT >= 34) startForeground(AVISO_ID, aviso, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            else if (Build.VERSION.SDK_INT >= 29) startForeground(AVISO_ID, aviso, 0)
+            else startForeground(AVISO_ID, aviso)
+        } else if (Build.VERSION.SDK_INT >= 29) startForeground(AVISO_ID, aviso, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
         else startForeground(AVISO_ID, aviso)
         activo = true
         instancia = this
         funcionando = true
         Soporte.cambiar(Soporte.Fase.PIDIENDO)
 
-        try {
+        if (datos != null && !alterna) try {
             val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             proyeccion = mpm.getMediaProjection(codigo, datos)
             prepararCaptura()
@@ -141,6 +155,7 @@ class SoporteServicio : Service() {
         Thread({ sesion() }, "soporte-conexion").start()
         Thread({ vigilarControl() }, "soporte-control").start()
         Thread({ enviarImagenes() }, "soporte-envio").start()
+        Thread({ capturaAlterna() }, "soporte-captura").start()
         return START_NOT_STICKY
     }
 
@@ -273,6 +288,63 @@ class SoporteServicio : Service() {
         } catch (_: Exception) {
         } finally {
             try { img.close() } catch (_: Exception) {}
+        }
+    }
+
+    /**
+     * Imagen sin compartir pantalla: captura real en Android 11+, esquema en Android 7 a 10.
+     * También entra si el cliente aceptó compartir pero el equipo no entrega ninguna imagen en 8 s.
+     */
+    private fun capturaAlterna() {
+        val app = applicationContext
+        var pausa = if (Build.VERSION.SDK_INT >= 31) 400L else 1050L
+        var fallas = 0
+        var real = Build.VERSION.SDK_INT >= 30
+        var huella = 0
+        var sinImagenDesde = 0L
+        while (funcionando) {
+            if (!tecnico) { sinImagenDesde = 0L; SystemClock.sleep(300); continue }
+            val acc = SoporteAccesibilidad.instancia
+            if (!alterna) {
+                val ahora = SystemClock.uptimeMillis()
+                if (sinImagenDesde == 0L) sinImagenDesde = ahora
+                if (ultimoJpeg != null || proyeccion == null) { SystemClock.sleep(1000); continue }
+                if (acc == null || ahora - sinImagenDesde < 8000) { SystemClock.sleep(500); continue }
+                alterna = true
+                SoporteRegistro.evento(app, "Sin imagen al compartir pantalla: se usa el modo alternativo")
+            }
+            if (acc == null) { SystemClock.sleep(500); continue }
+            val inicio = SystemClock.uptimeMillis()
+            try {
+                val (w, h) = tamano()
+                ancho = w; alto = h
+                var bmp: Bitmap? = null
+                if (real) {
+                    val (b, codigo) = acc.capturar(w, h)
+                    bmp = b
+                    if (b != null) fallas = 0
+                    else if (codigo == 3) pausa = minOf(pausa + 200, 1100L) // Android pide ir más lento
+                    else if (++fallas >= 4) {
+                        real = false
+                        SoporteRegistro.evento(app, "Este equipo no permite capturar (código $codigo): se usa el esquema")
+                    }
+                } else bmp = acc.esquema(w, h)
+                if (bmp != null) {
+                    val out = ByteArrayOutputStream(96 * 1024)
+                    bmp.compress(Bitmap.CompressFormat.JPEG, calidad.jpeg, out)
+                    bmp.recycle()
+                    val datos = out.toByteArray()
+                    val nueva = datos.contentHashCode()
+                    if (nueva != huella && tecnico && funcionando) {
+                        huella = nueva
+                        synchronized(candado) { ultimoJpeg = datos; hayNueva = true; candado.notifyAll() }
+                    }
+                }
+            } catch (e: Exception) {
+                SoporteRegistro.evento(app, "Captura: ${e.javaClass.simpleName} ${e.message ?: ""}".take(120))
+                SystemClock.sleep(1000)
+            } catch (_: OutOfMemoryError) { SystemClock.sleep(2000) }
+            SystemClock.sleep((pausa - (SystemClock.uptimeMillis() - inicio)).coerceAtLeast(120))
         }
     }
 
@@ -610,6 +682,7 @@ class SoporteServicio : Service() {
         d.put("Android", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         d.put("Tienda", Soporte.version(this) + (if (packageName.endsWith(".prueba")) " (PRUEBA)" else ""))
         d.put("Control remoto", SoporteRegistro.estadoControl(this))
+        d.put("Imagen", if (!alterna) "Pantalla compartida" else if (Build.VERSION.SDK_INT >= 30) "Alternativa (captura del control remoto)" else "Alternativa (esquema)")
         d.put("Activación automática", if (Soporte.puedeAutoActivar(this)) "Sí (permiso dado por ADB)" else "No")
         try {
             val s = StatFs(Environment.getDataDirectory().path)
