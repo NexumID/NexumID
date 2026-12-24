@@ -21,7 +21,7 @@ import java.util.concurrent.*;
 
 /** Biblioteca: lee el catálogo de GitHub, importa packs y lanza los juegos. */
 public final class PrincipalActivity extends Activity implements Interfaz.Anfitrion {
-    static final String BASE = "https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-retro-data/main/", CATALOGO = BASE + "catalogo.json";
+    static final String BASE = "https://raw.githubusercontent.com/NexumID/retro-juegos/main/", CATALOGO = BASE + "catalogo.json";
     private static final int ELEGIR = 1, JUGAR = 2, PERMISO = 3; private static final String[] CLAVES = {"caratulas", "modo", "imagen", "lineas", "animar", "tactil", "vibrar"};
     private SharedPreferences prefs; private Biblioteca bib; private Interfaz ui; private Caratulador caratulas; private Mandos mandos; private Vista vista; private boolean tv; private final ExecutorService tareas = Executors.newSingleThreadExecutor(); private final Handler ppal = new Handler(Looper.getMainLooper()); private volatile boolean cancelar, trabajando;
 

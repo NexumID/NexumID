@@ -16,7 +16,7 @@ La app usa el identificador `cl.smartboxconnect.retro4`: se instala junto a la 3
 
 ## Catálogo
 
-La app lee `catalogo.json` del repo `smart-box-retro-data` (constante `BASE` en `PrincipalActivity`). El formato está en `catalogo-ejemplo.json`. Cada juego necesita `license`; los que no la tengan no se muestran. Solo se aceptan enlaces de GitHub.
+La app lee `catalogo.json` del repo `NexumID/retro-juegos` (constante `BASE` en `PrincipalActivity`). El formato está en `catalogo-ejemplo.json`. Cada juego necesita `license`; los que no la tengan no se muestran. Solo se aceptan enlaces de GitHub.
 
 El panel necesita un token *fine-grained* con permiso **Contents: Read and write** solo para ese repo.
 

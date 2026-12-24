@@ -168,7 +168,7 @@ public final class Interfaz extends Pantalla {
         String t = busqueda.isEmpty() ? seccion == Seccion.SNES ? "Super Nintendo" : seccion == Seccion.INICIO && !vertical ? "Smart Box Retro" : seccion.nombre : "Buscar"; float p = vertical ? 3.4f : bajo ? 3.4f : 4.6f; float y = vertical ? 74 : 20;
         while (Pixel.ancho(t, p) > W - x - (vertical ? 16 : 190)) p -= .2f; Pixel.texto(g, t, x, y, p, 0xFFFFFFFF, Pixel.mezcla(0xFFC9DDF5, seccion.color, .55f), Pixel.mezcla(0xFF050B1A, seccion.color, .45f));
         String s; if (j != null) { StringBuilder q = new StringBuilder(j.titulo); if (!j.anio.isEmpty()) q.append("  ·  ").append(j.anio); if (!j.fabricante.isEmpty()) q.append("  ·  ").append(j.fabricante); s = q.toString(); }
-        else if (seccion == Seccion.AJUSTES) s = "Versión 4.0  ·  " + tamano(b.espacioUsado()) + " en juegos";
+        else if (seccion == Seccion.AJUSTES) s = "Versión 4.0.1  ·  " + tamano(b.espacioUsado()) + " en juegos";
         else { int total = 0, inst = 0; for (Juego q : busqueda.isEmpty() ? seccion.sistema != null ? b.de(seccion.sistema) : seccion == Seccion.FAVORITOS ? b.favoritos() : b.todos() : b.buscar(busqueda)) { total++; if (q.instalado()) inst++; } s = total == 0 ? "Sin juegos todavía" : (total == 1 ? "1 juego" : total + " juegos") + "  ·  " + inst + (inst == 1 ? " listo para jugar" : " listos para jugar"); }
         g.texto(corta(g, s, j != null && !vertical ? 17 : 14, j != null, W - x - 20), x, vertical ? 122 : bajo ? 74 : 88, j != null && !vertical ? 17 : 14, j != null ? TEXTO : SUAVE, j != null, Lienzo.IZQ);
         if (!vertical && !bajo) { String e = j == null ? "" : estado(j); if (!e.isEmpty()) g.texto(e, x, 110, 14, j.instalado() ? Sistema.SNES.color : CIAN, false, Lienzo.IZQ); }
