@@ -308,7 +308,8 @@ class SoporteServicio : Service() {
             if (!alterna) {
                 val ahora = SystemClock.uptimeMillis()
                 if (sinImagenDesde == 0L) sinImagenDesde = ahora
-                if (ultimoJpeg != null || proyeccion == null) { SystemClock.sleep(1000); continue }
+                if (ultimoJpeg != null || pantallaVirtual == null) { // ya hay imagen, o el cliente dejó de compartir
+                    SystemClock.sleep(1000); continue }
                 if (acc == null || ahora - sinImagenDesde < 8000) { SystemClock.sleep(500); continue }
                 alterna = true
                 SoporteRegistro.evento(app, "Sin imagen al compartir pantalla: se usa el modo alternativo")
@@ -318,7 +319,7 @@ class SoporteServicio : Service() {
             try {
                 val (w, h) = tamano()
                 ancho = w; alto = h
-                var bmp: Bitmap? = null
+                val bmp: Bitmap?
                 if (real) {
                     val (b, codigo) = acc.capturar(w, h)
                     bmp = b
