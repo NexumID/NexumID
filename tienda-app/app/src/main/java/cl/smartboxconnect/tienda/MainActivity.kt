@@ -231,9 +231,15 @@ class MainActivity : Activity() {
         if (!esTv) d.findViewById<View>(R.id.pildora).setOnClickListener(abrir)
         val cerrar = d.findViewById<View>(R.id.cerrar)
         cerrar.setOnClickListener { d.dismiss() }
+        // Soporte remoto: solo desde Android 7
+        val remoto = d.findViewById<View>(R.id.remoto)
+        if (Soporte.disponible()) {
+            remoto.setOnClickListener { d.dismiss(); startActivity(Intent(this, SoporteActivity::class.java)) }
+        } else remoto.visibility = View.GONE
         if (esTv) {
             Modo.efectoFoco(cerrar, 1.08f)
-            d.setOnShowListener { cerrar.requestFocus() }
+            if (Soporte.disponible()) Modo.efectoFoco(remoto, 1.04f)
+            d.setOnShowListener { (if (Soporte.disponible()) remoto else cerrar).requestFocus() }
         }
         d.show()
     }
@@ -583,6 +589,7 @@ class MainActivity : Activity() {
     private fun revisarActualizacionTienda() {
         if (revisadaActualizacion) return
         revisadaActualizacion = true
+        if (packageName.endsWith(".prueba")) return // la versión de prueba no se reemplaza por la tienda real
         Thread {
             try {
                 val j = org.json.JSONObject(Red.texto(Config.ACTUALIZACION_URL + "?t=" + System.currentTimeMillis() / 60000))

@@ -68,6 +68,9 @@ jobs:
             --ks-pass env:KS_PASS --key-pass env:KS_PASS --out out/SBC-Tienda.apk out/aligned.apk
           rm -f "$RUNNER_TEMP/k.jks"
           "$BT/apksigner" verify out/SBC-Tienda.apk
+          # Si la firma no es la de siempre, los clientes no podrían actualizar: no se publica
+          "$BT/apksigner" verify --print-certs out/SBC-Tienda.apk | tee out/firma.txt
+          grep -qi 5816ab81021be551f199662234aa8973cc8ba158c1b4359e2c4e8b4551cbb732 out/firma.txt || { echo "::error::Firma distinta a la de los clientes"; exit 1; }
           "$BT/aapt2" dump badging out/SBC-Tienda.apk | head -3
 
       - uses: actions/upload-artifact@v4
