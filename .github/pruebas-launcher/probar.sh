@@ -52,9 +52,9 @@ MAL=0; k HOME; sleep 4; for i in 1 2 3 4 5 6 7; do k DPAD_RIGHT; done; foto 50-r
 k HOME; sleep 1; k DPAD_RIGHT MENU; foto 51-menu; k DPAD_CENTER; foto 52-moviendo; k DPAD_LEFT; foto 53-movida
 espera "Mover a la izquierda salta la app borrada" "$(orden)" '\[com.android.chrome,com.fantasma.borrada,cl.smartboxconnect.tienda'
 espera "Sigue con el foco" "$(foco)" Chrome
-k DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT; espera "Mover tres a la derecha" "$(orden)" 'tienda,com.android.settings,[a-z.]*,com.android.chrome'
+k DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT; espera "Mover tres a la derecha" "$(orden)" 'tienda,com.fantasma.borrada,com.android.settings,[a-z.]*,com.android.chrome'
 k DPAD_CENTER; sleep 1; foto 54-lista; espera "OK la deja sin abrirla" "$(adb shell dumpsys window | grep mCurrentFocus)" com.smartboxconnect.launcher
-k DPAD_LEFT; espera "Después las flechas vuelven a cambiar de app" "$(foco)" "content-desc"; espera "y no la mueven" "$(orden)" 'tienda,com.android.settings,[a-z.]*,com.android.chrome'
+k DPAD_LEFT; espera "Después las flechas vuelven a cambiar de app" "$(foco)" "content-desc"; espera "y no la mueven" "$(orden)" 'tienda,com.fantasma.borrada,com.android.settings,[a-z.]*,com.android.chrome'
 k HOME; for i in 1 2 3 4 5 6 7; do k DPAD_RIGHT; done; k DPAD_CENTER; foto 55-agregar-con-iconos; A0=$(orden); k DPAD_CENTER; sleep 1; k DPAD_CENTER; sleep 1; foto 56-dos-agregadas
 espera "Agrega dos seguidas" "$(( $(orden | tr ',' '\n' | wc -l) - $(echo "$A0" | tr ',' '\n' | wc -l) ))" '^2$'; k HOME
 # Fondos: se cambia la fecha del equipo
