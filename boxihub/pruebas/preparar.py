@@ -138,4 +138,24 @@ bien(hora == 'America/Santiago', 'hora de Santiago antes de reiniciar')
 print('  zona que impone el emulador:', sh('getprop | grep -i timezone').replace('\n', ' '))
 bien('es-rCL' in sh('am get-config'), 'español de Chile')
 bien(sh('settings get global sbc_prueba') == '7', 'corrió el comando del TXT')
+for x in (LAUNCHER, TIENDA):
+    bien('allow' in sh(f'appops get {x} REQUEST_INSTALL_PACKAGES'), f'{x} puede actualizarse')
+bien(TIENDA in sh('dumpsys deviceidle whitelist'), 'Android no duerme la tienda')
+apagadas = sh('settings get global sbc_apagadas').split(',')
+bien(apagadas[0].count('.') > 0, f'anotó lo que desactivó: {apagadas}')
+
+print('Volver atrás')
+sh(f'am start -W -n {PAQ}/.Principal')
+ws = pagina(); time.sleep(3)
+js("document.querySelector('[data-ab=preparar]').click()")
+js("document.getElementById('ip').value='127.0.0.1';document.querySelector('#fi button').click()")
+for _ in range(30):
+    if js("!!document.getElementById('vu')"):
+        break
+    time.sleep(1)
+foto('4-otra-vez')
+js("document.getElementById('vu').click();document.getElementById('vs').click()")
+time.sleep(6)
+activas = sh('pm list packages -e --user 0').split()
+bien(all(f'package:{x}' in activas for x in apagadas), 'el inicio original vuelve a estar activo')
 print('TODO BIEN')

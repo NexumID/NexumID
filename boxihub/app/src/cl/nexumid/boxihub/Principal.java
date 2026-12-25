@@ -419,8 +419,34 @@ public class Principal extends Activity {
                     if (c.sdk < 24) throw new Exception("Esta caja tiene Android " + c.android + ". Se necesita Android 7 o superior.");
                     JSONArray l = new JSONArray();
                     for (Map.Entry<String, Boolean> x : c.apps.entrySet()) l.put(new JSONObject().put("p", x.getKey()).put("f", x.getValue()));
-                    responde(id, 200, new JSONObject().put("ip", ip).put("modelo", c.modelo).put("android", c.android).put("apps", l).put("inicios", new JSONArray(c.inicios)).toString());
+                    responde(id, 200, new JSONObject().put("ip", ip).put("modelo", c.modelo).put("android", c.android).put("apps", l).put("inicios", new JSONArray(c.inicios)).put("dudosas", new JSONArray(c.dudosas)).put("preparada", c.preparada).toString());
                 } catch (java.io.IOException e) { throw new Exception(falla(e)); }
+            });
+        }
+
+        @JavascriptInterface public void deshacerCaja(String id, String ip) {
+            en(id, () -> {
+                try (Adb a = conectar(ip)) { Preparador.deshacer(a); responde(id, 200, "true"); }
+                catch (java.io.IOException e) { throw new Exception(falla(e)); }
+            });
+        }
+
+        /** Responde "cerrado", "abierto" o "duda" después de reiniciar la caja. */
+        @JavascriptInterface public void cerrarAdb(String id, String ip) {
+            en(id, () -> {
+                try (Adb a = conectar(ip)) { Preparador.cerrarAdb(a); }
+                catch (java.io.IOException e) { throw new Exception(falla(e)); }
+                Thread.sleep(25000);
+                int cerrado = 0;
+                String r = "duda";
+                // Al encender rechaza un rato aunque después abra: tiene que rechazar 40 segundos seguidos
+                for (int i = 0; i < 40 && cerrado < 8; i++) {
+                    try (java.net.Socket s = new java.net.Socket()) { s.connect(new java.net.InetSocketAddress(ip, 5555), 3000); r = "abierto"; break; }
+                    catch (java.net.ConnectException e) { cerrado = String.valueOf(e.getMessage()).contains("ECONNREFUSED") ? cerrado + 1 : 0; }
+                    catch (java.io.IOException e) { cerrado = 0; }
+                    Thread.sleep(5000);
+                }
+                responde(id, 200, JSONObject.quote(cerrado >= 8 ? "cerrado" : r));
             });
         }
 

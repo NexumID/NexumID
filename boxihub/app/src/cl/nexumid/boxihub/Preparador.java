@@ -29,12 +29,18 @@ final class Preparador {
     private static final String[] CUIDAR = {"packageinstaller", "permissioncontroller", "webview", "documentsui", "settings", "setup", "provision", "bluetooth", "systemui",
         "com.google.android.gsf", "com.google.android.gms", "com.android.vending", "com.google.android.katniss", "com.google.android.tvrecommendations", "com.droidlogic.", "supersu", "superuser", "magisk"};
 
+    /** I96: esta app de fábrica apagaba el control del soporte remoto. */
+    private static final String I96 = "com.master.accessibility", ASISTENTE = "com.google.android.tungsten.setupwraith", APAGADAS = "sbc_apagadas";
+    /** Del mismo I96, sin aclarar todavía si son peligrosas: solo se avisa. */
+    private static final List<String> DUDOSAS = java.util.Arrays.asList(I96, "com.master.apps", "com.fb", "com.define.shellservice", "com.koushikdutta.superuser");
+
     static final class Caja {
         String modelo, android;
         int sdk;
         /** paquete -> venía de fábrica */
         final TreeMap<String, Boolean> apps = new TreeMap<>();
-        final Set<String> inicios = new TreeSet<>();
+        final Set<String> inicios = new TreeSet<>(), dudosas = new TreeSet<>();
+        boolean preparada;
     }
 
     /** estado: va, ok, mal, aviso */
@@ -96,6 +102,9 @@ final class Preparador {
         if (c.sdk < 24) return c;
         Set<String> inicio = actividades(a, INICIO), ajustes = actividades(a, "-a android.settings.SETTINGS");
         for (String p : inicio) if (!p.equals(LAUNCHER) && !cuidado(p)) c.inicios.add(p);
+        c.dudosas.addAll(paquetes(a, "-e"));
+        c.dudosas.retainAll(DUDOSAS);
+        c.preparada = !apagadas(a).isEmpty();
         // Sin inicio o Ajustes detectados no es seguro ofrecer nada
         if (inicio.isEmpty() || ajustes.isEmpty()) return c;
         Set<String> no = new TreeSet<>(inicio);
@@ -123,12 +132,20 @@ final class Preparador {
         return r;
     }
 
-    /** Deja solo los comandos que corren dentro de la caja: "adb -s 192.168.1.5:5555 shell pm list" -> "pm list". */
+    /**
+     * Deja solo los comandos que corren dentro de la caja: "adb -s 192.168.1.5:5555 shell pm list" -> "pm list".
+     * Si pegan una guía completa se toman nada más sus líneas "adb shell" o "$A", y nunca la parte de volver atrás.
+     */
     static List<String> comandos(String txt) {
         List<String> r = new ArrayList<>();
+        boolean guia = Pattern.compile("(?im)^\\s*(\\$A\\s|(\\./)?adb\\b.*\\sshell\\s)").matcher(txt).find();
         for (String s : txt.split("\n")) {
             s = s.trim();
-            if (s.isEmpty() || s.startsWith("#") || s.startsWith("//")) continue;
+            if (s.matches("(?i)volver (todo )?atr[aá]s.*")) break;
+            if (s.isEmpty() || s.startsWith("#") || s.startsWith("//") || s.matches("A=.*") || s.endsWith("{")) continue;
+            boolean corto = s.startsWith("$A ");
+            if (corto) s = s.substring(3).replaceAll("\\s*;\\s*\\}$", "").trim();
+            else if (guia && !s.matches("(?i)(\\./)?adb(\\.exe)?\\s.*")) continue;
             if (s.matches("(?i)(\\./)?adb(\\.exe)?(\\s.*)?")) {
                 Matcher m = Pattern.compile("(?i)^(?:\\./)?adb(?:\\.exe)?(?:\\s+-s\\s+\\S+)?\\s+shell\\s+(.+)$").matcher(s);
                 if (!m.matches()) continue; // connect, install, disconnect...: BoxiHub ya hace esa parte
@@ -152,13 +169,23 @@ final class Preparador {
 
             if (p.permisos) {
                 v.paso("permisos", "Permisos de soporte y fluidez", "va", "");
-                String e = a.shell("pm grant " + LAUNCHER + " " + PERMISO + "; pm grant " + TIENDA + " " + PERMISO).trim();
+                String e = "";
+                for (String x : new String[]{LAUNCHER, TIENDA}) {
+                    e += a.shell("pm grant " + x + " " + PERMISO).trim();
+                    if (c.sdk >= 26) e += a.shell("appops set " + x + " REQUEST_INSTALL_PACKAGES allow").trim(); // para actualizarse solas
+                }
+                if (!a.shell("dumpsys deviceidle whitelist +" + TIENDA).contains("Added") && !a.shell("dumpsys deviceidle whitelist").contains(TIENDA)) e += "reposo";
                 v.paso("permisos", "Permisos de soporte y fluidez", e.isEmpty() ? "ok" : "aviso", e.isEmpty() ? "" : "La caja no dejó darlos");
             }
 
             v.paso("inicio", "Launcher como pantalla de inicio", "va", "");
             String error = inicio(a, c);
             v.paso("inicio", "Launcher como pantalla de inicio", error == null ? "ok" : "mal", error == null ? "" : error);
+
+            if (paquetes(a, "-e").contains(I96)) {
+                boolean ok = apagar(a, I96);
+                v.paso("i96", "App que apagaba el soporte remoto", ok ? "ok" : "mal", ok ? "Desactivada: " + I96 : "No se pudo desactivar " + I96);
+            }
 
             // Solo lo que esta misma lectura considera seguro, aunque la lista haya cambiado
             int n = 0, bien = 0;
@@ -196,6 +223,12 @@ final class Preparador {
     private static void instalar(Adb a, File apk, String paquete, String k, String nombre, Aviso v) throws IOException {
         v.paso(k, "Instalando " + nombre, "va", "");
         String r = a.instalar(apk, n -> v.paso(k, "Instalando " + nombre, "va", n + " %")).trim();
+        // El launcher 0.1.10 tenía otra firma: se quita y se instala el nuevo. La tienda no, porque perdería el código del cliente
+        if (r.contains("UPDATE_INCOMPATIBLE") && paquete.equals(LAUNCHER)) {
+            v.paso(k, "Quitando el launcher antiguo", "va", "");
+            a.shell("pm uninstall " + paquete);
+            r = a.instalar(apk, null).trim();
+        }
         boolean nueva = r.contains("VERSION_DOWNGRADE");
         if (!r.contains("Success") && !nueva) {
             Matcher m = Pattern.compile("INSTALL_[A-Z_]+").matcher(r);
@@ -214,13 +247,49 @@ final class Preparador {
         if (c.sdk >= 29) a.shell("cmd role add-role-holder --user 0 android.app.role.HOME " + LAUNCHER);
         if (!actividades(a, INICIO).contains(LAUNCHER)) return "La caja no lo reconoce como inicio. No toqué el original.";
         List<String> no = new ArrayList<>();
-        for (String x : c.inicios) if (!a.shell("pm disable-user --user 0 " + x).contains("new state: disabled")) no.add(x);
+        Set<String> fuera = new TreeSet<>(c.inicios);
+        if (paquetes(a, "-e").contains(ASISTENTE)) fuera.add(ASISTENTE);
+        for (String x : fuera) if (!apagar(a, x)) no.add(x);
+        // Lo apagado puede tardar un momento en notarse
+        for (int i = 0; i < 5 && !manda(a); i++) a.shell("sleep 1; cmd package set-home-activity --user 0 " + e);
         if (!manda(a)) {
-            for (String x : c.inicios) a.shell("pm enable --user 0 " + x);
+            for (String x : fuera) a.shell("pm enable --user 0 " + x);
             return "La caja insiste con su inicio original y lo dejé activo. Elige Smartboxconnect al apretar Inicio.";
         }
         a.shell("am start " + INICIO);
         return no.isEmpty() ? null : "Quedó puesto, pero no se pudo desactivar: " + unir(no);
+    }
+
+    /** Desactiva y lo anota en la propia caja, para poder volver atrás desde cualquier teléfono. */
+    private static boolean apagar(Adb a, String p) throws IOException {
+        if (!a.shell("pm disable-user --user 0 " + p).contains("new state: disabled")) return false;
+        Set<String> s = apagadas(a);
+        s.add(p);
+        a.shell("settings put global " + APAGADAS + " " + String.join(",", s));
+        return true;
+    }
+    private static Set<String> apagadas(Adb a) throws IOException {
+        Set<String> r = new TreeSet<>();
+        for (String x : a.shell("settings get global " + APAGADAS).trim().split(",")) if (x.matches("[A-Za-z]\\w*(\\.\\w+)+")) r.add(x);
+        return r;
+    }
+
+    /** Vuelve a activar el inicio original y lo demás que se desactivó. Las apps borradas no vuelven. */
+    static void deshacer(Adb a) throws IOException {
+        Set<String> s = apagadas(a), no = new TreeSet<>();
+        // También las cajas preparadas a mano con el TXT
+        s.add(I96); s.add(ASISTENTE); s.add("com.google.android.tvlauncher");
+        s.retainAll(paquetes(a, "-d"));
+        for (String x : s) if (!a.shell("pm enable --user 0 " + x).contains("new state: enabled")) no.add(x);
+        if (!no.isEmpty()) throw new IOException("No se pudo activar: " + unir(new ArrayList<>(no)));
+        a.shell("settings delete global " + APAGADAS);
+    }
+
+    static void cerrarAdb(Adb a) throws IOException {
+        a.shell("sleep 11; sync"); // que alcance a guardar lo último que se cambió
+        a.espera(50000);
+        // Apagar la depuración corta esta misma conexión: el reinicio queda andando por su cuenta
+        try { a.shell("settings put global development_settings_enabled 0; nohup sh -c 'sleep 3; svc power reboot' >/dev/null 2>&1 & sleep 1; settings put global adb_enabled 0; sleep 20"); } catch (IOException e) { }
     }
 
     static boolean manda(Adb a) throws IOException { return actividadDeInicio(a).equals(LAUNCHER); }
