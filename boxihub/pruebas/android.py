@@ -169,7 +169,7 @@ q.espera("window.fuera===''", 'el panel del launcher no habla con otros sitios')
 q.js("C={avisos:[{id:'a',titulo:'Aviso de prueba',texto:'Solo en pantalla'}],fondo:{modo:'auto'}};pinta()")
 q.espera("[...document.querySelectorAll('#fo img')].length==8 && [...document.querySelectorAll('#fo img')].every(i=>i.naturalWidth==480)", 'se ven los ocho fondos')
 time.sleep(1); foto('6-launcher')
-for cual, ruta, llave in (('codigos-tienda', '/tienda-panel/', 'sbc-tienda-cfg'), ('codigos', '/codigos/', 'sbc-dlcodes-cfg'), ('boxitv', '/boxitv-panel/', 'boxiPanel')):
+for cual, ruta, llave in (('codigos-tienda', '/tienda-panel/', 'sbc-tienda-cfg'), ('codigos', '/codigos/', 'sbc-dlcodes-cfg')):
     p.js(f"Android.panel('{cual}','Panel','')")
     q = Pagina('nexumid.cl' + ruta)
     q.espera(f"(localStorage.getItem('{llave}')||'').includes('claveDePruebaSinValor123')", f'{ruta} abre con la clave puesta')
@@ -181,6 +181,7 @@ print('Volver a abrir')
 adb('shell', 'am', 'force-stop', PAQ); adb('shell', 'am', 'start', '-W', '-n', f'{PAQ}/.Principal')
 p = Pagina('boxihub.invalid')
 p.espera("document.getElementById('es')?.textContent.includes('Nube encendida')", 'la sesión sigue guardada')
+p.espera("[...document.querySelectorAll('h2')].map(x=>x.textContent).join()=='Clientes,Códigos'", 'el inicio ya no trae Listas')
 time.sleep(2); foto('8-inicio')
 assert 'FATAL EXCEPTION' not in adb('logcat', '-d', '-s', 'AndroidRuntime:E'), 'La app se cayó'
 print('TODO BIEN')

@@ -137,9 +137,6 @@ public class PanelWeb extends Activity {
             } else if ("codigos".equals(cual)) {
                 ruta = "/codigos/";
                 guardar = "m('sbc-dlcodes-cfg',{owner:'NexumID',repo:'NexumID',branch:'main',folder:'descargas',base:'https://nexumid.cl',token:T})";
-            } else if ("boxitv".equals(cual)) {
-                ruta = "/boxitv-panel/";
-                guardar = "m('boxiPanel',{ow:'NexumID',rp:'NexumID',br:'main',dir:'boxitv',tk:T})";
             } else {
                 // Panel propio alojado en otra dirección: sin puente ni claves
                 Uri u = Uri.parse(getIntent().getStringExtra("url"));
