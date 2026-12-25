@@ -82,6 +82,10 @@ public final class MainActivity extends Activity {
         String label;
         Drawable icon;
         Intent intent;
+        ResolveInfo info;
+        /** Banner de Android TV; null si la app no trae. */
+        Drawable banner;
+        boolean bannerRead;
         /** Venía con el equipo: no se puede desinstalar. */
         boolean system;
     }
@@ -141,6 +145,8 @@ public final class MainActivity extends Activity {
     private LinearLayout tabs;
     private LinearLayout tiles;
     private HorizontalScrollView appScroll;
+    /** Espacio entre el borde de la tarjeta y el banner, en dp. */
+    private static final int BANNER_INSET = 5;
     private static final String HINT = "ⓞ  Mantén OK para mover o quitar";
     private TextView hint;
     /** App que se está moviendo con las flechas, o null. */
@@ -324,7 +330,8 @@ public final class MainActivity extends Activity {
         int header = (int) (screenH * 0.17f);
         int titleH = (int) (screenH * 0.1f);
         cardWidth = Math.max(76, (screenW - rail - 32 - 8) / 4);
-        cardHeight = Math.max(64, (int) (screenH * 0.25f));
+        // Forma 16:9, la de los banners de Android TV
+        cardHeight = Math.max(64, Math.min((int) (screenH * 0.25f), cardWidth * 9 / 16));
 
         FrameLayout root = new FrameLayout(this);
         wallpaper = new ImageView(this);
@@ -549,11 +556,11 @@ public final class MainActivity extends Activity {
         for (String pkg : home) {
             App app = find(pkg);
             if (app == null) continue;
-            View tile = tile(app.label, app.icon, () -> open(app), () -> manage(app), app.pkg);
+            View tile = tile(app.label, app.icon, banner(app), () -> open(app), () -> manage(app), app.pkg);
             if (firstTile == null) firstTile = tile;
             if (app.pkg.equals(lastFocus)) target = tile;
         }
-        View add = tile("Agregar aplicación", null, () -> addApps(), null, FOCUS_ADD);
+        View add = tile("Agregar aplicación", null, null, () -> addApps(), null, FOCUS_ADD);
         if (firstTile == null) firstTile = add;
         if (lastFocus.equals(FOCUS_ADD)) target = add;
         if (lastFocus.equals(FOCUS_SUPPORT)) target = boxiButton;
@@ -595,7 +602,7 @@ public final class MainActivity extends Activity {
         setBoxiSelected(boxiButton.hasFocus());
     }
 
-    private LinearLayout tile(String label, Drawable icon, Runnable open, Runnable hold, String key) {
+    private LinearLayout tile(String label, Drawable icon, Drawable banner, Runnable open, Runnable hold, String key) {
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER);
@@ -618,7 +625,14 @@ public final class MainActivity extends Activity {
             if (!focused && key.equals(moving)) stopMoving();
         });
         int size = iconSize();
-        if (icon != null) {
+        if (banner != null) {
+            // El banner ya trae el nombre: ocupa toda la tarjeta y deja libre el borde del foco
+            tile.setPadding(dp(BANNER_INSET), dp(BANNER_INSET), dp(BANNER_INSET), dp(BANNER_INSET));
+            ImageView image = new ImageView(this);
+            image.setImageDrawable(banner);
+            image.setScaleType(ImageView.ScaleType.FIT_XY);
+            tile.addView(image, new LinearLayout.LayoutParams(MATCH, MATCH));
+        } else if (icon != null) {
             ImageView image = new ImageView(this);
             image.setImageDrawable(icon);
             image.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -634,7 +648,7 @@ public final class MainActivity extends Activity {
         name.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(MATCH, WRAP);
         nameParams.topMargin = dp(9f);
-        tile.addView(name, nameParams);
+        if (banner == null) tile.addView(name, nameParams);
         tile.setContentDescription(label);
         tile.setOnClickListener(v -> {
             v.requestFocus();
@@ -696,6 +710,7 @@ public final class MainActivity extends Activity {
 
     private ArrayList<App> readApps(int iconPx) {
         ArrayList<App> result = new ArrayList<>();
+        ArrayList<String> home = savedHome();
         LinkedHashMap<String, ResolveInfo> found = new LinkedHashMap<>();
         PackageManager pm = getPackageManager();
         for (String category : new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER}) {
@@ -715,6 +730,8 @@ public final class MainActivity extends Activity {
                 app.label = info.loadLabel(pm).toString();
                 int flags = info.activityInfo.applicationInfo.flags;
                 app.system = (flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+                app.info = info;
+                if (home.contains(app.pkg)) banner(app);
                 app.icon = Pictures.icon(getResources(), info.loadIcon(pm), iconPx);
                 app.intent = new Intent(Intent.ACTION_MAIN)
                         .setComponent(new ComponentName(app.pkg, info.activityInfo.name))
@@ -726,6 +743,24 @@ public final class MainActivity extends Activity {
         }
         Collections.sort(result, (a, b) -> a.label.compareToIgnoreCase(b.label));
         return result;
+    }
+
+    /** Se prepara una sola vez, y solo para las apps que están en el inicio. */
+    private synchronized Drawable banner(App app) {
+        if (app.bannerRead) return app.banner;
+        app.bannerRead = true;
+        try {
+            PackageManager pm = getPackageManager();
+            Drawable source = app.info.activityInfo.loadBanner(pm);
+            if (source == null) source = app.info.activityInfo.applicationInfo.loadBanner(pm);
+            if (source != null && source.getIntrinsicWidth() > source.getIntrinsicHeight()) {
+                app.banner = Pictures.banner(getResources(), source, dp(cardWidth - 2 * BANNER_INSET),
+                        dp(cardHeight - 2 * BANNER_INSET), dp(9f));
+            }
+        } catch (RuntimeException ignored) {
+            // Banner dañado: queda con icono y nombre
+        }
+        return app.banner;
     }
 
     private App find(String pkg) {
