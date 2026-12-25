@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "avisos": [
+    {
+      "titulo": "Mantención",
+      "texto": "Hola a todos gracias por usar nuestro servicio",
+      "desde": "",
+      "hasta": "",
+      "accion": "",
+      "importante": false,
+      "id": "my35ui6v"
+    }
+  ],
+  "fondo": {
+    "modo": "auto"
+  },
+  "espacio": null,
+  "actualizado": "2026-12-25T15:43:49.935Z"
+}
