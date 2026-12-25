@@ -2,6 +2,8 @@
 
 App Android para TV Box y celular con motores incorporados: Neo Geo y CPS1 (MAME 0.174) y Super Nintendo (Supafaust). Incluye además el **Panel SBC Retro**, que publica el catálogo en GitHub.
 
+Si trabajas con un asistente de IA, empieza por `AGENTS.md`.
+
 ## Compilar
 
 **En GitHub:** sube el contenido de esta carpeta a un repo, incluida la carpeta `.github`. La APK queda en *Actions → Compilar APK → apk*.
@@ -13,6 +15,8 @@ App Android para TV Box y celular con motores incorporados: Neo Geo y CPS1 (MAME
 Sin firma propia se usa una de pruebas, distinta en cada compilación de GitHub: para actualizar habría que desinstalar antes y se pierden juegos y partidas. Para clientes, crea estos secretos en *Settings → Secrets and variables → Actions*: `SBC_KEYSTORE_BASE64` (el `.jks` en base64), `SBC_KEYSTORE_PASS`, `SBC_KEY_ALIAS` y `SBC_KEY_PASS`.
 
 La app usa el identificador `cl.smartboxconnect.retro4`: se instala junto a la 3.3 sin reemplazarla.
+
+Para crear la llave en Windows, ejecuta una sola vez `herramientas/crear-firma.bat`.
 
 ## Catálogo
 

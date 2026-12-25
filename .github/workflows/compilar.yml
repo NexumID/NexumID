@@ -1,5 +1,8 @@
 name: Compilar APK
-on: { push: { branches: [smart-box-retro-4], paths-ignore: ['apk/**'] } }
+on:
+  push: { branches: [smart-box-retro-4], paths-ignore: ['apk/**', '**.md'] }
+  pull_request: { branches: [smart-box-retro-4] }
+concurrency: { group: 'retro-${{ github.ref }}', cancel-in-progress: false }
 permissions: { contents: write }
 jobs:
   apk:
@@ -9,7 +12,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - name: Probar lógica e interfaz
-        run: sh pruebas/correr.sh
+        run: sh herramientas/revisar.sh
       - name: Conservar la firma de pruebas entre compilaciones
         uses: actions/cache@v4
         with: { path: ~/.android/debug.keystore, key: firma-pruebas-retro-v1 }
@@ -31,6 +34,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: salida }
       - name: Dejar las APK en esta rama
+        if: github.event_name == 'push'
         run: |
           mkdir -p apk && rm -f apk/*.apk && cp salida/*.apk apk/
           git config user.name "github-actions[bot]"
