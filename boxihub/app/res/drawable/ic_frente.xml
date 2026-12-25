@@ -1,0 +1,8 @@
+<!-- Caja vista en perspectiva: sus tres aristas se unen en un nodo central (hub) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M54.00,31.05 L71.67,41.25 L54.00,51.45 L36.33,41.25 Z" android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="3" android:strokeLineJoin="round"/>
+    <path android:pathData="M34.12,45.08 L51.79,55.27 L51.79,75.67 L34.12,65.48 Z" android:fillColor="#7FD8FF" android:strokeColor="#7FD8FF" android:strokeWidth="3" android:strokeLineJoin="round"/>
+    <path android:pathData="M56.21,55.27 L73.88,45.08 L73.88,65.47 L56.21,75.67 Z" android:fillColor="#2E9BFF" android:strokeColor="#2E9BFF" android:strokeWidth="3" android:strokeLineJoin="round"/>
+    <path android:pathData="M45.4,54 a8.6,8.6 0 1,0 17.2,0 a8.6,8.6 0 1,0 -17.2,0 Z" android:fillColor="#0A2359"/>
+    <path android:pathData="M49.4,54 a4.6,4.6 0 1,0 9.2,0 a4.6,4.6 0 1,0 -9.2,0 Z" android:fillColor="#FFFFFF"/>
+</vector>

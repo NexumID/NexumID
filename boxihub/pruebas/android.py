@@ -2,7 +2,7 @@
 import atexit, base64, hashlib, json, os, subprocess, sys, time, urllib.request
 import websocket
 
-APK, IP, CLAVE = sys.argv[1], sys.argv[2], os.environ['CLAVE']
+APK, IP, CLAVE, NUEVA = sys.argv[1], sys.argv[2], os.environ['CLAVE'], sys.argv[3]
 PAQ = 'cl.nexumid.boxihub'
 os.makedirs('capturas', exist_ok=True)
 
@@ -97,7 +97,7 @@ adb('install', '-r', APK)
 adb('shell', 'pm', 'grant', PAQ, 'android.permission.POST_NOTIFICATIONS')
 adb('shell', 'am', 'start', '-W', '-n', f'{PAQ}/.Principal')
 p = Pagina('boxihub.invalid')
-p.espera("document.querySelectorAll('[data-ab]').length==12", 'el inicio muestra las 12 tarjetas')
+p.espera("document.querySelectorAll('[data-ab]').length==9", 'el inicio muestra las 9 tarjetas')
 time.sleep(2); foto('1-inicio-sin-nube')
 
 print('Conectar la nube')
@@ -177,11 +177,32 @@ for cual, ruta, llave in (('codigos-tienda', '/tienda-panel/', 'sbc-tienda-cfg')
         q.espera("document.getElementById('tCods').getAttribute('aria-selected')=='true'", 'directo en los códigos de acceso')
     time.sleep(1); foto('7-' + cual)
 
-print('Volver a abrir')
-adb('shell', 'am', 'force-stop', PAQ); adb('shell', 'am', 'start', '-W', '-n', f'{PAQ}/.Principal')
+p.js("Android.panel('tecnico','SBC Técnico','')")
+q = Pagina('sbc-soporte.nexumid-familia.workers.dev')
+q.espera("document.title.includes('Soporte remoto')&&document.querySelector('input[type=password]')", 'SBC Técnico pide su clave')
+q.espera("typeof NxPrivate=='undefined'&&typeof NxApp=='undefined'&&!JSON.stringify(localStorage).includes('claveDePrueba')", 'sin acceso a la clave de GitHub')
+q.js("localStorage.setItem('marca','sigue')")
+time.sleep(1); foto('7-tecnico')
+
+print('Actualizar encima')
+p.js("Android.guardar('ocultos','[\"apps\"]')")
+time.sleep(1)
+antes = adb('shell', 'dumpsys', 'package', PAQ)
+adb('install', '-r', NUEVA)
+ahora = adb('shell', 'dumpsys', 'package', PAQ)
+v = lambda t: next(x for x in t.split() if x.startswith('versionCode='))
+assert v(antes) != v(ahora), 'No cambió la versión'
+print('  bien:', v(antes), '->', v(ahora))
+ adb('shell', 'am', 'start', '-W', '-n', f'{PAQ}/.Principal')
 p = Pagina('boxihub.invalid')
+p.espera("JSON.parse(Android.estado()).github===true||!!JSON.parse(Android.estado()).github", 'sigue la clave de GitHub')
+p.espera("document.querySelectorAll('[data-ab]').length==8", 'sigue lo que ocultaste en el inicio')
 p.espera("document.getElementById('es')?.textContent.includes('Nube encendida')", 'la sesión sigue guardada')
 p.espera("[...document.querySelectorAll('h2')].map(x=>x.textContent).join()=='Clientes,Códigos'", 'el inicio ya no trae Listas')
 time.sleep(2); foto('8-inicio')
+p.js("Android.panel('tecnico','SBC Técnico','')")
+q = Pagina('sbc-soporte.nexumid-familia.workers.dev')
+q.espera("localStorage.getItem('marca')=='sigue'", 'SBC Técnico recuerda su clave')
+adb('shell', 'input', 'keyevent', '3'); time.sleep(2); adb('shell', 'input', 'swipe', '360', '1300', '360', '300'); time.sleep(3); foto('9-icono')
 assert 'FATAL EXCEPTION' not in adb('logcat', '-d', '-s', 'AndroidRuntime:E'), 'La app se cayó'
 print('TODO BIEN')

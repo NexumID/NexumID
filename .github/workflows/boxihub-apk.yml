@@ -48,6 +48,8 @@ jobs:
           else echo "::error::Falta la llave de firma"; exit 1; fi
           bash boxihub/app/compilar.sh "apk/BoxiHub-$VERSION_NAME.apk"
           sha256sum apk/*.apk
+          # Si cambiara la llave, el teléfono no podría instalarla encima
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | grep -E '^[0-9.]+$' | sort -V | tail -1)/apksigner" verify --print-certs apk/*.apk | grep -qi 5816ab81021be551f199662234aa8973cc8ba158c1b4359e2c4e8b4551cbb732 || { echo "::error::Cambió la firma"; exit 1; }
       - name: APK de pruebas
         env:
           KS: ${{ runner.temp }}/pruebas.jks
@@ -56,10 +58,11 @@ jobs:
         run: |
           keytool -genkeypair -keystore "$KS" -storepass "$KS_PASS" -keypass "$KS_PASS" -alias p -keyalg RSA -keysize 2048 -validity 30 -dname CN=pruebas
           bash boxihub/app/compilar.sh prueba.apk pruebas
+          VERSION_CODE=2 VERSION_NAME=1.0.1 bash boxihub/app/compilar.sh prueba2.apk pruebas
       - uses: actions/upload-artifact@v4
         with: { name: BoxiHub, path: 'apk/*.apk' }
       - uses: actions/upload-artifact@v4
-        with: { name: prueba, path: prueba.apk, retention-days: 2 }
+        with: { name: prueba, path: 'prueba*.apk', retention-days: 2 }
 
   probar:
     needs: compilar
@@ -100,7 +103,7 @@ jobs:
           ram-size: 3072M
           disable-animations: true
           emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -no-metrics
-          script: timeout -k 10 720 python3 -u boxihub/pruebas/android.py prueba.apk "$IP"
+          script: timeout -k 10 720 python3 -u boxihub/pruebas/android.py prueba.apk "$IP" prueba2.apk
       - if: always()
         run: |
           sudo docker logs --tail 40 boxihub_boxi; sudo docker logs --tail 15 boxihub_forgejo; cat /tmp/nb.log

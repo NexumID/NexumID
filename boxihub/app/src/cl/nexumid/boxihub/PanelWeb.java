@@ -29,7 +29,7 @@ import org.json.JSONObject;
 
 /** Abre los paneles reales del negocio dentro de BoxiHub, con la clave de GitHub ya puesta. */
 public class PanelWeb extends Activity {
-    static final String SITIO = "nexumid.cl", IPTV = "https://nxpanel.invalid/";
+    static final String SITIO = "nexumid.cl", SOPORTE = "sbc-soporte.nexumid-familia.workers.dev", IPTV = "https://nxpanel.invalid/";
     static final int ARCHIVO = 1, EXPORTAR = 2;
     WebView web;
     Datos datos;
@@ -125,6 +125,14 @@ public class PanelWeb extends Activity {
                 web.loadDataWithBaseURL(IPTV, archivo("launcher.html"), "text/html", "UTF-8", null);
                 return;
             }
+            if ("tecnico".equals(cual)) {
+                // Panel del soporte remoto: tiene su propia clave, que guarda él. Aquí va sin puente y sin la clave de GitHub
+                anfitrion = SOPORTE;
+                ruta = "";
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                web.loadUrl("https://" + SOPORTE + "/");
+                return;
+            }
             if ("iptv".equals(cual)) {
                 web.addJavascriptInterface(new Privado(), "NxPrivate");
                 web.loadDataWithBaseURL(IPTV, archivo("iptv.html"), "text/html", "UTF-8", null);
@@ -137,15 +145,7 @@ public class PanelWeb extends Activity {
             } else if ("codigos".equals(cual)) {
                 ruta = "/codigos/";
                 guardar = "m('sbc-dlcodes-cfg',{owner:'NexumID',repo:'NexumID',branch:'main',folder:'descargas',base:'https://nexumid.cl',token:T})";
-            } else {
-                // Panel propio alojado en otra dirección: sin puente ni claves
-                Uri u = Uri.parse(getIntent().getStringExtra("url"));
-                if (!"https".equals(u.getScheme()) || u.getHost() == null) { finish(); return; }
-                anfitrion = u.getHost();
-                ruta = "";
-                web.loadUrl(u.toString());
-                return;
-            }
+            } else { finish(); return; }
             web.addJavascriptInterface(new Tienda(), "NxApp");
             String destino = "https://" + SITIO + ruta;
             if (clave.isEmpty()) { web.loadUrl(destino); return; }
@@ -175,7 +175,7 @@ public class PanelWeb extends Activity {
 
     void salir() {
         new AlertDialog.Builder(this).setTitle(subiendo ? "Hay una subida en curso" : "¿Volver a BoxiHub?")
-            .setMessage(subiendo ? "Si sales ahora, la subida se corta." : "Lo que no hayas guardado en este panel se pierde.")
+            .setMessage(subiendo ? "Si sales ahora, la subida se corta." : "tecnico".equals(cual) ? "Si estás viendo el equipo de un cliente, te desconectas." : "Lo que no hayas guardado en este panel se pierde.")
             .setPositiveButton("Salir", (d, i) -> finish()).setNegativeButton("Quedarme", null).show();
     }
     @Override public void onBackPressed() { salir(); }
