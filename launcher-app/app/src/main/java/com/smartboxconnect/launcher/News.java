@@ -115,7 +115,7 @@ final class News {
         item.id = "version-" + code;
         item.title = "Hay una actualización del launcher";
         item.text = (news.isEmpty() ? "" : news + "\n\n") + "Presiona Actualizar" + (version.isEmpty() ? "" : " para instalar la " + version)
-                + ". Tu inicio queda igual.";
+                + ". Tu inicio queda igual. Si al terminar no vuelve solo, presiona Inicio.";
         item.action = "actualizar";
         item.important = true;
         return item;

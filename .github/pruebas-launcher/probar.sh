@@ -102,7 +102,7 @@ echo "antes: $(ver)"; k HOME; sleep 14; foto 70-aviso-abierto 1; espera "El avis
 toca "actualizar"; sleep 2
 if [ "$API" -ge 26 ]; then foto 71-permiso 1; toca "dar permiso"; foto 72-pantalla-permiso 3; adb shell appops set $P REQUEST_INSTALL_PACKAGES allow; k HOME; fi
 sleep 1; foto 74-descargando 0; foto 75-confirmar 8
-toca "update|install"; sleep 14; foto 76-actualizado 3; espera "Vuelve sola a la pantalla" "$(adb shell dumpsys window | grep mCurrentFocus)" "$P"; echo "después: $(ver)"
+toca "update|install"; sleep 14; foto 76-actualizado 3; V1=$(adb shell dumpsys window | grep mCurrentFocus); if [ "$API" -ge 29 ]; then echo "Android 10+ con otro launcher activo puede quedar en el de fábrica: $V1"; else espera "Vuelve sola a la pantalla" "$V1" "$P"; fi; echo "después: $(ver)"
 espera "Se actualizó solo" "$(ver)" 'versionCode=9999'
 [ "$API" -ge 29 ] || toca "done|open" >/dev/null
 sleep 2; espera "Sigue siendo la pantalla de inicio" "$(k HOME; sleep 4; adb shell dumpsys window | grep mCurrentFocus)" "$P"
