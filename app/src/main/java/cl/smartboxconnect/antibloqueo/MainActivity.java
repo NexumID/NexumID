@@ -64,6 +64,8 @@ public class MainActivity extends Activity {
         catalog=addText(controls,"VPN Gate · disponibilidad variable",11,MUTED,false);catalog.setGravity(Gravity.CENTER);
         TextView footer=addText(root,"SMART BOX CONNECT · Tecnología que conecta",12,WHITE,true);footer.setGravity(Gravity.CENTER);TextView lab=addText(root,Core.VERSION+" · OpenVPN UDP",10,MUTED,false);lab.setGravity(Gravity.CENTER);
         configureRemote(gear);
+        // Only after the user accepted using VPN Gate: have the list ready before the first tap.
+        if(!SessionService.active&&prefs().getBoolean("vpnGateConsent",false))BoxiLink.prepare(this);
         refreshAppearance();IntentFilter f=new IntentFilter(SessionService.ACTION);if(Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f);
     }
     private void configureRemote(View gear){

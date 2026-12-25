@@ -1,4 +1,11 @@
-# BoxiLink VPN 0.8.1 LAB
+# BoxiLink VPN 0.8.2 LAB
+
+## Cambios de la 0.8.2
+
+- Si la página HTTPS de VPN Gate falla o no responde en 2,5 segundos, pide la lista también por HTTP y usa la primera respuesta válida. HTTP no va cifrado: es solo un respaldo y solo hacia `www.vpngate.net`. En el diagnóstico aparece como LIST_READY_HTTP.
+- La medición termina apenas hay suficientes servidores rápidos (antes esperaba a los que no respondían).
+- En la primera ronda, cada servidor tiene 10 segundos para conectar; en las siguientes, 15.
+- Al abrir la app, la lista se actualiza en segundo plano si ya aceptaste usar VPN Gate.
 
 ## Cambios de la 0.8.1
 

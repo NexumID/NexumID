@@ -7,6 +7,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
@@ -14,20 +15,23 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutionException;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import javax.net.ssl.HttpsURLConnection;
 
 final class VpnGateFeed {
     private static final String ORIGIN = "https://www.vpngate.net";
+    private static final String PLAIN_ORIGIN = "http://www.vpngate.net";
+    /** HTTP joins when HTTPS has not answered by then. */
+    private static final long SECURE_HEAD_START_MS = 2_500L;
+    /** HTTP joins by then even if HTTPS is answering, because it is too slow. */
+    private static final long SECURE_LIMIT_MS = 8_000L;
     /** Older than this, the saved list is refreshed in the background. */
     static final long FRESH_MS = 10 * 60_000L;
     // A stale list is still far better than no list: VPN Gate's site is often slow or blocked,
@@ -78,6 +82,8 @@ final class VpnGateFeed {
     private final File directory;
     private final Opener opener;
     private final Decoder decoder;
+    /** True when the last download had to use plain HTTP. */
+    volatile boolean viaHttp;
 
     VpnGateFeed(File directory, Opener opener) {
         this(directory, opener, text -> Base64.decode(text, Base64.DEFAULT));
@@ -90,7 +96,9 @@ final class VpnGateFeed {
     }
 
     String download(String path) throws IOException {
-        return bounded(path, GateProfile.MAX_PROFILE, PROFILE_BUDGET_MS);
+        return bounded(path, GateProfile.MAX_PROFILE, PROFILE_BUDGET_MS, text -> {
+            if (!text.contains("<ca>")) throw new IOException("Perfil de VPN Gate inválido");
+        });
     }
 
     /** Age of the saved list in milliseconds, or Long.MAX_VALUE when there is none. */
@@ -240,11 +248,12 @@ final class VpnGateFeed {
                 saved = saved(file, MAX_CACHE_AGE_MS);
                 if (saved != null) return saved;
             }
-            String data = bounded(path, MAX_LIST, budgetMs);
-            if (filename.endsWith(".csv")) csvServers(data, new LinkedHashMap<>(), decoder);
-            if (filename.endsWith(".html") && !DOWNLOAD_PAGE.matcher(data).find()) {
-                throw new IOException("Lista web de VPN Gate inválida");
-            }
+            String data = bounded(path, MAX_LIST, budgetMs, text -> {
+                if (filename.endsWith(".csv")) csvServers(text, new LinkedHashMap<>(), decoder);
+                else if (!DOWNLOAD_PAGE.matcher(text).find()) {
+                    throw new IOException("Lista web de VPN Gate inválida");
+                }
+            });
             save(file, data);
             return data;
         } catch (IOException error) {
@@ -285,59 +294,119 @@ final class VpnGateFeed {
      * Downloads with a hard time limit. The connection's own timeouts are not enough: they skip
      * DNS and start over with every byte received, so a slow site could hold the search for
      * minutes. Cancelling the session interrupts this wait too.
+     *
+     * <p>HTTPS always goes first. VPN Gate's HTTPS entrance is sometimes down while plain HTTP
+     * works, so HTTP joins only when HTTPS fails or takes too long; the first valid answer wins.
      */
-    private String bounded(String path, int maxBytes, long budgetMs) throws IOException {
-        AtomicReference<HttpsURLConnection> open = new AtomicReference<>();
-        Future<String> task = IO.submit(() -> getWithRetry(path, maxBytes, open));
+    private String bounded(String path, int maxBytes, long budgetMs, Check check) throws IOException {
+        BlockingQueue<Attempt> finished = new LinkedBlockingQueue<>();
+        long start = System.nanoTime();
+        Attempt secure = new Attempt(ORIGIN + path, maxBytes, check, finished);
+        Attempt plain = null;
+        IOException secureError = null;
         try {
-            return task.get(budgetMs, TimeUnit.MILLISECONDS);
-        } catch (TimeoutException e) {
-            throw new SlowDownload();
+            while (true) {
+                long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+                if (elapsed >= budgetMs) throw new SlowDownload();
+                if (plain == null && (secureError != null || elapsed >= SECURE_LIMIT_MS
+                        || (elapsed >= SECURE_HEAD_START_MS && !secure.answering))) {
+                    plain = new Attempt(PLAIN_ORIGIN + path, maxBytes, check, finished);
+                }
+                long next = plain != null ? budgetMs
+                        : elapsed < SECURE_HEAD_START_MS ? SECURE_HEAD_START_MS : SECURE_LIMIT_MS;
+                Attempt done = finished.poll(Math.max(1, Math.min(next, budgetMs) - elapsed),
+                        TimeUnit.MILLISECONDS);
+                if (done == null) continue;
+                if (done.text != null) {
+                    viaHttp = done == plain;
+                    return done.text;
+                }
+                if (done == secure) secureError = done.error;
+                if (secure.error != null && plain != null && plain.error != null) throw secure.error;
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("Búsqueda cancelada");
-        } catch (ExecutionException e) {
-            Throwable cause = e.getCause();
-            if (cause instanceof IOException) throw (IOException) cause;
-            throw new IOException(cause);
         } finally {
-            if (!task.isDone()) {
-                task.cancel(true);
-                HttpsURLConnection connection = open.get();
-                // Closing can block as well, so it does not run on the caller's thread.
-                if (connection != null) IO.execute(connection::disconnect);
-            }
+            secure.cancel();
+            if (plain != null) plain.cancel();
         }
     }
 
-    private String getWithRetry(String path, int maxBytes, AtomicReference<HttpsURLConnection> open)
-            throws IOException {
-        try {
-            return get(path, maxBytes, open);
-        } catch (HttpError error) {
-            if (error.status < 500) throw error;
-        } catch (IOException transientError) {
-            // One more try covers a dropped connection or a slow first DNS lookup.
-            if (Thread.currentThread().isInterrupted()) throw transientError;
-        }
-        return get(path, maxBytes, open);
+    /** Rejects a response that is not what was asked for, such as a Wi-Fi login page. */
+    private interface Check {
+        void verify(String text) throws IOException;
     }
 
-    private String get(String path, int maxBytes, AtomicReference<HttpsURLConnection> open)
-            throws IOException {
-        HttpsURLConnection connection = (HttpsURLConnection) opener.open(new URL(ORIGIN + path));
-        open.set(connection);
-        connection.setInstanceFollowRedirects(false);
-        connection.setConnectTimeout(8000);
-        connection.setReadTimeout(12000);
-        try {
-            int status = connection.getResponseCode();
-            if (status != 200) throw new HttpError(status);
-            try (InputStream in = connection.getInputStream()) {
-                return read(in, maxBytes);
+    /** One download running on its own thread; it reports itself when it ends. */
+    private final class Attempt implements Runnable {
+        private final String address;
+        private final int maxBytes;
+        private final Check check;
+        private final BlockingQueue<Attempt> finished;
+        private final Future<?> task;
+        private volatile HttpURLConnection connection;
+        volatile boolean answering;
+        volatile String text;
+        volatile IOException error;
+
+        Attempt(String address, int maxBytes, Check check, BlockingQueue<Attempt> finished) {
+            this.address = address;
+            this.maxBytes = maxBytes;
+            this.check = check;
+            this.finished = finished;
+            task = IO.submit(this);
+        }
+
+        @Override public void run() {
+            try {
+                String data = getWithRetry();
+                check.verify(data);
+                text = data;
+            } catch (IOException e) {
+                error = e;
+            } catch (RuntimeException e) {
+                error = new IOException(e);
             }
-        } finally {
-            connection.disconnect();
+            finished.add(this);
+        }
+
+        private String getWithRetry() throws IOException {
+            try {
+                return get();
+            } catch (HttpError e) {
+                if (e.status < 500) throw e;
+            } catch (IOException transientError) {
+                // One more try covers a dropped connection or a slow first DNS lookup.
+                if (Thread.currentThread().isInterrupted()) throw transientError;
+            }
+            return get();
+        }
+
+        private String get() throws IOException {
+            HttpURLConnection opened = (HttpURLConnection) opener.open(new URL(address));
+            connection = opened;
+            opened.setInstanceFollowRedirects(false);
+            opened.setConnectTimeout(8000);
+            opened.setReadTimeout(12000);
+            try {
+                int status = opened.getResponseCode();
+                if (status != 200) throw new HttpError(status);
+                answering = true;
+                try (InputStream in = opened.getInputStream()) {
+                    return read(in, maxBytes);
+                }
+            } finally {
+                opened.disconnect();
+            }
+        }
+
+        void cancel() {
+            if (task.isDone()) return;
+            task.cancel(true);
+            HttpURLConnection open = connection;
+            // Closing can block as well, so it does not run on the caller's thread.
+            if (open != null) IO.execute(open::disconnect);
         }
     }
 

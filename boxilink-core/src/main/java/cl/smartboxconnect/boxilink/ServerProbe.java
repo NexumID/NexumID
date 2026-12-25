@@ -9,10 +9,14 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletionService;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -36,8 +40,11 @@ final class ServerProbe {
 
     static final int TIMEOUT_MS = 1600;
     static final int MAX_PROBED = 64;
-    private static final int THREADS = 24;
-    private static final long BUDGET_MS = 4500;
+    private static final int THREADS = MAX_PROBED;
+    private static final long BUDGET_MS = 2000;
+    /** With this many answers there is enough to choose from: the first to answer are the fastest. */
+    private static final int ENOUGH = 6;
+    private static final long GRACE_MS = 200;
     /** A server that already connected on this device beats an unproven one this much faster. */
     private static final long LAST_GOOD_BONUS_MS = 150;
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -60,20 +67,31 @@ final class ServerProbe {
         for (GateServer server : servers) server.rtt = -1;
         ExecutorService pool = Executors.newFixedThreadPool(Math.max(1, Math.min(THREADS, probed.size())));
         try {
-            List<Future<Long>> tasks = new ArrayList<>();
+            CompletionService<Long> results = new ExecutorCompletionService<>(pool);
+            Map<Future<Long>, GateServer> tasks = new HashMap<>();
             for (GateServer server : probed) {
-                tasks.add(pool.submit(() -> prober.measure(server, TIMEOUT_MS)));
+                tasks.put(results.submit(() -> prober.measure(server, TIMEOUT_MS)), server);
             }
             long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(BUDGET_MS);
+            int good = 0;
             for (int i = 0; i < tasks.size(); i++) {
-                long left = Math.max(1, deadline - System.nanoTime());
+                Future<Long> done = results.poll(Math.max(1, deadline - System.nanoTime()),
+                        TimeUnit.NANOSECONDS);
+                if (done == null) break;
+                GateServer server = tasks.get(done);
                 try {
-                    Long rtt = tasks.get(i).get(left, TimeUnit.NANOSECONDS);
-                    probed.get(i).rtt = rtt == null ? -1 : rtt;
-                } catch (Exception ignored) {
-                    // A probe that is late or failed simply counts as no answer.
+                    Long rtt = done.get();
+                    server.rtt = rtt == null ? -1 : rtt;
+                } catch (ExecutionException failedProbe) {
+                    // A failed probe simply counts as no answer.
+                }
+                if (server.rtt >= 0 && !failed.contains(server.id()) && ++good == ENOUGH) {
+                    deadline = Math.min(deadline,
+                            System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(GRACE_MS));
                 }
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         } finally {
             pool.shutdownNow();
         }

@@ -98,6 +98,57 @@ public class SavedListTest {
         assertEquals(1, feed(list("1.2.3.4")).servers("AUTO", 0).size());
     }
 
+    private VpnGateFeed feed(String https, String http) {
+        return new VpnGateFeed(folder.getRoot(), url -> {
+            requests.incrementAndGet();
+            return new Site(url, "https".equals(url.getProtocol()) ? https : http);
+        }, text -> Base64.getMimeDecoder().decode(text));
+    }
+
+    @Test(timeout = 20_000) public void httpHelpsWhenHttpsIsStuck() throws Exception {
+        long start = System.nanoTime();
+        VpnGateFeed feed = feed(null, list("1.2.3.4", "1.2.3.5"));
+        assertEquals(2, feed.servers("AUTO", 0).size());
+        assertTrue(feed.viaHttp);
+        assertTrue((System.nanoTime() - start) / 1_000_000_000L < 20);
+    }
+
+    @Test public void httpIsNotUsedWhileHttpsWorks() throws Exception {
+        String many = list("1.2.3.1", "1.2.3.2", "1.2.3.3", "1.2.3.4", "1.2.3.5", "1.2.3.6");
+        VpnGateFeed feed = feed(many, list("9.9.9.9"));
+        assertEquals(6, feed.servers("AUTO", 0).size());
+        assertTrue(!feed.viaHttp);
+        assertEquals(1, requests.get());
+    }
+
+    @Test(timeout = 20_000) public void aWifiLoginPageIsNotTakenAsAList() throws Exception {
+        String portal = "<html>Inicia sesión en el Wi-Fi</html>";
+        try {
+            feed(portal, portal).servers("AUTO", 0);
+            fail("expected an invalid list");
+        } catch (IOException expected) {
+            assertTrue(!csv.exists());
+        }
+    }
+
+    @Test public void measuringStopsOnceThereAreEnoughFastServers() {
+        List<GateServer> servers = new java.util.ArrayList<>();
+        for (int i = 1; i <= 40; i++) servers.add(new GateServer("JP", "1.0.0." + i, 1194, 1, "x", null));
+        long start = System.nanoTime();
+        List<GateServer> ranked = ServerProbe.rank(servers, "", (server, timeout) -> {
+            int n = Integer.parseInt(server.ip.substring(6));
+            try {
+                Thread.sleep(n <= 8 ? 50 : timeout);
+            } catch (InterruptedException e) {
+                return -1;
+            }
+            return n <= 8 ? 50 + n : -1;
+        });
+        assertEquals("1.0.0.1", ranked.get(0).ip);
+        assertEquals(40, ranked.size());
+        assertTrue((System.nanoTime() - start) / 1_000_000L < 1_200);
+    }
+
     @Test public void aGoodDownloadReplacesTheSavedList() throws Exception {
         save(list("1.2.3.4"), 60 * 60_000L);
         assertEquals(3, feed(list("1.2.3.4", "1.2.3.5", "1.2.3.6")).servers("AUTO", 0).size());

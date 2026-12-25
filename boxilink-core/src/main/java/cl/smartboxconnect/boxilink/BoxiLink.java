@@ -142,6 +142,26 @@ public final class BoxiLink {
         }
     }
 
+    /**
+     * Optional: gets the server list ready in the background, without connecting, so a later
+     * {@link #start} is faster. Does nothing when the saved list is recent.
+     */
+    public static void prepare(Context context) {
+        Context app = context.getApplicationContext();
+        Thread thread = new Thread(() -> {
+            try {
+                Network underlay = Underlay.find(app);
+                if (underlay == null) return;
+                new VpnGateFeed(app.getCacheDir(), Underlay.opener(underlay))
+                        .servers("AUTO", VpnGateFeed.FRESH_MS);
+            } catch (IOException | RuntimeException ignored) {
+                // The session downloads the list itself if it is still needed.
+            }
+        }, "boxilink-prepare");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
     /** Disconnects the VPN. */
     public static void stop(Context context) {
         if (!SessionService.active) return;

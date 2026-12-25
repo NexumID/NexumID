@@ -67,6 +67,8 @@ dependencies {
 
 En `AndroidManifest.xml`, dentro de `<application …>`, agrega `android:extractNativeLibs="true"`.
 
+Para que BoxiLink también conecte cuando la página HTTPS de VPN Gate está caída, agrega en `<application …>`: `android:networkSecurityConfig="@xml/boxilink_network"`. Permite HTTP solo hacia `www.vpngate.net`; el resto de la app queda solo con HTTPS. Si tu app ya tiene su propio archivo de red, copia ahí el bloque `domain-config`. Sin este paso, BoxiLink funciona igual, pero solo por HTTPS.
+
 No hace falta declarar permisos ni servicios: el módulo ya trae los suyos (internet, estado de red, notificaciones, servicio en primer plano y el servicio VPN).
 
 ## 3. Llamarlo al arrancar
@@ -104,6 +106,7 @@ new BoxiLink.Options()
 
 | Llamada | Para qué |
 |---|---|
+| `BoxiLink.prepare(context)` | Deja lista la lista de servidores en segundo plano, sin conectar. |
 | `BoxiLink.stop(context)` | Desconecta la VPN. |
 | `BoxiLink.isActive()` | `true` mientras hay una sesión (conectando o conectada). |
 | `BoxiLink.state(context)` | `IDLE`, `CONNECTING` o `CONNECTED`. |

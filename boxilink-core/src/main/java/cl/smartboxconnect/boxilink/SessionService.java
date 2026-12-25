@@ -43,6 +43,8 @@ public class SessionService extends Service {
     private static final int ATTEMPTS_PER_ROUND = 10;
     /** Before the first connection, give up after this many rounds (up to 30 servers). */
     private static final int FIRST_CONNECT_ROUNDS = 3;
+    /** First round moves on quickly; later rounds give slow links and devices more time. */
+    private static final long FAST_CONNECT_MS = 10_000L;
     private static final long CONNECT_TIMEOUT_MS = 15_000L;
     /** After a drop, let the engine recover on the same server this long before switching. */
     private static final long RECOVER_MS = 15_000L;
@@ -140,7 +142,7 @@ public class SessionService extends Service {
                 Diagnostic.stage(this, saved ? "USE_SAVED_LIST" : "FETCH_VPNGATE");
                 List<GateServer> found = saved ? feed.savedServers(country)
                         : feed.servers(country, RECENT_MS);
-                if (!saved) Diagnostic.stage(this, "LIST_READY");
+                if (!saved) Diagnostic.stage(this, feed.viaHttp ? "LIST_READY_HTTP" : "LIST_READY");
                 List<GateServer> ranked = measure(found, lastGood, underlay);
                 int answered = answering(ranked);
                 if (worker.isShutdown()) return; // Cancelled by the user.
@@ -150,7 +152,7 @@ public class SessionService extends Service {
                     Diagnostic.stage(this, "FETCH_VPNGATE");
                     try {
                         List<GateServer> fresh = feed.servers(country, RECENT_MS);
-                        Diagnostic.stage(this, "LIST_READY");
+                        Diagnostic.stage(this, feed.viaHttp ? "LIST_READY_HTTP" : "LIST_READY");
                         List<GateServer> measured = measure(fresh, lastGood, underlay);
                         if (!measured.isEmpty()) {
                             found = fresh;
@@ -303,7 +305,7 @@ public class SessionService extends Service {
             });
             Diagnostic.stage(this, "OPENVPN_START");
             openVpn.start(profile, target);
-            main.postDelayed(connectTimeout, CONNECT_TIMEOUT_MS);
+            main.postDelayed(connectTimeout, round == 0 ? FAST_CONNECT_MS : CONNECT_TIMEOUT_MS);
         } catch (RuntimeException | LinkageError e) {
             Diagnostic.failure(this, e);
             retry("No se pudo iniciar el motor OpenVPN");
