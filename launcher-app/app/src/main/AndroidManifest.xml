@@ -33,7 +33,7 @@
     <application
         android:allowBackup="false"
         android:banner="@drawable/brand_banner"
-        android:icon="@drawable/brand_logo"
+        android:icon="@mipmap/ic_launcher"
         android:label="Smartboxconnect"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">

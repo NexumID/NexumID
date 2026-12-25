@@ -89,6 +89,7 @@ done
 # Botón Actualizar: debe abrir la tienda. Después, sin versión nueva en el catálogo real, el aviso no debe salir
 adb install -r tienda.apk; sleep 3; k HOME DPAD_DOWN DPAD_CENTER; foto 40-actualizar; k DPAD_CENTER; foto 41-abre-tienda 4
 adb install -r out/SBC-Launcher.apk; adb shell pm clear $P >/dev/null; adb shell am start -W -n $A >/dev/null; sleep 12; k BACK; foto 42-version-oficial 4
+adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$P >/dev/null; foto 65-icono 3
 adb logcat -d > "$OUT/registro.txt"
 grep -E "FATAL EXCEPTION|ANR in" -A12 "$OUT/registro.txt" | grep -A12 -E "smartboxconnect|FATAL" | head -40
 if grep -A3 "FATAL EXCEPTION" "$OUT/registro.txt" | grep -q "$P"; then echo "::error::El launcher se cerró"; exit 1; fi
