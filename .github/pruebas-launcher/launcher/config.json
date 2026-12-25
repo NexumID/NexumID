@@ -1,0 +1,42 @@
+{
+ "version": 1,
+ "avisos": [
+  {
+   "id": "a1",
+   "titulo": "¡Feliz Navidad de Smart Box Connect!",
+   "texto": "Gracias por confiar en nosotros este año.\nHoy el soporte atiende de 15:00 a 20:00.",
+   "desde": "",
+   "hasta": "",
+   "importante": true,
+   "accion": "soporte"
+  },
+  {
+   "id": "a2",
+   "titulo": "Nuevas apps en la tienda",
+   "texto": "Entra a la tienda y revisa lo último que subimos.",
+   "desde": "",
+   "hasta": "",
+   "importante": false,
+   "accion": "tienda"
+  },
+  {
+   "id": "a3",
+   "titulo": "ESTE VENCIÓ Y NO DEBE VERSE",
+   "texto": "x",
+   "desde": "2025-01-01",
+   "hasta": "2025-01-02"
+  },
+  {
+   "id": "a4",
+   "titulo": "ESTE ES FUTURO Y NO DEBE VERSE",
+   "texto": "x",
+   "desde": "2039-01-01",
+   "hasta": ""
+  }
+ ],
+ "fondo": {
+  "modo": "propio",
+  "imagen": "launcher/fondos/prueba-1.jpg",
+  "hasta": "2026-12-25"
+ }
+}

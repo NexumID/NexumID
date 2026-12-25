@@ -14,6 +14,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -64,6 +65,7 @@ public final class MainActivity extends Activity {
     // Marcas de foco que no son paquetes de apps
     private static final String FOCUS_ADD = "@add";
     private static final String FOCUS_SUPPORT = "@support";
+    private static final String FOCUS_NEWS = "@news";
 
     /** Pantalla completa; las banderas LAYOUT evitan que todo se corra si Android asoma sus barras. */
     private static final int FULL_SCREEN = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
@@ -144,6 +146,15 @@ public final class MainActivity extends Activity {
     private TextView boxiLabel;
     private BoxiView boxi;
     private View boxiButton;
+    private ImageView wallpaper;
+    /** Fondo que está puesto; null mientras no se haya elegido ninguno. */
+    private String wallpaperKey;
+    private LinearLayout newsCard;
+    private TextView newsLabel;
+    private TextView newsTitle;
+    private TextView newsText;
+    private ArrayList<News.Item> news = new ArrayList<>();
+    private boolean refreshing;
     private View firstTile;
 
     private final SimpleDateFormat hour = new SimpleDateFormat("HH:mm", new Locale("es", "CL"));
@@ -196,8 +207,10 @@ public final class MainActivity extends Activity {
         registerReceiver(timeReceiver, time);
         showTime();
         showConnection();
+        showNews();
         render();
         offerAsHome();
+        refreshNews(false);
         boxi.setRunning(true);
     }
 
@@ -243,12 +256,17 @@ public final class MainActivity extends Activity {
         day.setTimeZone(TimeZone.getDefault());
         clock.setText(hour.format(now));
         date.setText(day.format(now));
+        applyWallpaper();
+        refreshNews(false);
     }
 
     @SuppressWarnings("deprecation")
     private void showConnection() {
         NetworkInfo network = ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).getActiveNetworkInfo();
-        offline.setVisibility(network != null && network.isConnected() ? View.GONE : View.VISIBLE);
+        boolean online = network != null && network.isConnected();
+        boolean back = online && offline.getVisibility() == View.VISIBLE;
+        offline.setVisibility(online ? View.GONE : View.VISIBLE);
+        if (back) refreshNews(true);
     }
 
     /** Pregunta una sola vez si se quiere usar como pantalla de inicio. */
@@ -303,7 +321,7 @@ public final class MainActivity extends Activity {
         cardHeight = Math.max(64, (int) (screenH * 0.25f));
 
         FrameLayout root = new FrameLayout(this);
-        ImageView wallpaper = image("premium_wallpaper", getResources().getDisplayMetrics().widthPixels);
+        wallpaper = new ImageView(this);
         wallpaper.setScaleType(ImageView.ScaleType.CENTER_CROP);
         root.addView(wallpaper, new FrameLayout.LayoutParams(MATCH, MATCH));
         setContentView(root);
@@ -393,9 +411,10 @@ public final class MainActivity extends Activity {
         hint.setPadding(dp(3f), 0, 0, 0);
         content.addView(hint, new LinearLayout.LayoutParams(MATCH, dp(Math.max(20, (int) (screenH * 0.05f)))));
 
-        // Boxi: acceso a soporte
+        // Abajo: avisos a la izquierda y Boxi a la derecha
         FrameLayout bottom = new FrameLayout(this);
         content.addView(bottom, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+        buildNews(bottom, small, Math.min(460, (int) ((screenW - rail - 32) * 0.52f)));
         LinearLayout button = new LinearLayout(this);
         button.setOrientation(LinearLayout.HORIZONTAL);
         button.setGravity(Gravity.BOTTOM | Gravity.RIGHT);
@@ -531,6 +550,7 @@ public final class MainActivity extends Activity {
         if (firstTile == null) firstTile = add;
         if (lastFocus.equals(FOCUS_ADD)) target = add;
         if (lastFocus.equals(FOCUS_SUPPORT)) target = boxiButton;
+        if (lastFocus.equals(FOCUS_NEWS) && newsCard.getVisibility() == View.VISIBLE) target = newsCard;
         if (headerShortcuts.containsKey(lastFocus)) target = headerShortcuts.get(lastFocus);
         View focus = target != null ? target : firstTile;
         connectFocus();
@@ -544,10 +564,14 @@ public final class MainActivity extends Activity {
     private void connectFocus() {
         int first = firstTile.getId();
         int top = headerShortcuts.get("@turbo").getId();
+        boolean card = newsCard.getVisibility() == View.VISIBLE;
         for (int i = 0; i < tiles.getChildCount(); i++) {
             tiles.getChildAt(i).setNextFocusUpId(top);
-            tiles.getChildAt(i).setNextFocusDownId(boxiButton.getId());
+            tiles.getChildAt(i).setNextFocusDownId(card && i < 2 ? newsCard.getId() : boxiButton.getId());
         }
+        newsCard.setNextFocusUpId(first);
+        newsCard.setNextFocusRightId(boxiButton.getId());
+        boxiButton.setNextFocusLeftId(card ? newsCard.getId() : View.NO_ID);
         for (int i = 0; i < tabs.getChildCount(); i++) tabs.getChildAt(i).setNextFocusRightId(first);
         for (View shortcut : headerShortcuts.values()) shortcut.setNextFocusDownId(first);
         boxiButton.setNextFocusUpId(first);
@@ -639,6 +663,7 @@ public final class MainActivity extends Activity {
                 apps = found;
                 loaded = true;
                 firstHome();
+                if (resumed) handler.post(this::showNews);
                 drawn = null;
                 render();
             });
@@ -896,6 +921,7 @@ public final class MainActivity extends Activity {
     private void settings() {
         new Window(this).setTitle("Ajustes")
                 .setItems(new String[]{"Rendimiento", "Ajustes del equipo", "Pantalla", "Elegir pantalla de inicio",
+                        "Fondos por temporada: " + (News.seasonal(this) ? "activados" : "apagados"),
                         "Acerca del launcher"}, (d, which) -> {
                     if (which == 0) {
                         performance();
@@ -905,8 +931,11 @@ public final class MainActivity extends Activity {
                         safeStart(new Intent(Settings.ACTION_DISPLAY_SETTINGS));
                     } else if (which == 3) {
                         safeStart(new Intent(Settings.ACTION_HOME_SETTINGS));
+                    } else if (which == 4) {
+                        News.setSeasonal(this, !News.seasonal(this));
+                        applyWallpaper();
                     } else {
-                        new Window(this).setTitle("Smartboxconnect 0.3.0")
+                        new Window(this).setTitle("Smartboxconnect 0.4.0")
                                 .setMessage(Build.MANUFACTURER + " " + Build.MODEL
                                         + "\nAndroid " + Build.VERSION.RELEASE)
                                 .setPositiveButton("Cerrar", null).show();
@@ -1093,6 +1122,142 @@ public final class MainActivity extends Activity {
     private void setBoxiSelected(boolean selected) {
         boxi.setActive(selected);
         if (boxiLabel != null) boxiLabel.setTextColor(selected ? cyan : Color.WHITE);
+    }
+
+    // ---------------------------------------------------------------- avisos y fondo
+
+    private void buildNews(FrameLayout parent, boolean small, int width) {
+        newsCard = new LinearLayout(this);
+        newsCard.setOrientation(LinearLayout.VERTICAL);
+        newsCard.setPadding(dp(16f), dp(12f), dp(16f), dp(14f));
+        newsCard.setId(View.generateViewId());
+        newsCard.setFocusable(true);
+        newsCard.setFocusableInTouchMode(true);
+        newsCard.setClickable(true);
+        ownFocus(newsCard);
+        float density = getResources().getDisplayMetrics().density;
+        Drawable normal = new LaunchCard(cyan, density, false);
+        Drawable selected = new LaunchCard(cyan, density, true);
+        newsCard.setBackground(normal);
+        newsCard.setOnFocusChangeListener((v, focused) -> {
+            v.setBackground(focused ? selected : normal);
+            if (focused) lastFocus = FOCUS_NEWS;
+        });
+        newsCard.setOnClickListener(v -> {
+            v.requestFocus();
+            openNews(0);
+        });
+        newsLabel = text("", small ? 8 : 10, cyan);
+        newsCard.addView(newsLabel);
+        newsTitle = text("", small ? 13 : 17, Color.WHITE);
+        newsTitle.setTypeface(null, Typeface.BOLD);
+        newsTitle.setMaxLines(1);
+        newsTitle.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(MATCH, WRAP);
+        titleParams.topMargin = dp(5f);
+        newsCard.addView(newsTitle, titleParams);
+        newsText = text("", small ? 9 : 12, muted);
+        newsText.setMaxLines(2);
+        newsText.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(MATCH, WRAP);
+        textParams.topMargin = dp(4f);
+        newsCard.addView(newsText, textParams);
+        newsCard.setVisibility(View.GONE);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(dp(width), WRAP, Gravity.BOTTOM | Gravity.LEFT);
+        params.bottomMargin = dp(8f);
+        parent.addView(newsCard, params);
+    }
+
+    /** Muestra lo último recibido. Los importantes se abren solos una única vez. */
+    private void showNews() {
+        news = News.items(this);
+        if (news.isEmpty()) {
+            boolean hadFocus = newsCard.hasFocus();
+            newsCard.setVisibility(View.GONE);
+            if (hadFocus && firstTile != null) firstTile.requestFocus();
+        } else {
+            News.Item item = news.get(0);
+            newsLabel.setText(news.size() == 1 ? "AVISO" : "AVISOS · 1 DE " + news.size());
+            newsTitle.setText(item.title);
+            newsText.setText(item.text.replace('\n', ' '));
+            newsText.setVisibility(item.text.isEmpty() ? View.GONE : View.VISIBLE);
+            newsCard.setContentDescription("Aviso: " + item.title + ". " + item.text);
+            newsCard.setVisibility(View.VISIBLE);
+        }
+        if (firstTile != null) connectFocus();
+        for (AlertDialog open : windows) {
+            if (open.isShowing()) return;
+        }
+        for (int i = 0; resumed && loaded && i < news.size(); i++) {
+            if (news.get(i).important && !News.seen(this, news.get(i).id)) {
+                openNews(i);
+                return;
+            }
+        }
+    }
+
+    private void openNews(int index) {
+        if (index >= news.size()) return;
+        News.Item item = news.get(index);
+        News.markSeen(this, item.id);
+        AlertDialog.Builder window = new Window(this).setTitle(item.title)
+                .setMessage(item.text.isEmpty() ? item.title : item.text)
+                .setNegativeButton("Cerrar", null);
+        if ("tienda".equals(item.action)) window.setPositiveButton("Abrir la tienda", (d, which) -> openStore());
+        if ("soporte".equals(item.action)) window.setPositiveButton("Pedir ayuda", (d, which) -> support());
+        if (news.size() > 1) {
+            window.setNeutralButton("Siguiente", (d, which) -> openNews((index + 1) % news.size()));
+        }
+        window.show();
+    }
+
+    /** Pregunta por novedades cada media hora, solo con el launcher en pantalla. */
+    private void refreshNews(boolean soon) {
+        if (refreshing || !resumed || !News.due(this, soon)) return;
+        refreshing = true;
+        Context context = getApplicationContext();
+        new Thread(() -> {
+            boolean changed = News.refresh(context);
+            handler.post(() -> {
+                refreshing = false;
+                if (!changed || isDestroyed()) return;
+                applyWallpaper();
+                showNews();
+            });
+        }, "avisos").start();
+    }
+
+    /** Cambia el fondo solo si corresponde otro; la imagen se prepara fuera de la pantalla. */
+    private void applyWallpaper() {
+        String key = News.background(this);
+        if (key.equals(wallpaperKey)) return;
+        boolean first = wallpaperKey == null;
+        wallpaperKey = key;
+        int width = getResources().getDisplayMetrics().widthPixels;
+        if (first) {
+            wallpaper.setImageBitmap(readWallpaper(key, width));
+            return;
+        }
+        worker.execute(() -> {
+            Bitmap image = readWallpaper(key, width);
+            handler.post(() -> {
+                if (key.equals(wallpaperKey) && !isDestroyed()) wallpaper.setImageBitmap(image);
+            });
+        });
+    }
+
+    private Bitmap readWallpaper(String key, int width) {
+        Bitmap image = null;
+        if (key.startsWith("propio:")) {
+            image = Pictures.decodeFile(News.ownFile(this, key.substring(7)).getPath(), width);
+        } else if (!key.isEmpty()) {
+            image = resourceWallpaper("fondo_" + key.replace('-', '_'), width);
+        }
+        return image != null ? image : resourceWallpaper("premium_wallpaper", width);
+    }
+
+    private Bitmap resourceWallpaper(String name, int width) {
+        return Pictures.decode(getResources(), getResources().getIdentifier(name, "drawable", getPackageName()), width);
     }
 
     // ---------------------------------------------------------------- utilidades de vista

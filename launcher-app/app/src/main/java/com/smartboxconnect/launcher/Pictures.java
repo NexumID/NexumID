@@ -32,6 +32,17 @@ final class Pictures {
         return b;
     }
 
+    static Bitmap decodeFile(String path, int targetWidth) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(path, o);
+        int sample = 1;
+        while (o.outWidth / (sample * 2) >= targetWidth) sample *= 2;
+        o.inSampleSize = sample;
+        o.inJustDecodeBounds = false;
+        return BitmapFactory.decodeFile(path, o);
+    }
+
     /** Convierte el icono (a veces enorme o por capas) en una imagen chica lista para dibujar. */
     static Drawable icon(Resources r, Drawable source, int size) {
         int w = Math.max(1, source.getIntrinsicWidth());

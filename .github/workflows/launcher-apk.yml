@@ -29,7 +29,12 @@ jobs:
         run: |
           cd launcher-app
           chmod +x gradlew
-          ./gradlew assembleRelease --stacktrace --no-daemon
+          SALIDA=app/build/outputs/apk/release/app-release-unsigned.apk
+          # El mismo launcher, pero leyendo los avisos de ejemplo de esta rama (solo para la prueba)
+          ./gradlew assembleRelease --stacktrace -PconfigBase="https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/.github/pruebas-launcher/"
+          mkdir -p ../out && cp "$SALIDA" ../out/prueba-sin-firma.apk
+          ./gradlew assembleRelease --stacktrace
+          grep -q 'NexumID/main/' app/build/generated/source/buildConfig/release/com/smartboxconnect/launcher/BuildConfig.java
       - name: Firmar
         env:
           KS_B64: ${{ secrets.CODIGOS_KEYSTORE_B64 }}
@@ -44,6 +49,9 @@ jobs:
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/k.jks"
           "$BT/apksigner" sign --ks "$RUNNER_TEMP/k.jks" --ks-key-alias codigos \
             --ks-pass env:KS_PASS --key-pass env:KS_PASS --out out/SBC-Launcher.apk out/aligned.apk
+          "$BT/zipalign" -f -p 4 out/prueba-sin-firma.apk out/prueba-alineada.apk
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/k.jks" --ks-key-alias codigos \
+            --ks-pass env:KS_PASS --key-pass env:KS_PASS --out out/SBC-Launcher-Test.apk out/prueba-alineada.apk
           rm -f "$RUNNER_TEMP/k.jks"
           "$BT/apksigner" verify --print-certs out/SBC-Launcher.apk | tee out/firma.txt
           # La misma llave de la tienda: si cambia, no se podría actualizar encima
@@ -53,6 +61,11 @@ jobs:
         with:
           name: SBC-Launcher
           path: out/SBC-Launcher.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: solo-para-la-prueba
+          path: out/SBC-Launcher-Test.apk
+          retention-days: 2
       - name: Subir la prueba (Releases)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -82,7 +95,7 @@ jobs:
           sparse-checkout: .github
       - uses: actions/download-artifact@v4
         with:
-          name: SBC-Launcher
+          name: solo-para-la-prueba
           path: out
       - name: Permitir virtualización
         run: |

@@ -4,6 +4,8 @@
 
     <!-- Cerrar apps que quedaron en segundo plano -->
     <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
+    <!-- Avisos y fondos publicados desde BoxiHub -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Avisar "Sin internet" -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Desinstalar una app desde su menú (Android pide confirmar) -->
