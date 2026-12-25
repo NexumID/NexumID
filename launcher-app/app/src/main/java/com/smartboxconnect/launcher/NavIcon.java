@@ -19,6 +19,7 @@ public final class NavIcon extends Drawable {
     public static final int WIFI = 5;
     public static final int BLUETOOTH = 6;
     public static final int BOLT = 7;
+    public static final int STORE = 8;
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int kind;
@@ -95,6 +96,15 @@ public final class NavIcon extends Drawable {
             path.lineTo(12f, 22f);
             path.lineTo(12f, 2f);
             c.drawPath(path, p);
+        } else if (kind == STORE) {
+            Path path = new Path();
+            path.moveTo(5f, 8f);
+            path.lineTo(19f, 8f);
+            path.lineTo(20f, 21f);
+            path.lineTo(4f, 21f);
+            path.close();
+            c.drawPath(path, p);
+            c.drawArc(8f, 3f, 16f, 13f, 180f, 180f, false, p);
         } else if (kind == BOLT) {
             Path path = new Path();
             path.moveTo(13f, 2f);

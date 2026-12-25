@@ -9,12 +9,16 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -67,7 +71,28 @@ public final class MainActivity extends Activity {
         String label;
         Drawable icon;
         Intent intent;
+        /** Venía con el equipo: no se puede desinstalar. */
+        boolean system;
     }
+
+    /** Ventana que el botón Inicio del control puede cerrar. */
+    private final class Window extends AlertDialog.Builder {
+        Window(Context context) {
+            super(context);
+        }
+
+        @Override
+        public AlertDialog create() {
+            AlertDialog dialog = super.create();
+            for (int i = windows.size() - 1; i >= 0; i--) {
+                if (!windows.get(i).isShowing()) windows.remove(i);
+            }
+            windows.add(dialog);
+            return dialog;
+        }
+    }
+
+    private final ArrayList<AlertDialog> windows = new ArrayList<>();
 
     private final int cyan = Color.rgb(37, 205, 255);
     private final int muted = Color.rgb(183, 193, 207);
@@ -92,19 +117,25 @@ public final class MainActivity extends Activity {
     private LinearLayout tiles;
     private HorizontalScrollView appScroll;
     private TextView clock;
+    private TextView date;
+    private TextView offline;
     private TextView boxiLabel;
     private BoxiView boxi;
     private View boxiButton;
     private View firstTile;
 
     private final SimpleDateFormat hour = new SimpleDateFormat("HH:mm", new Locale("es", "CL"));
+    private final SimpleDateFormat day = new SimpleDateFormat("EEEE d 'de' MMMM", new Locale("es", "CL"));
 
     /** Android avisa una vez por minuto: no hace falta un reloj propio despertando el equipo. */
     private final BroadcastReceiver timeReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            if (Intent.ACTION_TIMEZONE_CHANGED.equals(intent.getAction())) hour.setTimeZone(TimeZone.getDefault());
-            showTime();
+            if (ConnectivityManager.CONNECTIVITY_ACTION.equals(intent.getAction())) {
+                showConnection();
+            } else {
+                showTime();
+            }
         }
     };
 
@@ -139,10 +170,12 @@ public final class MainActivity extends Activity {
         IntentFilter time = new IntentFilter(Intent.ACTION_TIME_TICK);
         time.addAction(Intent.ACTION_TIME_CHANGED);
         time.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+        time.addAction(ConnectivityManager.CONNECTIVITY_ACTION);
         registerReceiver(timeReceiver, time);
-        hour.setTimeZone(TimeZone.getDefault());
         showTime();
+        showConnection();
         render();
+        offerAsHome();
         boxi.setRunning(true);
     }
 
@@ -158,13 +191,57 @@ public final class MainActivity extends Activity {
     @Override
     public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        closeWindows();
         unregisterReceiver(packageReceiver);
         worker.shutdown();
         super.onDestroy();
     }
 
+    /** Botón Inicio estando ya en el launcher: cierra lo abierto y vuelve al principio. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (!intent.hasCategory(Intent.CATEGORY_HOME)) return;
+        boolean wasHere = !windows.isEmpty() || getWindow().getDecorView().hasWindowFocus();
+        closeWindows();
+        if (wasHere && firstTile != null) {
+            appScroll.smoothScrollTo(0, 0);
+            firstTile.requestFocus();
+        }
+    }
+
+    private void closeWindows() {
+        for (AlertDialog dialog : new ArrayList<>(windows)) dialog.dismiss();
+        windows.clear();
+    }
+
     private void showTime() {
-        clock.setText(hour.format(new Date()));
+        Date now = new Date();
+        hour.setTimeZone(TimeZone.getDefault());
+        day.setTimeZone(TimeZone.getDefault());
+        clock.setText(hour.format(now));
+        date.setText(day.format(now));
+    }
+
+    @SuppressWarnings("deprecation")
+    private void showConnection() {
+        NetworkInfo network = ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).getActiveNetworkInfo();
+        offline.setVisibility(network != null && network.isConnected() ? View.GONE : View.VISIBLE);
+    }
+
+    /** Pregunta una sola vez si se quiere usar como pantalla de inicio. */
+    private void offerAsHome() {
+        SharedPreferences prefs = getSharedPreferences("launcher", MODE_PRIVATE);
+        if (prefs.getBoolean("home_asked", false)) return;
+        prefs.edit().putBoolean("home_asked", true).apply();
+        ResolveInfo current = getPackageManager().resolveActivity(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
+        if (current != null && current.activityInfo != null
+                && getPackageName().equals(current.activityInfo.packageName)) return;
+        new Window(this).setTitle("¿Usar como pantalla de inicio?")
+                .setMessage("Así tu equipo partirá siempre aquí. Elige «Smartboxconnect» y, si te lo pregunta, «Siempre».")
+                .setPositiveButton("Elegir", (d, which) -> safeStart(new Intent(Settings.ACTION_HOME_SETTINGS)))
+                .setNegativeButton("Ahora no", null).show();
     }
 
     /** Es la pantalla de inicio: Atrás nunca la cierra, solo vuelve a la primera app. */
@@ -212,6 +289,7 @@ public final class MainActivity extends Activity {
             if (firstTile != null) firstTile.requestFocus();
         });
         addTab("Aplicaciones", NavIcon.APPS, () -> allApps());
+        addTab("Tienda", NavIcon.STORE, () -> openStore());
         addTab("Ajustes", NavIcon.SETTINGS, () -> settings());
         addTab("Soporte", NavIcon.SUPPORT, () -> support());
 
@@ -239,8 +317,23 @@ public final class MainActivity extends Activity {
         addHeaderShortcut(top, "Ajustes", NavIcon.SETTINGS, "@settings", () -> settings());
         clock = text("", small ? 20 : 26, Color.WHITE);
         clock.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
-        clock.setPadding(dp(12f), 0, 0, 0);
-        top.addView(clock);
+        clock.setGravity(Gravity.RIGHT);
+        LinearLayout time = new LinearLayout(this);
+        time.setOrientation(LinearLayout.VERTICAL);
+        time.setPadding(dp(14f), 0, 0, 0);
+        time.addView(clock, new LinearLayout.LayoutParams(MATCH, WRAP));
+        date = text("", small ? 9 : 11, muted);
+        date.setGravity(Gravity.RIGHT);
+        LinearLayout.LayoutParams dateParams = new LinearLayout.LayoutParams(WRAP, WRAP);
+        dateParams.topMargin = dp(3f);
+        time.addView(date, dateParams);
+        offline = text("Sin internet", small ? 9 : 11, Color.rgb(255, 190, 80));
+        offline.setGravity(Gravity.RIGHT);
+        offline.setVisibility(View.GONE);
+        LinearLayout.LayoutParams offlineParams = new LinearLayout.LayoutParams(MATCH, WRAP);
+        offlineParams.topMargin = dp(3f);
+        time.addView(offline, offlineParams);
+        top.addView(time);
 
         // Mi inicio: fila de aplicaciones
         TextView title = text("Mi inicio", small ? 25 : 32, Color.WHITE);
@@ -250,6 +343,7 @@ public final class MainActivity extends Activity {
         appScroll = new HorizontalScrollView(this);
         appScroll.setHorizontalScrollBarEnabled(false);
         appScroll.setClipToPadding(false);
+        appScroll.setClipChildren(false);
         appScroll.setPadding(0, dp(3f), 0, dp(5f));
         content.addView(appScroll, new LinearLayout.LayoutParams(MATCH, dp(cardHeight + 8)));
         tiles = new LinearLayout(this);
@@ -426,6 +520,9 @@ public final class MainActivity extends Activity {
         tile.setBackground(normal);
         tile.setOnFocusChangeListener((v, focused) -> {
             v.setBackground(focused ? selected : normal);
+            // Solo transforma: lo mueve la aceleración de video, sin redibujar la pantalla
+            float scale = focused ? 1.04f : 1f;
+            v.animate().scaleX(scale).scaleY(scale).setDuration(110).start();
             if (focused) lastFocus = key;
         });
         int size = iconSize();
@@ -475,10 +572,22 @@ public final class MainActivity extends Activity {
                 if (id != loadId) return;
                 apps = found;
                 loaded = true;
+                firstHome();
                 drawn = null;
                 render();
             });
         });
+    }
+
+    /** La primera vez el inicio se arma solo: la tienda y las apps instaladas por el cliente. */
+    private void firstHome() {
+        if (apps.isEmpty() || getSharedPreferences("launcher", MODE_PRIVATE).contains("home_order")) return;
+        ArrayList<String> home = new ArrayList<>();
+        if (find(Store.PACKAGE) != null) home.add(Store.PACKAGE);
+        for (App app : apps) {
+            if (home.size() < 8 && !app.system && !home.contains(app.pkg)) home.add(app.pkg);
+        }
+        saveHome(home);
     }
 
     private ArrayList<App> readApps(int iconPx) {
@@ -500,6 +609,8 @@ public final class MainActivity extends Activity {
                 App app = new App();
                 app.pkg = info.activityInfo.packageName;
                 app.label = info.loadLabel(pm).toString();
+                int flags = info.activityInfo.applicationInfo.flags;
+                app.system = (flags & ApplicationInfo.FLAG_SYSTEM) != 0;
                 app.icon = Pictures.icon(getResources(), info.loadIcon(pm), iconPx);
                 app.intent = new Intent(Intent.ACTION_MAIN)
                         .setComponent(new ComponentName(app.pkg, info.activityInfo.name))
@@ -541,7 +652,7 @@ public final class MainActivity extends Activity {
 
     private void allApps() {
         if (apps.isEmpty()) {
-            new AlertDialog.Builder(this).setTitle("Aplicaciones instaladas")
+            new Window(this).setTitle("Aplicaciones instaladas")
                     .setMessage("No se encontraron aplicaciones que se puedan abrir.")
                     .setPositiveButton("Cerrar", null).show();
             return;
@@ -604,7 +715,7 @@ public final class MainActivity extends Activity {
         FrameLayout box = new FrameLayout(this);
         box.addView(grid, new FrameLayout.LayoutParams(MATCH, dp(Math.max(92,
                 Math.min(280, getResources().getConfiguration().screenHeightDp - 130)))));
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Aplicaciones instaladas")
+        AlertDialog dialog = new Window(this).setTitle("Aplicaciones instaladas")
                 .setView(box).setNegativeButton("Cerrar", null).create();
         grid.setOnItemClickListener((parent, v, position, id) -> {
             App app = catalog.get(position);
@@ -617,7 +728,7 @@ public final class MainActivity extends Activity {
                 dialog.dismiss();
                 manage(app);
             } else {
-                new AlertDialog.Builder(this).setTitle(app.label)
+                new Window(this).setTitle(app.label)
                         .setMessage("¿Agregar esta aplicación a tu inicio?")
                         .setPositiveButton("Agregar", (d, which) -> {
                             ArrayList<String> home = savedHome();
@@ -647,7 +758,7 @@ public final class MainActivity extends Activity {
             if (!home.contains(app.pkg)) available.add(app);
         }
         if (available.isEmpty()) {
-            new AlertDialog.Builder(this).setTitle("Agregar aplicación")
+            new Window(this).setTitle("Agregar aplicación")
                     .setMessage(apps.isEmpty() ? "No se encontraron aplicaciones instaladas."
                             : "Todas las aplicaciones disponibles ya están en tu inicio.")
                     .setPositiveButton("Cerrar", null).show();
@@ -655,7 +766,7 @@ public final class MainActivity extends Activity {
         }
         String[] names = new String[available.size()];
         for (int i = 0; i < names.length; i++) names[i] = available.get(i).label;
-        new AlertDialog.Builder(this).setTitle("Agregar aplicación a mi inicio")
+        new Window(this).setTitle("Agregar aplicación a mi inicio")
                 .setItems(names, (d, which) -> {
                     App app = available.get(which);
                     ArrayList<String> current = savedHome();
@@ -671,9 +782,13 @@ public final class MainActivity extends Activity {
 
     /** Menú de una app del inicio (mantener OK). */
     private void manage(App app) {
-        new AlertDialog.Builder(this).setTitle(app.label)
-                .setItems(new String[]{"Mover a la izquierda", "Mover a la derecha", "Quitar del inicio",
-                                "Detener o limpiar esta app"},
+        String[] options = app.system
+                ? new String[]{"Mover a la izquierda", "Mover a la derecha", "Quitar del inicio",
+                        "Detener o limpiar esta app"}
+                : new String[]{"Mover a la izquierda", "Mover a la derecha", "Quitar del inicio",
+                        "Detener o limpiar esta app", "Desinstalar del equipo"};
+        new Window(this).setTitle(app.label)
+                .setItems(options,
                         (d, which) -> {
                             if (which < 2) {
                                 ArrayList<String> home = savedHome();
@@ -689,8 +804,12 @@ public final class MainActivity extends Activity {
                                 // Ahí Android deja "Forzar detención" y "Borrar caché"
                                 safeStart(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                         Uri.fromParts("package", app.pkg, null)));
+                            } else if (which == 4) {
+                                // Android siempre pide confirmar
+                                safeStart(new Intent(Intent.ACTION_DELETE,
+                                        Uri.fromParts("package", app.pkg, null)));
                             } else {
-                                new AlertDialog.Builder(this).setTitle("Quitar acceso")
+                                new Window(this).setTitle("Quitar acceso")
                                         .setMessage("¿Quitar " + app.label
                                                 + " de tu inicio? La aplicación seguirá instalada.")
                                         .setPositiveButton("Quitar", (d2, w) -> {
@@ -709,7 +828,7 @@ public final class MainActivity extends Activity {
     // ---------------------------------------------------------------- ajustes y soporte
 
     private void settings() {
-        new AlertDialog.Builder(this).setTitle("Ajustes")
+        new Window(this).setTitle("Ajustes")
                 .setItems(new String[]{"Rendimiento", "Ajustes del equipo", "Pantalla", "Elegir pantalla de inicio",
                         "Acerca del launcher"}, (d, which) -> {
                     if (which == 0) {
@@ -721,7 +840,7 @@ public final class MainActivity extends Activity {
                     } else if (which == 3) {
                         safeStart(new Intent(Settings.ACTION_HOME_SETTINGS));
                     } else {
-                        new AlertDialog.Builder(this).setTitle("Smartboxconnect 0.2.0")
+                        new Window(this).setTitle("Smartboxconnect 0.3.0")
                                 .setMessage(Build.MANUFACTURER + " " + Build.MODEL
                                         + "\nAndroid " + Build.VERSION.RELEASE)
                                 .setPositiveButton("Cerrar", null).show();
@@ -739,8 +858,20 @@ public final class MainActivity extends Activity {
                 // Se prueba con la siguiente pantalla de ajustes
             }
         }
-        new AlertDialog.Builder(this).setTitle("Ajustes no disponibles")
+        new Window(this).setTitle("Ajustes no disponibles")
                 .setMessage("Este equipo no permite abrir sus ajustes de conexión desde el launcher.")
+                .setPositiveButton("Cerrar", null).show();
+    }
+
+    private void openStore() {
+        App store = find(Store.PACKAGE);
+        if (store != null) {
+            open(store);
+            return;
+        }
+        new Window(this).setTitle("Tienda SBC")
+                .setMessage("La tienda no está instalada en este equipo. Escríbenos por WhatsApp al "
+                        + WHATSAPP + " y te ayudamos.")
                 .setPositiveButton("Cerrar", null).show();
     }
 
@@ -758,6 +889,9 @@ public final class MainActivity extends Activity {
         } else if (store == null) {
             message = "Soy Boxi, tu asistente técnico. Para ayudarte a distancia necesitas la Tienda SBC en este equipo. "
                     + "Escríbenos por WhatsApp al " + WHATSAPP + " y te la instalamos.";
+        } else if (direct == null && Store.version(this) < 19) {
+            message = "Soy Boxi, tu asistente técnico. Tu tienda es antigua y todavía no trae el soporte remoto. "
+                    + "Ábrela, acepta «Actualizar ahora» y después vuelve a pedirme ayuda.";
         } else if (direct == null) {
             message = "Soy Boxi, tu asistente técnico. Abre la tienda, entra a «Soporte técnico» "
                     + "y elige «Soporte remoto: te ayudamos en tu TV».";
@@ -765,7 +899,7 @@ public final class MainActivity extends Activity {
             message = "Soy Boxi, tu asistente técnico. Presiona «Pedir ayuda» y sigue los pasos: "
                     + "te aparecerá un código para dictárselo al técnico.";
         }
-        AlertDialog.Builder builder = new AlertDialog.Builder(this).setTitle("Soporte Smartboxconnect")
+        AlertDialog.Builder builder = new Window(this).setTitle("Soporte Smartboxconnect")
                 .setMessage(message)
                 .setNegativeButton("Cerrar", null);
         if (Build.VERSION.SDK_INT >= 24 && store != null) {
@@ -833,7 +967,7 @@ public final class MainActivity extends Activity {
         StatFs storage = Turbo.storage();
         boolean auto = Turbo.auto(this);
         boolean fast = Turbo.fastAnimations(this);
-        new AlertDialog.Builder(this)
+        new Window(this)
                 .setTitle("Rendimiento · " + Turbo.size(memory.availMem) + " libres de "
                         + Turbo.size(memory.totalMem))
                 .setItems(new String[]{
@@ -864,7 +998,7 @@ public final class MainActivity extends Activity {
             performance();
             return;
         }
-        new AlertDialog.Builder(this).setTitle("Animaciones del equipo")
+        new Window(this).setTitle("Animaciones del equipo")
                 .setMessage("Con las animaciones en 0,5x todo el equipo responde más rápido. "
                         + "Android pide que lo active el técnico, una sola vez por ADB:\n\n"
                         + "adb shell pm grant " + getPackageName()
@@ -884,7 +1018,7 @@ public final class MainActivity extends Activity {
             startActivity(intent);
             overridePendingTransition(0, 0);
         } catch (ActivityNotFoundException | SecurityException e) {
-            new AlertDialog.Builder(this).setTitle("No se pudo abrir")
+            new Window(this).setTitle("No se pudo abrir")
                     .setMessage("Este equipo no permite abrir esa opción o la aplicación ya no está disponible.")
                     .setPositiveButton("Cerrar", null).show();
         }

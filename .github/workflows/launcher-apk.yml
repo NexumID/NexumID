@@ -10,6 +10,7 @@ on:
     paths:
       - 'launcher-app/**'
       - '.github/workflows/launcher-apk.yml'
+      - '.github/pruebas-launcher/**'
 
 permissions:
   contents: write
@@ -63,3 +64,34 @@ jobs:
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "${{ github.sha }}" --prerelease \
             --title "Launcher SBC de prueba" --notes "Prueba interna. No es para clientes."
           gh release upload "$TAG" out/SBC-Launcher-Prueba.apk --clobber
+
+  # Lo recorre en un TV Box virtual y guarda fotos de cada pantalla
+  probar:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [24, 29]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      - uses: actions/download-artifact@v4
+        with:
+          name: SBC-Launcher
+          path: out
+      - name: Permitir virtualización
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Recorrer el launcher
+        run: .github/pruebas-launcher/probar.sh ${{ matrix.api }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos-${{ matrix.api }}
+          path: fotos-${{ matrix.api }}
