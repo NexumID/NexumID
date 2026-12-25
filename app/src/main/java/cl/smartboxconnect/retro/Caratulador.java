@@ -11,28 +11,29 @@ import java.util.concurrent.*;
 final class Caratulador {
     private final Biblioteca bib; private final Runnable listo; private final ExecutorService hilo = Executors.newFixedThreadPool(2); private final Set<String> vistas = Collections.synchronizedSet(new HashSet<String>());
     private final LruCache<String, Bitmap> cache = new LruCache<String, Bitmap>((int) Math.min(20L << 20, Runtime.getRuntime().maxMemory() / 8)) { @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); } };
-    volatile boolean publica = true;
+    volatile boolean publica = true; private final Map<String, Long> pausas = new ConcurrentHashMap<>();
     Caratulador(Biblioteca b, Runnable listo) { bib = b; this.listo = listo; }
 
     Bitmap obtener(final Juego j) {
         Bitmap b = cache.get(j.id); if (b != null) return b;
+        Long p = pausas.get(j.id); if (p != null && android.os.SystemClock.uptimeMillis() < p) return null;
         if (vistas.add(j.id)) try { hilo.execute(new Runnable() { @Override public void run() { buscar(j); } }); } catch (RejectedExecutionException ignored) { }
         return null;
     }
-    void reiniciar() { vistas.clear(); }
+    void reiniciar() { vistas.clear(); pausas.clear(); }
     void cerrar() { hilo.shutdownNow(); }
 
     private void buscar(Juego j) {
-        File f = bib.caratulaLocal(j), no = new File(f.getPath() + (publica ? ".no" : ".nopropia")); Bitmap b = f.isFile() ? abrir(f) : null;
+        File f = bib.caratulaLocal(j), no = new File(f.getPath() + (publica ? ".sin2" : ".sinpropia2")); Bitmap b = f.isFile() ? abrir(f) : null;
         if (b == null && System.currentTimeMillis() - no.lastModified() > 7L * 86400000) {
             boolean red = true;
             for (String u : Caratulas.enlaces(j, publica)) try {
                 byte[] d = Red.bytes(u, 4 << 20); File t = new File(f.getPath() + ".tmp"); try (FileOutputStream o = new FileOutputStream(t)) { o.write(d); }
                 b = abrir(t); t.delete(); if (b == null) continue;
                 try (FileOutputStream o = new FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.JPEG, 88, o); } break; // se guarda ya reducida
-            } catch (FileNotFoundException e) { /* probar la siguiente */ } catch (IOException e) { red = false; break; }
+            } catch (FileNotFoundException e) { /* probar la siguiente */ } catch (IOException e) { red = false; /* el respaldo puede responder */ }
             if (b == null && red) try { new FileOutputStream(no).close(); } catch (IOException ignored) { }
-            if (!red) { return; }
+            if (b == null && !red) { pausas.put(j.id, android.os.SystemClock.uptimeMillis() + 45000); vistas.remove(j.id); return; } // sin conexión: reintenta luego
         }
         if (b != null) { cache.put(j.id, b); vistas.remove(j.id); listo.run(); }
     }

@@ -28,6 +28,9 @@ public class PruebaRed {
             Catalogo c = Catalogo.leer(cat[0], "https://raw.githubusercontent.com/yo/r/main/"); ok(c.juegos.size() == 1 && c.juegos.get(0).titulo.equals("Mi juego ñ"), "la app lee lo que publica el panel"); p.publicar(rom, "Juego uno.sfc", "Mi juego 2", "Obra propia", null, null); ok(p.juegos().size() == 1 && activos.size() == 1, "reemplaza sin duplicar"); p.quitar(c.juegos.get(0).url); ok(p.juegos().isEmpty(), "quita");
             ok(Publicador.impedimento("mslug.zip", "Homebrew libre") != null && Publicador.impedimento("neogeo.zip", Publicador.TITULAR) != null && Publicador.impedimento("a.sfc", "Obra propia") == null, "bloqueos"); try { new Publicador("yo/r", "malo").juegos(); ok(false, "token"); } catch (IOException e) { ok(e.getMessage().contains("token"), "token malo"); }
         } finally { s.stop(0); Red.servidorDePrueba = null; }
+        String[][] c = {{"Chrono Trigger (ESP-USA)", "Chrono Trigger (USA)"}, {"Demon's Crest [Esp]", "Demon's Crest (USA)"}, {"dragon ball z - super saiya densetsu [Esp]", "Dragon Ball Z - Super Saiya Densetsu (Japan)"}, {"Earthbound (S) [!]", "EarthBound (USA)"}, {"E.V.O. Search for Eden [ESP 60] (RPG) v1", "E.V.O. - Search for Eden (USA)"}, {"Donkey Kong Country (USA) (Rev 2) ESP", "Donkey Kong Country (USA)"}, {"Final Fight III (U)", "Final Fight 3 (USA)"}, {"Demon's Crest (Europe)", "Demon's Crest (Europe)"}, {"Mi homebrew inventado xyz", null}, {"Super Mario World 7", null}};
+        for (String[] x : c) { String q = Caratulas.snes(x[0]); System.out.println(x[0] + " -> " + q); ok(x[1] == null ? q == null : q != null && q.startsWith("Named_Boxarts/" + x[1].replaceFirst("\\)$", "")), "carátula " + x[0] + " = " + q); }
+        ok("Named_Boxarts/Metal Slug - Super Vehicle-001".equals(Caratulas.arcade("mslug")) && Caratulas.arcade("dino").contains("Cadillacs and Dinosaurs"), "carátulas arcade");
         System.out.println("red y publicación correctas");
     }
 }
