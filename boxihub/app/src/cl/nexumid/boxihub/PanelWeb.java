@@ -101,7 +101,7 @@ public class PanelWeb extends Activity {
                 archivos = cb;
                 String[] a = p.getAcceptTypes();
                 Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType(a.length > 0 && a[0].startsWith("image") ? "image/*" : "*/*")
+                    .setType(a.length > 0 && a[0].startsWith("image") ? "image/*" : a.length > 0 && a[0].startsWith("video") ? "video/*" : "*/*")
                     .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
                 try { startActivityForResult(i, ARCHIVO); } catch (Exception e) { archivos = null; return false; }
                 return true;
