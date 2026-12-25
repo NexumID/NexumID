@@ -19,12 +19,12 @@ jobs:
           [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
       - name: Preparar firma
         env: { LLAVE: '${{ secrets.SBC_KEYSTORE_BASE64 }}' }
-        run: if [ -n "$LLAVE" ]; then echo "$LLAVE" | base64 -d > "$RUNNER_TEMP/sbc.jks"; echo "SBC_KEYSTORE=$RUNNER_TEMP/sbc.jks" >> "$GITHUB_ENV"; fi
+        run: if [ -n "$LLAVE" ]; then echo "$LLAVE" | base64 -d > "$RUNNER_TEMP/sbc.jks"; echo "SBC_KEYSTORE=$RUNNER_TEMP/sbc.jks" >> "$GITHUB_ENV"; else echo "SBC_KEYSTORE=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"; fi
       - name: Compilar
         env:
-          SBC_KEYSTORE_PASS: ${{ secrets.SBC_KEYSTORE_PASS }}
-          SBC_KEY_ALIAS: ${{ secrets.SBC_KEY_ALIAS }}
-          SBC_KEY_PASS: ${{ secrets.SBC_KEY_PASS }}
+          SBC_KEYSTORE_PASS: ${{ secrets.SBC_KEYSTORE_PASS || 'android' }}
+          SBC_KEY_ALIAS: ${{ secrets.SBC_KEY_ALIAS || 'androiddebugkey' }}
+          SBC_KEY_PASS: ${{ secrets.SBC_KEY_PASS || 'android' }}
         run: sh ./gradlew --no-daemon :app:assembleRelease :panel:assembleRelease
       - name: Reunir APK
         run: mkdir salida && cp app/build/outputs/apk/release/*.apk salida/SmartBoxRetro-4.1.0.apk && cp panel/build/outputs/apk/release/*.apk salida/PanelSBCRetro-2.0.1.apk
