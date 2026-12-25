@@ -1,6 +1,6 @@
 {
   "tienda": "Smart Box Connect",
-  "actualizado": "2026-12-23",
+  "actualizado": "2026-12-25",
   "apps": [
     {
       "id": "sbc-tienda",
@@ -146,13 +146,14 @@
       "plataforma": "todas",
       "paquete": "com.nexumid.iptv.sbc",
       "destacada": true,
-      "actualizado": "2026-12-18",
+      "actualizado": "2026-12-25",
       "versionCode": 27,
       "archivo": "NexumID-IPTV-SBC.apk",
       "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/NexumID-IPTV-SBC.apk?v=0de359aadba1",
       "tamano": "7.9 MB",
       "sha256": "0de359aadba1cda0fb3f59320f5d826612ce1418b3f89ace75259903c72005bd",
-      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/nexumid-iptv-sbc.png?v=1797506710516"
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/nexumid-iptv-sbc.png?v=1797506710516",
+      "oculta": true
     },
     {
       "id": "xuper",
