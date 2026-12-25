@@ -86,10 +86,28 @@ k HOME; adb shell settings put global auto_time 0
 for f in 1210:navidad 1231:anio-nuevo 0120:verano 0212:san-valentin 0510:normal 0918:fiestas-patrias 1030:halloween; do
   y=2027; adb shell "su 0 date ${f%%:*}1200$y.00" >/dev/null; adb shell su 0 am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1; foto "30-fondo-${f#*:}" 3
 done
-# Botón Actualizar: debe abrir la tienda. Después, sin versión nueva en el catálogo real, el aviso no debe salir
-adb install -r tienda.apk; sleep 3; k HOME DPAD_DOWN DPAD_CENTER; foto 40-actualizar; k DPAD_CENTER; foto 41-abre-tienda 4
+# Con el catálogo real y sin versión nueva, el aviso no debe salir
 adb install -r out/SBC-Launcher.apk; adb shell pm clear $P >/dev/null; adb shell am start -W -n $A >/dev/null; sleep 12; k BACK; foto 42-version-oficial 4
 adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$P >/dev/null; foto 65-icono 3
+# Actualizarse a sí mismo: aviso → Actualizar → permiso → confirmar en Android → sigue el mismo inicio
+adb shell "su 0 date $(date -u +%m%d%H%M%Y.%S)" >/dev/null; adb shell settings put secure install_non_market_apps 1
+adb install -r out/SBC-Launcher-Test.apk; adb shell am force-stop $P; adb push l.xml /data/local/tmp/l.xml >/dev/null
+adb shell "su 0 cp /data/local/tmp/l.xml $D; su 0 chown $U:$U $D; su 0 chmod 660 $D; su 0 restorecon $D"
+ver() { adb shell dumpsys package $P | grep -m1 -o 'versionCode=[0-9]*'; }
+# Toca un botón por su texto, como haría una persona
+toca() { for _ in 1 2 3 4 5 6 7 8; do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
+  b=$(adb exec-out cat /sdcard/u.xml | tr '>' '\n' | grep -iE "text=\"($1)\"" | grep -oE 'bounds="[^"]*"' | tail -1 | grep -oE '[0-9]+' | tr '\n' ' ')
+  if [ -n "$b" ]; then set -- "$1" $b; adb shell input tap $((($2+$4)/2)) $((($3+$5)/2)); return 0; fi; sleep 2; done; echo "no apareció: $1"; return 1; }
+echo "antes: $(ver)"; k HOME; sleep 14; foto 70-aviso-abierto 1; espera "El aviso se abre solo" "$(adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml)" 'para instalar la 9.9.9'
+toca "actualizar"; sleep 2
+if [ "$API" -ge 26 ]; then foto 71-permiso 1; toca "dar permiso"; foto 72-pantalla-permiso 3; adb shell appops set $P REQUEST_INSTALL_PACKAGES allow; k HOME; sleep 2
+  k DPAD_DOWN DPAD_DOWN; echo "foco: $(foco)"; k DPAD_CENTER; sleep 1; foto 73-aviso-otra-vez 1; toca "actualizar"; fi
+sleep 1; foto 74-descargando 0; foto 75-confirmar 8
+toca "update|install"; sleep 12; foto 76-actualizado 3; echo "después: $(ver)"
+espera "Se actualizó solo" "$(ver)" 'versionCode=9999'
+[ "$API" -ge 29 ] || toca "done|open" >/dev/null
+sleep 2; espera "Sigue siendo la pantalla de inicio" "$(k HOME; sleep 4; adb shell dumpsys window | grep mCurrentFocus)" "$P"
+espera "y conserva las apps" "$(orden)" 'tienda,com.fantasma.borrada,com.android.chrome'; foto 77-inicio-final 2
 adb logcat -d > "$OUT/registro.txt"
 grep -E "FATAL EXCEPTION|ANR in" -A12 "$OUT/registro.txt" | grep -A12 -E "smartboxconnect|FATAL" | head -40
 if grep -A3 "FATAL EXCEPTION" "$OUT/registro.txt" | grep -q "$P"; then echo "::error::El launcher se cerró"; exit 1; fi

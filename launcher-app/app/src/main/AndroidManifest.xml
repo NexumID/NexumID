@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Avisar "Sin internet" -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Actualizar el propio launcher desde el aviso (Android pide confirmar) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Desinstalar una app desde su menú (Android pide confirmar) -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Opcional: acelerar las animaciones del equipo. Solo funciona si el técnico lo da por ADB -->

@@ -11,6 +11,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
@@ -173,6 +174,7 @@ public final class MainActivity extends Activity {
     private TextView newsText;
     private ArrayList<News.Item> news = new ArrayList<>();
     private boolean refreshing;
+    private boolean updating;
     private View firstTile;
 
     private final SimpleDateFormat hour = new SimpleDateFormat("HH:mm", new Locale("es", "CL"));
@@ -200,6 +202,25 @@ public final class MainActivity extends Activity {
     };
     private final Runnable reload = this::loadApps;
 
+    /** Respuesta de Android al actualizar el propio launcher. */
+    private final BroadcastReceiver installReceiver = new BroadcastReceiver() {
+        @Override
+        @SuppressWarnings("deprecation")
+        public void onReceive(Context context, Intent intent) {
+            int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                if (confirm != null) safeStart(confirm);
+            } else if (status == PackageInstaller.STATUS_FAILURE_ABORTED) {
+                toast("No se actualizó. Puedes hacerlo cuando quieras desde el aviso.");
+            } else if (status != PackageInstaller.STATUS_SUCCESS) {
+                android.util.Log.w("SBC", "Actualización: " + status + " "
+                        + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+                updateFailed();
+            }
+        }
+    };
+
     // ---------------------------------------------------------------- ciclo de vida
 
     @Override
@@ -211,6 +232,12 @@ public final class MainActivity extends Activity {
         changes.addAction(Intent.ACTION_PACKAGE_CHANGED);
         changes.addDataScheme("package");
         registerReceiver(packageReceiver, changes);
+        IntentFilter install = new IntentFilter(Updater.ACTION);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(installReceiver, install, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(installReceiver, install);
+        }
         loadApps();
     }
 
@@ -250,6 +277,7 @@ public final class MainActivity extends Activity {
         closeWindows();
         spot.show(null);
         unregisterReceiver(packageReceiver);
+        unregisterReceiver(installReceiver);
         worker.shutdown();
         super.onDestroy();
     }
@@ -1414,6 +1442,63 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** Actualiza aquí mismo; la tienda queda de respaldo. */
+    private void updateLauncher() {
+        if (News.updateUrl(this) == null) {
+            openStore();
+            return;
+        }
+        if (updating) return;
+        if (!Updater.allowed(this)) {
+            new Window(this).setTitle("Falta un permiso, solo esta vez")
+                    .setMessage("En la pantalla que se abre, activa «Smartboxconnect» o «Permitir de esta fuente». "
+                            + "Después vuelve con Inicio y presiona Actualizar otra vez.")
+                    .setPositiveButton("Dar permiso", (d, which) -> {
+                        try {
+                            startActivity(Updater.permission(this));
+                        } catch (ActivityNotFoundException | SecurityException e) {
+                            openStore(); // hay TV Box sin esa pantalla
+                        }
+                    })
+                    .setNegativeButton("Usar la tienda", (d, which) -> openStore()).show();
+            return;
+        }
+        updating = true;
+        AlertDialog window = new Window(this).setTitle("Actualizando el launcher")
+                .setMessage("Descargando…").setCancelable(false).show();
+        Context context = getApplicationContext();
+        new Thread(() -> {
+            String error = null;
+            try {
+                java.io.File file = Updater.download(context, percent -> handler.post(() -> {
+                    if (window.isShowing()) window.setMessage("Descargando… " + percent + " %");
+                }));
+                handler.post(() -> {
+                    if (window.isShowing()) window.setMessage("Android te pedirá confirmar.");
+                });
+                Updater.install(context, file);
+            } catch (java.io.IOException | RuntimeException e) {
+                error = String.valueOf(e);
+                android.util.Log.w("SBC", "Actualización: " + e);
+            }
+            boolean failed = error != null;
+            handler.post(() -> {
+                updating = false;
+                if (isDestroyed()) return;
+                if (window.isShowing()) window.dismiss();
+                if (failed) updateFailed();
+            });
+        }, "actualizar").start();
+    }
+
+    private void updateFailed() {
+        new Window(this).setTitle("No se pudo actualizar")
+                .setMessage("Revisa tu internet y prueba de nuevo. También puedes hacerlo desde la tienda.")
+                .setPositiveButton("Reintentar", (d, which) -> updateLauncher())
+                .setNeutralButton("Abrir la tienda", (d, which) -> openStore())
+                .setNegativeButton("Cerrar", null).show();
+    }
+
     private void openNews(int index) {
         if (index >= news.size()) return;
         News.Item item = news.get(index);
@@ -1422,7 +1507,7 @@ public final class MainActivity extends Activity {
                 .setMessage(item.text.isEmpty() ? item.title : item.text)
                 .setNegativeButton("Cerrar", null);
         if ("tienda".equals(item.action)) window.setPositiveButton("Abrir la tienda", (d, which) -> openStore());
-        if ("actualizar".equals(item.action)) window.setPositiveButton("Actualizar", (d, which) -> openStore());
+        if ("actualizar".equals(item.action)) window.setPositiveButton("Actualizar", (d, which) -> updateLauncher());
         if ("soporte".equals(item.action)) window.setPositiveButton("Pedir ayuda", (d, which) -> support());
         if (news.size() > 1) {
             window.setNeutralButton("Siguiente", (d, which) -> openNews((index + 1) % news.size()));

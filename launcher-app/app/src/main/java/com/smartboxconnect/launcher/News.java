@@ -114,8 +114,8 @@ final class News {
         Item item = new Item();
         item.id = "version-" + code;
         item.title = "Hay una actualización del launcher";
-        item.text = (news.isEmpty() ? "" : news + "\n\n") + "Abre la tienda, busca «Launcher" + (version.isEmpty() ? "" : " " + version)
-                + "» y presiona Actualizar. Tu inicio queda igual.";
+        item.text = (news.isEmpty() ? "" : news + "\n\n") + "Presiona Actualizar" + (version.isEmpty() ? "" : " para instalar la " + version)
+                + ". Tu inicio queda igual.";
         item.action = "actualizar";
         item.important = true;
         return item;
@@ -129,21 +129,30 @@ final class News {
             int code = 0;
             String version = "";
             String news = "";
+            String url = "";
             for (int i = 0; apps != null && i < apps.length(); i++) {
                 JSONObject app = apps.optJSONObject(i);
                 if (app == null || app.optBoolean("oculta") || !c.getPackageName().equals(app.optString("paquete"))) continue;
                 code = app.optInt("versionCode");
                 version = cut(app.optString("version"), 20);
                 news = cut(app.optString("novedades"), 300);
+                url = app.optString("url");
             }
-            if (code == prefs(c).getInt("nueva", 0)) return false;
+            if (code == prefs(c).getInt("nueva", 0) && url.equals(prefs(c).getString("nueva_url", ""))) return false;
             prefs(c).edit().putInt("nueva", code).putString("nueva_version", version)
-                    .putString("nueva_novedades", news).apply();
+                    .putString("nueva_novedades", news).putString("nueva_url", url).apply();
             return true;
         } catch (IOException | JSONException e) {
             android.util.Log.w("SBC", "Sin novedades: " + e);
             return false;
         }
+    }
+
+    /** Solo se acepta desde el repositorio propio; si no, se actualiza por la tienda. */
+    static String updateUrl(Context c) {
+        String url = prefs(c).getString("nueva_url", "");
+        return url.startsWith("https://raw.githubusercontent.com/NexumID/NexumID/")
+                || url.startsWith("https://github.com/NexumID/NexumID/releases/download/") ? url : null;
     }
 
     private static String cut(String value, int max) {
@@ -253,7 +262,8 @@ final class News {
         // Un equipo casi lleno se pone lento: ahí no se baja nada
         if (c.getFilesDir().getUsableSpace() < 150L * 1024 * 1024) return false;
         try {
-            download(c, BASE + "launcher/espacio/" + name, spaceFile(c, name), 20L * 1024 * 1024, name.endsWith(".mp4"));
+            download(c, BASE + "launcher/espacio/" + name, spaceFile(c, name), 20L * 1024 * 1024,
+                    name.endsWith(".mp4") ? VIDEO : IMAGE, null);
             return true;
         } catch (IOException e) {
             android.util.Log.w("SBC", "No bajó el espacio: " + e);
@@ -261,8 +271,12 @@ final class News {
         }
     }
 
+    static final int IMAGE = 0;
+    static final int VIDEO = 1;
+    static final int APK = 2;
+
     /** Va directo al disco: un video no cabe en la memoria de un equipo de 1 GB. */
-    private static void download(Context c, String url, File file, long max, boolean video) throws IOException {
+    static void download(Context c, String url, File file, long max, int kind, Updater.Progress progress) throws IOException {
         HttpURLConnection http = (HttpURLConnection) new URL(url).openConnection();
         Roots.apply(c, http);
         http.setConnectTimeout(10000);
@@ -273,6 +287,8 @@ final class News {
         try {
             if (http.getResponseCode() != 200) throw new IOException("HTTP " + http.getResponseCode());
             long total = 0;
+            long expected = http.getContentLength();
+            int percent = -1;
             byte[] head = new byte[8];
             try (InputStream in = http.getInputStream(); OutputStream out = new FileOutputStream(temp)) {
                 byte[] buffer = new byte[32768];
@@ -282,11 +298,14 @@ final class News {
                     out.write(buffer, 0, n);
                     total += n;
                     if (total > max) throw new IOException("Demasiado grande");
+                    if (progress != null && expected > 0 && total * 100 / expected != percent) {
+                        percent = (int) (total * 100 / expected);
+                        progress.at(percent);
+                    }
                 }
             }
-            long expected = http.getContentLength();
             if (expected > 0 && expected != total) throw new IOException("Descarga cortada");
-            boolean good = video ? head[4] == 'f' && head[5] == 't' && head[6] == 'y' && head[7] == 'p'
+            boolean good = kind == APK ? head[0] == 'P' && head[1] == 'K' : kind == VIDEO ? head[4] == 'f' && head[5] == 't' && head[6] == 'y' && head[7] == 'p'
                     : (head[0] & 255) == 255 && (head[1] & 255) == 0xD8;
             if (!good || !temp.renameTo(file)) throw new IOException("Archivo inválido");
         } finally {
