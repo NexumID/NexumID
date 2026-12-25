@@ -6,7 +6,10 @@ def sh(c,t=90):
     try:return subprocess.run(['adb','shell',c],capture_output=True,text=True,errors='replace',timeout=t).stdout.strip()
     except subprocess.TimeoutExpired:return ''
 tecla=lambda k:sh('input keyevent '+k)
-disp=lambda:int(re.search(r'MemAvailable:\s+(\d+)',sh('cat /proc/meminfo'))[1])//1024
+def disp():
+    d={k:int(v) for k,v in re.findall(r'(\w+):\s+(\d+)',sh('cat /proc/meminfo'))}
+    # Los núcleos antiguos (Android 7) no informan MemAvailable: se aproxima con libre + caché
+    return d.get('MemAvailable',d['MemFree']+d.get('Cached',0)-d.get('Shmem',0))//1024
 def arriba():return sh("dumpsys activity activities | grep -m1 -E 'mResumedActivity|ResumedActivity'")
 def dibujada(paq,seg=60):
     """Tiempo que informa Android desde que se pide la app hasta que se ve."""
