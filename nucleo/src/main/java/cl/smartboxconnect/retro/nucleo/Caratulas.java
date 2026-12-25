@@ -27,12 +27,21 @@ public final class Caratulas {
         if (mame == null) { mame = new HashMap<>(); for (String[] c : filas("/caratulas-mame.tsv")) mame.put(c[0], c[1]); }
         return mame.get(set.toLowerCase(Locale.ROOT));
     }
-    static synchronized String snes(String archivo) {
+    private static void cargarSnes() {
         if (snes == null) {
             snes = new HashMap<>();
             for (String[] c : filas("/caratulas-snes.tsv")) { Entrada e = new Entrada(); e.tipo = c[0].equals("B") ? "Named_Boxarts/" : "Named_Titles/"; e.nombre = c[1]; e.archivo = c.length > 2 && !c[2].isEmpty() ? c[2] : c[1]; String k = clave(c[1]); List<Entrada> l = snes.get(k); if (l == null) snes.put(k, l = new ArrayList<>()); l.add(e); }
         }
-        String k = clave(archivo); if (k.isEmpty()) return null; List<Entrada> l = snes.get(k); if (l == null) l = parecido(k); if (l == null) return null;
+    }
+    private static String comercial(List<Entrada> l) { if (l != null) for (Entrada e : l) if (!e.nombre.matches(".*\\((Aftermarket|Homebrew|PD|Demo|Program|Unl|Pirate)\\b.*")) return e.nombre.replaceAll("\\s*\\(.*", ""); return null; }
+    static synchronized String tituloComercial(String archivo) { cargarSnes(); String k = clave(archivo); if (k.isEmpty()) return null; List<Entrada> l = snes.get(k); return comercial(l != null ? l : parecido(k)); }
+    /** El título interno tiene 21 letras como máximo, así que puede venir cortado. */
+    static synchronized String tituloInterno(String t) {
+        cargarSnes(); String k = clave(t); if (k.replace(" ", "").length() < 4) return null; String r = comercial(snes.get(k)); if (r != null || t.length() < 20) return r; String j = k.replace(" ", "");
+        for (java.util.Map.Entry<String, List<Entrada>> e : snes.entrySet()) if (e.getKey().replace(" ", "").startsWith(j) && (r = comercial(e.getValue())) != null) return r; return null;
+    }
+    static synchronized String snes(String archivo) {
+        cargarSnes(); String k = clave(archivo); if (k.isEmpty()) return null; List<Entrada> l = snes.get(k); if (l == null) l = parecido(k); if (l == null) return null;
         Entrada mejor = null; int nota = Integer.MAX_VALUE; for (Entrada e : l) { int n = nota(e.nombre, archivo); if (n < nota) { nota = n; mejor = e; } } return mejor.tipo + mejor.archivo;
     }
     private static int nota(String n, String archivo) {

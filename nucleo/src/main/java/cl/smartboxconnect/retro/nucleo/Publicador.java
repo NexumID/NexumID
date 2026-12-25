@@ -17,37 +17,45 @@ public final class Publicador {
         if (token.trim().isEmpty()) throw new IllegalArgumentException("Falta el token de GitHub");
         this.repo = repo; this.token = token.trim();
     }
-    /** Razón por la que un archivo no se puede publicar, o null si está bien. */
-    public static String impedimento(String archivo, String licencia) {
+    /** Razón por la que un archivo no se puede publicar, o null si está bien. Revisa nombre y contenido. */
+    public static String impedimento(String archivo, String licencia, File rom) throws IOException {
         String b = Catalogo.sinExtension(archivo.toLowerCase(Locale.ROOT));
         if (ArcadeDb.esBios(b)) return "Las BIOS no se publican: cada usuario carga la suya";
         if (!Arrays.asList(LICENCIAS).contains(licencia)) return "Elige la licencia del juego";
         ArcadeDb.Set a = archivo.toLowerCase(Locale.ROOT).endsWith(".zip") ? ArcadeDb.buscar(b) : null;
-        if (a != null && !TITULAR.equals(licencia)) return a.titulo() + " es un juego comercial: necesitas licencia escrita de " + a.fabricante;
-        if (a == null && !Catalogo.esSnes(archivo)) return "Archivo no compatible: usa SFC, SMC o un ROMset arcade";
-        return null;
+        if (a != null) return a.titulo() + " es un juego comercial de " + a.fabricante;
+        if (!Catalogo.esSnes(archivo)) return "Archivo no compatible: usa SFC o SMC";
+        String c = Comerciales.snes(archivo, rom); return c == null ? null : c + " es un juego comercial";
     }
-    /** Publica o reemplaza un juego. La carátula puede ser null. */
-    public void publicar(File rom, String nombre, String titulo, String licencia, File caratula, Red.Avance av) throws IOException {
-        String no = impedimento(nombre, licencia); if (no != null) throw new IOException(no);
-        ArcadeDb.Set a = nombre.toLowerCase(Locale.ROOT).endsWith(".zip") ? ArcadeDb.buscar(Catalogo.sinExtension(nombre)) : null;
-        String limpio = nombre.replaceAll("[^A-Za-z0-9._()-]", ".");
-        long rel = release(); String url = subir(rel, limpio, rom, av), car = "";
-        if (caratula != null) car = subir(rel, "caratula-" + Catalogo.sinExtension(limpio) + ".png", caratula, null);
-        final Map<String, Object> g = new LinkedHashMap<>();
-        g.put("name", titulo.isEmpty() ? (a != null ? a.titulo() : Catalogo.sinExtension(nombre)) : titulo);
-        g.put("system", a != null ? a.sistema.id : "snes"); g.put("rom", url); if (!car.isEmpty()) g.put("cover", car);
-        g.put("size", rom.length()); g.put("sha256", Red.sha256(rom)); g.put("license", licencia); cambiar(url, g);
+    private long rel = -1; private final Map<String, Long> activos = new HashMap<>();
+    private void abrir() throws IOException {
+        if (rel >= 0) return; activos.clear(); long r0 = release();
+        for (int pag = 1; pag < 20; pag++) {
+            Respuesta r = pedir("GET", API + "/repos/" + repo + "/releases/" + r0 + "/assets?per_page=100&page=" + pag, null, null, null); r.exigir("revisar los archivos"); List<Object> l = Json.list(Json.parse(r.texto));
+            for (Object o : l) activos.put(Json.text(Json.obj(o), "name"), Json.num(Json.obj(o), "id")); if (l.size() < 100) break;
+        }
+        rel = r0;
     }
-    public void quitar(String url) throws IOException { cambiar(url, null); }
+    /** Sube los archivos de un juego y devuelve su ficha, que se agrega después con agregar(). */
+    public Map<String, Object> subirJuego(File rom, String nombre, String titulo, String licencia, File caratula, Red.Avance av) throws IOException {
+        String no = impedimento(nombre, licencia, rom); if (no != null) throw new IllegalArgumentException(no); abrir();
+        String limpio = nombre.replaceAll("[^A-Za-z0-9._()-]", "."), url = subir(limpio, rom, av), car = caratula == null ? "" : subir("caratula-" + Catalogo.sinExtension(limpio) + ".png", caratula, null);
+        Map<String, Object> g = new LinkedHashMap<>(); g.put("name", titulo.isEmpty() ? Catalogo.sinExtension(nombre) : titulo); g.put("system", "snes"); g.put("rom", url); if (!car.isEmpty()) g.put("cover", car);
+        g.put("size", rom.length()); g.put("sha256", Red.sha256(rom)); g.put("license", licencia); return g;
+    }
+    /** Agrega varias fichas con un solo cambio en el catálogo. */
+    public void agregar(List<Map<String, Object>> fichas) throws IOException { if (!fichas.isEmpty()) cambiar(null, fichas); }
+    public void publicar(File rom, String nombre, String titulo, String licencia, File caratula, Red.Avance av) throws IOException { agregar(Collections.singletonList(subirJuego(rom, nombre, titulo, licencia, caratula, av))); }
+    public void quitar(String url) throws IOException { cambiar(url, Collections.<Map<String, Object>>emptyList()); }
     public List<Object> juegos() throws IOException { return Json.list(leerCatalogo()[0] == null ? null : Json.obj(leerCatalogo()[0]).get("games")); }
 
-    private void cambiar(String url, Map<String, Object> nuevo) throws IOException {
+    private void cambiar(String quitar, List<Map<String, Object>> nuevos) throws IOException {
         for (int intento = 0; ; intento++) {
             Object[] c = leerCatalogo(); Map<String, Object> raiz = new LinkedHashMap<>(); raiz.put("version", 1L); if (c[0] != null) raiz.putAll(Json.obj(c[0]));
-            List<Object> l = new ArrayList<>(); for (Object o : Json.list(raiz.get("games"))) if (!url.equals(Json.text(Json.obj(o), "rom"))) l.add(o);
-            if (nuevo != null) l.add(nuevo); raiz.put("games", l);
-            Map<String, Object> p = new LinkedHashMap<>(); p.put("message", nuevo == null ? "Quita un juego del catálogo" : "Publica " + nuevo.get("name"));
+            Set<String> fuera = new HashSet<>(); if (quitar != null) fuera.add(quitar); for (Map<String, Object> n : nuevos) fuera.add(String.valueOf(n.get("rom")));
+            List<Object> l = new ArrayList<>(); for (Object o : Json.list(raiz.get("games"))) if (!fuera.contains(Json.text(Json.obj(o), "rom"))) l.add(o);
+            l.addAll(nuevos); raiz.put("games", l);
+            Map<String, Object> p = new LinkedHashMap<>(); p.put("message", nuevos.isEmpty() ? "Quita un juego del catálogo" : nuevos.size() == 1 ? "Publica " + nuevos.get(0).get("name") : "Publica " + nuevos.size() + " juegos");
             p.put("content", base64(Json.write(raiz).getBytes(StandardCharsets.UTF_8))); if (c[1] != null) p.put("sha", c[1]);
             Respuesta r = pedir("PUT", API + "/repos/" + repo + "/contents/" + ARCHIVO, Json.write(p).getBytes(StandardCharsets.UTF_8), null, null);
             if (r.codigo == 409 && intento < 2) continue; // otro cambio entró a la vez: releer y repetir
@@ -67,16 +75,11 @@ public final class Publicador {
         }
         r.exigir("abrir la publicación"); return Json.num(Json.obj(Json.parse(r.texto)), "id");
     }
-    private String subir(long rel, String nombre, File f, Red.Avance av) throws IOException {
-        for (int pag = 1; pag < 20; pag++) {
-            Respuesta r = pedir("GET", API + "/repos/" + repo + "/releases/" + rel + "/assets?per_page=100&page=" + pag, null, null, null); r.exigir("revisar los archivos");
-            List<Object> l = Json.list(Json.parse(r.texto));
-            for (Object o : l) if (nombre.equals(Json.text(Json.obj(o), "name")))
-                pedir("DELETE", API + "/repos/" + repo + "/releases/assets/" + Json.num(Json.obj(o), "id"), null, null, null).exigir("reemplazar el archivo");
-            if (l.size() < 100) break;
-        }
+    private String subir(String nombre, File f, Red.Avance av) throws IOException {
+        Long viejo = activos.remove(nombre); if (viejo != null) { Respuesta b = pedir("DELETE", API + "/repos/" + repo + "/releases/assets/" + viejo, null, null, null); if (b.codigo != 404) b.exigir("reemplazar el archivo"); }
         Respuesta r = pedir("POST", SUBIDAS + "/repos/" + repo + "/releases/" + rel + "/assets?name=" + URLEncoder.encode(nombre, "UTF-8"), null, f, av);
-        r.exigir("subir " + nombre); return Json.text(Json.obj(Json.parse(r.texto)), "browser_download_url");
+        if (r.codigo == 422) rel = -1; // quedó a medias en un intento anterior: se vuelve a leer la lista
+        r.exigir("subir " + nombre); Map<String, Object> m = Json.obj(Json.parse(r.texto)); activos.put(nombre, Json.num(m, "id")); return Json.text(m, "browser_download_url");
     }
 
     private static final class Respuesta {

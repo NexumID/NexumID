@@ -36,7 +36,7 @@ Piezas clave: `ui/Interfaz.java` (biblioteca), `ui/MandoTactil.java` (controles 
 ## Contenido y licencias
 
 - No subas al repo ROMs comerciales ni BIOS (`neogeo.zip`, `qsound.zip`). La única ROM incluida es la de prueba, propia y CC0.
-- El catálogo es para homebrew y juegos con licencia para redistribuir. Mantén el campo `license` obligatorio y las revisiones de `Publicador.impedimento`. Los juegos comerciales los carga cada usuario en su equipo.
+- El catálogo es para homebrew y juegos con licencia para redistribuir. Mantén el campo `license` obligatorio y las revisiones de `Publicador.impedimento`, que reconocen juegos comerciales de arcade y SNES por nombre y por título interno. No las quites ni las debilites. Los juegos comerciales los carga cada usuario en su equipo.
 - Los motores son GPL: quien recibe la APK debe poder obtener el código fuente correspondiente, incluido el de los motores y el puente.
 
 ## Probar y compilar
@@ -58,6 +58,7 @@ Piezas clave: `ui/Interfaz.java` (biblioteca), `ui/MandoTactil.java` (controles 
 
 - 4.2.0 agrega actualizaciones automáticas. Compila y pasa las pruebas; falta confirmarla en TV Box de 1 GB y en celular con mando.
 - Pendiente: código fuente de motores y puente para distribuir, NES y Mega Drive, BIOS libre de Neo Geo.
+- Panel 2.1.0: sube en segundo plano (`SubidaService` + `Cola`), con reanudación y un cambio de catálogo cada 20 juegos.
 - Descartado por el dueño: envío de juegos por WiFi.
 
 Al terminar, actualiza esta sección para el siguiente que trabaje.
