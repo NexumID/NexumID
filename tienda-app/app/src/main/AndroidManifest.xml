@@ -51,12 +51,18 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
             android:windowSoftInputMode="stateHidden|adjustResize" />
 
-        <!-- Soporte remoto -->
+        <!-- Soporte remoto. El Launcher SBC la abre directo con la acción SOPORTE; solo muestra la pantalla:
+             pedir ayuda y compartir la pantalla siempre los confirma el cliente -->
         <activity
             android:name=".SoporteActivity"
-            android:exported="false"
+            android:exported="true"
             android:launchMode="singleTop"
-            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode" />
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode">
+            <intent-filter>
+                <action android:name="cl.smartboxconnect.tienda.SOPORTE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
 
         <service
             android:name=".SoporteServicio"
