@@ -1,0 +1,945 @@
+package com.smartboxconnect.launcher;
+
+import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.StatFs;
+import android.provider.Settings;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.AbsListView;
+import android.widget.BaseAdapter;
+import android.widget.FrameLayout;
+import android.widget.GridView;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public final class MainActivity extends Activity {
+    private static final String WHATSAPP = "+56 9 2609 7948";
+
+    // Marcas de foco que no son paquetes de apps
+    private static final String FOCUS_ADD = "@add";
+    private static final String FOCUS_SUPPORT = "@support";
+
+    private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
+    private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
+
+    private static final class App {
+        String pkg;
+        String label;
+        Drawable icon;
+        Intent intent;
+    }
+
+    private final int cyan = Color.rgb(37, 205, 255);
+    private final int muted = Color.rgb(183, 193, 207);
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    /** Trabajo pesado (leer apps, liberar memoria) fuera de la pantalla, de a uno. */
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private ArrayList<App> apps = new ArrayList<>();
+    private int loadId;
+    private boolean loaded;
+    private boolean freeing;
+    /** Lo que está dibujado en "Mi inicio": si no cambió, no se vuelve a dibujar. */
+    private String drawn;
+    /** Foco que quedó pendiente porque se dibujó con el launcher en segundo plano. */
+    private View pendingFocus;
+    private final HashMap<String, View> headerShortcuts = new HashMap<>();
+    private String lastFocus = "";
+    private int cardWidth;
+    private int cardHeight;
+    private boolean resumed;
+    private boolean supportOpen;
+    private LinearLayout tabs;
+    private LinearLayout tiles;
+    private HorizontalScrollView appScroll;
+    private TextView clock;
+    private TextView boxiLabel;
+    private BoxiView boxi;
+    private View boxiButton;
+    private View firstTile;
+
+    private final SimpleDateFormat hour = new SimpleDateFormat("HH:mm", new Locale("es", "CL"));
+
+    /** Android avisa una vez por minuto: no hace falta un reloj propio despertando el equipo. */
+    private final BroadcastReceiver timeReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (Intent.ACTION_TIMEZONE_CHANGED.equals(intent.getAction())) hour.setTimeZone(TimeZone.getDefault());
+            showTime();
+        }
+    };
+
+    /** Se instaló, actualizó o quitó una app: solo entonces se vuelve a leer la lista. */
+    private final BroadcastReceiver packageReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            handler.removeCallbacks(reload);
+            handler.postDelayed(reload, 600);
+        }
+    };
+    private final Runnable reload = this::loadApps;
+
+    // ---------------------------------------------------------------- ciclo de vida
+
+    @Override
+    public void onCreate(Bundle state) {
+        super.onCreate(state);
+        build();
+        IntentFilter changes = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
+        changes.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        changes.addAction(Intent.ACTION_PACKAGE_CHANGED);
+        changes.addDataScheme("package");
+        registerReceiver(packageReceiver, changes);
+        loadApps();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        resumed = true;
+        IntentFilter time = new IntentFilter(Intent.ACTION_TIME_TICK);
+        time.addAction(Intent.ACTION_TIME_CHANGED);
+        time.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+        registerReceiver(timeReceiver, time);
+        hour.setTimeZone(TimeZone.getDefault());
+        showTime();
+        render();
+        boxi.setRunning(true);
+    }
+
+    @Override
+    public void onPause() {
+        resumed = false;
+        unregisterReceiver(timeReceiver);
+        boxi.setActive(false);
+        boxi.setRunning(false);
+        super.onPause();
+    }
+
+    @Override
+    public void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        unregisterReceiver(packageReceiver);
+        worker.shutdown();
+        super.onDestroy();
+    }
+
+    private void showTime() {
+        clock.setText(hour.format(new Date()));
+    }
+
+    /** Es la pantalla de inicio: Atrás nunca la cierra, solo vuelve a la primera app. */
+    @Override
+    public void onBackPressed() {
+        if (firstTile != null) firstTile.requestFocus();
+    }
+
+    // ---------------------------------------------------------------- pantalla
+
+    private void build() {
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
+        int screenH = getResources().getConfiguration().screenHeightDp;
+        int screenW = getResources().getConfiguration().screenWidthDp;
+        boolean small = screenH < 430;
+        int rail = Math.max(54, Math.min(78, (int) (screenW * 0.075f)));
+        int header = (int) (screenH * 0.17f);
+        int titleH = (int) (screenH * 0.1f);
+        cardWidth = Math.max(76, (screenW - rail - 32 - 8) / 4);
+        cardHeight = Math.max(64, (int) (screenH * 0.25f));
+
+        FrameLayout root = new FrameLayout(this);
+        ImageView wallpaper = image("premium_wallpaper", getResources().getDisplayMetrics().widthPixels);
+        wallpaper.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        root.addView(wallpaper, new FrameLayout.LayoutParams(MATCH, MATCH));
+        setContentView(root);
+        // El fondo ya tapa todo: sin capas repetidas debajo
+        getWindow().setBackgroundDrawable(null);
+
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.HORIZONTAL);
+        root.addView(page, new FrameLayout.LayoutParams(MATCH, MATCH));
+
+        // Barra lateral
+        LinearLayout side = new LinearLayout(this);
+        side.setOrientation(LinearLayout.VERTICAL);
+        side.setBackgroundColor(Color.argb(150, 7, 16, 30));
+        page.addView(side, new LinearLayout.LayoutParams(dp(rail), MATCH));
+        side.addView(new View(this), new LinearLayout.LayoutParams(MATCH, dp(header)));
+        tabs = new LinearLayout(this);
+        tabs.setOrientation(LinearLayout.VERTICAL);
+        side.addView(tabs, new LinearLayout.LayoutParams(MATCH, dp((int) (screenH * 0.66f))));
+        addTab("Inicio", NavIcon.HOME, () -> {
+            if (firstTile != null) firstTile.requestFocus();
+        });
+        addTab("Aplicaciones", NavIcon.APPS, () -> allApps());
+        addTab("Ajustes", NavIcon.SETTINGS, () -> settings());
+        addTab("Soporte", NavIcon.SUPPORT, () -> support());
+
+        // Contenido
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16f), dp(8f), dp(16f), dp(8f));
+        page.addView(content, new LinearLayout.LayoutParams(0, MATCH, 1f));
+
+        // Cabecera: marca, accesos directos y reloj
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        content.addView(top, new LinearLayout.LayoutParams(MATCH, dp(header - 8)));
+        ImageView brand = image("metallic_banner", dp(320f));
+        brand.setContentDescription("Smartboxconnect · Conectamos tu mundo");
+        brand.setScaleType(ImageView.ScaleType.FIT_START);
+        LinearLayout.LayoutParams brandParams = new LinearLayout.LayoutParams(0, MATCH, 1f);
+        brandParams.rightMargin = dp(22f);
+        top.addView(brand, brandParams);
+        addHeaderShortcut(top, "Acelerar equipo", NavIcon.BOLT, "@turbo", () -> speedUp());
+        addHeaderShortcut(top, "WiFi", NavIcon.WIFI, "@wifi",
+                () -> openConnectionSettings(Settings.ACTION_WIFI_SETTINGS));
+        addHeaderShortcut(top, "Bluetooth", NavIcon.BLUETOOTH, "@bluetooth",
+                () -> openConnectionSettings(Settings.ACTION_BLUETOOTH_SETTINGS));
+        addHeaderShortcut(top, "Ajustes", NavIcon.SETTINGS, "@settings", () -> settings());
+        clock = text("", small ? 20 : 26, Color.WHITE);
+        clock.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        clock.setPadding(dp(12f), 0, 0, 0);
+        top.addView(clock);
+
+        // Mi inicio: fila de aplicaciones
+        TextView title = text("Mi inicio", small ? 25 : 32, Color.WHITE);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        title.setTypeface(null, Typeface.BOLD);
+        content.addView(title, new LinearLayout.LayoutParams(MATCH, dp(titleH)));
+        appScroll = new HorizontalScrollView(this);
+        appScroll.setHorizontalScrollBarEnabled(false);
+        appScroll.setClipToPadding(false);
+        appScroll.setPadding(0, dp(3f), 0, dp(5f));
+        content.addView(appScroll, new LinearLayout.LayoutParams(MATCH, dp(cardHeight + 8)));
+        tiles = new LinearLayout(this);
+        tiles.setOrientation(LinearLayout.HORIZONTAL);
+        tiles.setClipChildren(false);
+        appScroll.addView(tiles);
+        TextView hint = text("ⓞ  Mantén OK para mover o quitar", small ? 9 : 12, muted);
+        hint.setGravity(Gravity.CENTER_VERTICAL);
+        hint.setPadding(dp(3f), 0, 0, 0);
+        content.addView(hint, new LinearLayout.LayoutParams(MATCH, dp(Math.max(20, (int) (screenH * 0.05f)))));
+
+        // Boxi: acceso a soporte
+        FrameLayout bottom = new FrameLayout(this);
+        content.addView(bottom, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+        LinearLayout button = new LinearLayout(this);
+        button.setOrientation(LinearLayout.HORIZONTAL);
+        button.setGravity(Gravity.BOTTOM | Gravity.RIGHT);
+        button.setId(View.generateViewId());
+        button.setFocusable(true);
+        button.setFocusableInTouchMode(true);
+        button.setClickable(true);
+        button.setContentDescription("Boxi · Soporte técnico. Pulsa OK para abrir soporte");
+        LinearLayout caption = new LinearLayout(this);
+        caption.setOrientation(LinearLayout.VERTICAL);
+        caption.setPadding(dp(8f), dp(8f), dp(8f), dp(12f));
+        caption.setBackgroundColor(Color.argb(170, 5, 15, 30));
+        TextView label = text("Soporte técnico", small ? 12 : 16, Color.WHITE);
+        label.setTypeface(null, Typeface.BOLD);
+        caption.addView(label);
+        boxiLabel = label;
+        TextView help = text("Pulsa OK para hablar con Boxi", small ? 8 : 10, muted);
+        LinearLayout.LayoutParams helpParams = new LinearLayout.LayoutParams(WRAP, WRAP);
+        helpParams.topMargin = dp(5f);
+        caption.addView(help, helpParams);
+        button.addView(caption, new LinearLayout.LayoutParams(WRAP, WRAP));
+        int boxiH = (int) (screenH * 0.34f);
+        boxi = new BoxiView(this);
+        boxi.setDeskPortrait(true);
+        button.addView(boxi, new LinearLayout.LayoutParams(dp(boxiH * 1.15f), MATCH));
+        button.setOnFocusChangeListener((v, focused) -> {
+            setBoxiSelected(focused);
+            if (focused) lastFocus = FOCUS_SUPPORT;
+        });
+        button.setOnTouchListener((v, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                v.requestFocus();
+                setBoxiSelected(true);
+            }
+            return false;
+        });
+        button.setOnClickListener(v -> {
+            v.requestFocus();
+            setBoxiSelected(true);
+            support();
+        });
+        bottom.addView(button, new FrameLayout.LayoutParams(WRAP, MATCH, Gravity.BOTTOM | Gravity.RIGHT));
+        boxiButton = button;
+    }
+
+    private void addTab(String label, int icon, Runnable action) {
+        LinearLayout tab = new LinearLayout(this);
+        tab.setOrientation(LinearLayout.VERTICAL);
+        tab.setGravity(Gravity.CENTER);
+        tab.setId(View.generateViewId());
+        tab.setFocusable(true);
+        tab.setFocusableInTouchMode(true);
+        tab.setClickable(true);
+        boolean home = icon == NavIcon.HOME;
+        float density = getResources().getDisplayMetrics().density;
+        Drawable normal = new RailSurface(home, false, density);
+        Drawable selected = new RailSurface(home, true, density);
+        Drawable iconNormal = new NavIcon(icon, home ? cyan : muted);
+        Drawable iconSelected = new NavIcon(icon, cyan);
+        tab.setBackground(normal);
+        ImageView image = new ImageView(this);
+        image.setImageDrawable(iconNormal);
+        tab.addView(image, new LinearLayout.LayoutParams(dp(24f), dp(24f)));
+        TextView text = text(label, 9, Color.WHITE);
+        text.setGravity(Gravity.CENTER);
+        text.setMaxLines(1);
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(MATCH, WRAP);
+        textParams.topMargin = dp(7f);
+        tab.addView(text, textParams);
+        tab.setContentDescription(label);
+        tab.setOnFocusChangeListener((v, focused) -> {
+            v.setBackground(focused ? selected : normal);
+            image.setImageDrawable(focused ? iconSelected : iconNormal);
+        });
+        tab.setOnClickListener(v -> {
+            v.requestFocus();
+            action.run();
+        });
+        tabs.addView(tab, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+    }
+
+    private void addHeaderShortcut(LinearLayout parent, String label, int icon, String key, Runnable action) {
+        ImageView image = new ImageView(this);
+        Drawable normal = new NavIcon(icon, muted);
+        Drawable selected = new NavIcon(icon, cyan);
+        Drawable background = surface(true);
+        image.setImageDrawable(normal);
+        image.setPadding(dp(8f), dp(8f), dp(8f), dp(8f));
+        focusable(image);
+        image.setBackgroundColor(Color.TRANSPARENT);
+        image.setContentDescription(label);
+        image.setOnFocusChangeListener((v, focused) -> {
+            v.setBackground(focused ? background : null);
+            image.setImageDrawable(focused ? selected : normal);
+            v.setElevation(dp(focused ? 5f : 0f));
+            if (focused) lastFocus = key;
+        });
+        image.setOnClickListener(v -> {
+            v.requestFocus();
+            lastFocus = key;
+            action.run();
+        });
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(36f), dp(36f));
+        params.leftMargin = dp(6f);
+        parent.addView(image, params);
+        headerShortcuts.put(key, image);
+    }
+
+    /** Dibuja "Mi inicio" y devuelve el foco a donde estaba. */
+    private void render() {
+        if (!loaded) return;
+        ArrayList<String> home = savedHome();
+        String wanted = home.toString();
+        if (wanted.equals(drawn)) {
+            // Volver al inicio es instantáneo: todo sigue dibujado, solo se revisa el foco
+            if (resumed) restoreFocus(pendingFocus != null || getCurrentFocus() != null ? pendingFocus : firstTile);
+            return;
+        }
+        drawn = wanted;
+        tiles.removeAllViews();
+        firstTile = null;
+        View target = null;
+        for (String pkg : home) {
+            App app = find(pkg);
+            if (app == null) continue;
+            View tile = tile(app.label, app.icon, () -> open(app), () -> manage(app), app.pkg);
+            if (firstTile == null) firstTile = tile;
+            if (app.pkg.equals(lastFocus)) target = tile;
+        }
+        View add = tile("Agregar aplicación", null, () -> addApps(), null, FOCUS_ADD);
+        if (firstTile == null) firstTile = add;
+        if (lastFocus.equals(FOCUS_ADD)) target = add;
+        if (lastFocus.equals(FOCUS_SUPPORT)) target = boxiButton;
+        if (headerShortcuts.containsKey(lastFocus)) target = headerShortcuts.get(lastFocus);
+        View focus = target != null ? target : firstTile;
+        pendingFocus = focus;
+        tiles.post(() -> {
+            if (resumed && pendingFocus == focus) restoreFocus(focus);
+        });
+    }
+
+    private void restoreFocus(View view) {
+        pendingFocus = null;
+        if (view != null) view.requestFocus();
+        setBoxiSelected(boxiButton.hasFocus());
+    }
+
+    private LinearLayout tile(String label, Drawable icon, Runnable open, Runnable hold, String key) {
+        LinearLayout tile = new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER);
+        tile.setPadding(dp(7f), dp(7f), dp(7f), dp(10f));
+        tile.setId(View.generateViewId());
+        tile.setFocusable(true);
+        tile.setFocusableInTouchMode(true);
+        tile.setClickable(true);
+        float density = getResources().getDisplayMetrics().density;
+        Drawable normal = new LaunchCard(cyan, density, false);
+        Drawable selected = new LaunchCard(cyan, density, true);
+        tile.setBackground(normal);
+        tile.setOnFocusChangeListener((v, focused) -> {
+            v.setBackground(focused ? selected : normal);
+            if (focused) lastFocus = key;
+        });
+        int size = iconSize();
+        if (icon != null) {
+            ImageView image = new ImageView(this);
+            image.setImageDrawable(icon);
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            tile.addView(image, new LinearLayout.LayoutParams(dp(size), dp(size)));
+        } else {
+            TextView plus = text("+", Math.min(54, size), Color.WHITE);
+            plus.setGravity(Gravity.CENTER);
+            tile.addView(plus, new LinearLayout.LayoutParams(dp(size), dp(size)));
+        }
+        TextView name = text(label, cardHeight < 130 ? 12 : 16, Color.WHITE);
+        name.setGravity(Gravity.CENTER);
+        name.setMaxLines(2);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(MATCH, WRAP);
+        nameParams.topMargin = dp(9f);
+        tile.addView(name, nameParams);
+        tile.setContentDescription(label);
+        tile.setOnClickListener(v -> {
+            v.requestFocus();
+            open.run();
+        });
+        if (hold != null) {
+            tile.setOnLongClickListener(v -> {
+                hold.run();
+                return true;
+            });
+        }
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(cardWidth), dp(cardHeight));
+        params.rightMargin = dp(2f);
+        tiles.addView(tile, params);
+        return tile;
+    }
+
+    // ---------------------------------------------------------------- aplicaciones
+
+    /** Busca las apps que se pueden abrir, primero las de TV y luego las de celular. */
+    private void loadApps() {
+        int id = ++loadId;
+        int iconPx = dp(Math.max(38, iconSize()));
+        worker.execute(() -> {
+            ArrayList<App> found = readApps(iconPx);
+            handler.post(() -> {
+                if (id != loadId) return;
+                apps = found;
+                loaded = true;
+                drawn = null;
+                render();
+            });
+        });
+    }
+
+    private ArrayList<App> readApps(int iconPx) {
+        ArrayList<App> result = new ArrayList<>();
+        LinkedHashMap<String, ResolveInfo> found = new LinkedHashMap<>();
+        PackageManager pm = getPackageManager();
+        for (String category : new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER}) {
+            for (ResolveInfo info : pm.queryIntentActivities(
+                    new Intent(Intent.ACTION_MAIN).addCategory(category), 0)) {
+                if (info.activityInfo != null
+                        && !info.activityInfo.packageName.equals(getPackageName())
+                        && !found.containsKey(info.activityInfo.packageName)) {
+                    found.put(info.activityInfo.packageName, info);
+                }
+            }
+        }
+        for (ResolveInfo info : found.values()) {
+            try {
+                App app = new App();
+                app.pkg = info.activityInfo.packageName;
+                app.label = info.loadLabel(pm).toString();
+                app.icon = Pictures.icon(getResources(), info.loadIcon(pm), iconPx);
+                app.intent = new Intent(Intent.ACTION_MAIN)
+                        .setComponent(new ComponentName(app.pkg, info.activityInfo.name))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+                result.add(app);
+            } catch (RuntimeException ignored) {
+                // Una app dañada no debe impedir que cargue el resto
+            }
+        }
+        Collections.sort(result, (a, b) -> a.label.compareToIgnoreCase(b.label));
+        return result;
+    }
+
+    private App find(String pkg) {
+        for (App app : apps) {
+            if (app.pkg.equals(pkg)) return app;
+        }
+        return null;
+    }
+
+    private ArrayList<String> savedHome() {
+        ArrayList<String> home = new ArrayList<>();
+        try {
+            JSONArray saved = new JSONArray(getSharedPreferences("launcher", MODE_PRIVATE)
+                    .getString("home_order", "[]"));
+            for (int i = 0; i < saved.length(); i++) {
+                String pkg = saved.getString(i);
+                if (!home.contains(pkg)) home.add(pkg);
+            }
+        } catch (JSONException ignored) {
+        }
+        return home;
+    }
+
+    private void saveHome(List<String> home) {
+        getSharedPreferences("launcher", MODE_PRIVATE).edit()
+                .putString("home_order", new JSONArray(home).toString()).apply();
+    }
+
+    private void allApps() {
+        if (apps.isEmpty()) {
+            new AlertDialog.Builder(this).setTitle("Aplicaciones instaladas")
+                    .setMessage("No se encontraron aplicaciones que se puedan abrir.")
+                    .setPositiveButton("Cerrar", null).show();
+            return;
+        }
+        final ArrayList<App> catalog = new ArrayList<>(apps);
+        GridView grid = new GridView(this);
+        grid.setNumColumns(getResources().getConfiguration().screenWidthDp >= 700 ? 4 : 3);
+        grid.setVerticalSpacing(dp(6f));
+        grid.setHorizontalSpacing(dp(6f));
+        grid.setPadding(dp(12f), dp(10f), dp(12f), dp(10f));
+        grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+        grid.setSelector(surface(true));
+        grid.setDrawSelectorOnTop(false);
+        grid.setAdapter(new BaseAdapter() {
+            @Override
+            public int getCount() {
+                return catalog.size();
+            }
+
+            @Override
+            public Object getItem(int position) {
+                return catalog.get(position);
+            }
+
+            @Override
+            public long getItemId(int position) {
+                return position;
+            }
+
+            @Override
+            public View getView(int position, View recycled, ViewGroup parent) {
+                App app = catalog.get(position);
+                if (recycled instanceof LinearLayout) {
+                    LinearLayout old = (LinearLayout) recycled;
+                    ((ImageView) old.getChildAt(0)).setImageDrawable(app.icon);
+                    ((TextView) old.getChildAt(1)).setText(app.label);
+                    old.setContentDescription(app.label);
+                    return old;
+                }
+                LinearLayout cell = new LinearLayout(MainActivity.this);
+                cell.setOrientation(LinearLayout.VERTICAL);
+                cell.setGravity(Gravity.CENTER);
+                cell.setPadding(dp(7f), dp(8f), dp(7f), dp(8f));
+                cell.setLayoutParams(new AbsListView.LayoutParams(MATCH, dp(92f)));
+                ImageView icon = new ImageView(MainActivity.this);
+                icon.setImageDrawable(app.icon);
+                icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                cell.addView(icon, new LinearLayout.LayoutParams(dp(38f), dp(38f)));
+                TextView name = text(app.label, 11, Color.WHITE);
+                name.setGravity(Gravity.CENTER);
+                name.setMaxLines(2);
+                name.setEllipsize(TextUtils.TruncateAt.END);
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(MATCH, WRAP);
+                params.topMargin = dp(6f);
+                cell.addView(name, params);
+                cell.setContentDescription(app.label);
+                return cell;
+            }
+        });
+        FrameLayout box = new FrameLayout(this);
+        box.addView(grid, new FrameLayout.LayoutParams(MATCH, dp(Math.max(92,
+                Math.min(280, getResources().getConfiguration().screenHeightDp - 130)))));
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Aplicaciones instaladas")
+                .setView(box).setNegativeButton("Cerrar", null).create();
+        grid.setOnItemClickListener((parent, v, position, id) -> {
+            App app = catalog.get(position);
+            dialog.dismiss();
+            open(app);
+        });
+        grid.setOnItemLongClickListener((parent, v, position, id) -> {
+            App app = catalog.get(position);
+            if (savedHome().contains(app.pkg)) {
+                dialog.dismiss();
+                manage(app);
+            } else {
+                new AlertDialog.Builder(this).setTitle(app.label)
+                        .setMessage("¿Agregar esta aplicación a tu inicio?")
+                        .setPositiveButton("Agregar", (d, which) -> {
+                            ArrayList<String> home = savedHome();
+                            if (!home.contains(app.pkg)) {
+                                home.add(app.pkg);
+                                saveHome(home);
+                            }
+                            lastFocus = app.pkg;
+                            dialog.dismiss();
+                            render();
+                        })
+                        .setNegativeButton("Cancelar", null).show();
+            }
+            return true;
+        });
+        dialog.setOnShowListener(d -> {
+            grid.requestFocus();
+            grid.setSelection(0);
+        });
+        dialog.show();
+    }
+
+    private void addApps() {
+        ArrayList<App> available = new ArrayList<>();
+        ArrayList<String> home = savedHome();
+        for (App app : apps) {
+            if (!home.contains(app.pkg)) available.add(app);
+        }
+        if (available.isEmpty()) {
+            new AlertDialog.Builder(this).setTitle("Agregar aplicación")
+                    .setMessage(apps.isEmpty() ? "No se encontraron aplicaciones instaladas."
+                            : "Todas las aplicaciones disponibles ya están en tu inicio.")
+                    .setPositiveButton("Cerrar", null).show();
+            return;
+        }
+        String[] names = new String[available.size()];
+        for (int i = 0; i < names.length; i++) names[i] = available.get(i).label;
+        new AlertDialog.Builder(this).setTitle("Agregar aplicación a mi inicio")
+                .setItems(names, (d, which) -> {
+                    App app = available.get(which);
+                    ArrayList<String> current = savedHome();
+                    if (!current.contains(app.pkg)) {
+                        current.add(app.pkg);
+                        saveHome(current);
+                    }
+                    lastFocus = app.pkg;
+                    render();
+                })
+                .setNegativeButton("Cancelar", null).show();
+    }
+
+    /** Menú de una app del inicio (mantener OK). */
+    private void manage(App app) {
+        new AlertDialog.Builder(this).setTitle(app.label)
+                .setItems(new String[]{"Mover a la izquierda", "Mover a la derecha", "Quitar del inicio",
+                                "Detener o limpiar esta app"},
+                        (d, which) -> {
+                            if (which < 2) {
+                                ArrayList<String> home = savedHome();
+                                int from = home.indexOf(app.pkg);
+                                int to = from + (which == 0 ? -1 : 1);
+                                if (from >= 0 && to >= 0 && to < home.size()) {
+                                    Collections.swap(home, from, to);
+                                    saveHome(home);
+                                }
+                                lastFocus = app.pkg;
+                                render();
+                            } else if (which == 3) {
+                                // Ahí Android deja "Forzar detención" y "Borrar caché"
+                                safeStart(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.fromParts("package", app.pkg, null)));
+                            } else {
+                                new AlertDialog.Builder(this).setTitle("Quitar acceso")
+                                        .setMessage("¿Quitar " + app.label
+                                                + " de tu inicio? La aplicación seguirá instalada.")
+                                        .setPositiveButton("Quitar", (d2, w) -> {
+                                            ArrayList<String> home = savedHome();
+                                            home.remove(app.pkg);
+                                            saveHome(home);
+                                            lastFocus = FOCUS_ADD;
+                                            render();
+                                        })
+                                        .setNegativeButton("Cancelar", null).show();
+                            }
+                        })
+                .setNegativeButton("Cerrar", null).show();
+    }
+
+    // ---------------------------------------------------------------- ajustes y soporte
+
+    private void settings() {
+        new AlertDialog.Builder(this).setTitle("Ajustes")
+                .setItems(new String[]{"Rendimiento", "Ajustes del equipo", "Pantalla", "Elegir pantalla de inicio",
+                        "Acerca del launcher"}, (d, which) -> {
+                    if (which == 0) {
+                        performance();
+                    } else if (which == 1) {
+                        safeStart(new Intent(Settings.ACTION_SETTINGS));
+                    } else if (which == 2) {
+                        safeStart(new Intent(Settings.ACTION_DISPLAY_SETTINGS));
+                    } else if (which == 3) {
+                        safeStart(new Intent(Settings.ACTION_HOME_SETTINGS));
+                    } else {
+                        new AlertDialog.Builder(this).setTitle("Smartboxconnect 0.2.0")
+                                .setMessage(Build.MANUFACTURER + " " + Build.MODEL
+                                        + "\nAndroid " + Build.VERSION.RELEASE)
+                                .setPositiveButton("Cerrar", null).show();
+                    }
+                })
+                .setNegativeButton("Cerrar", null).show();
+    }
+
+    private void openConnectionSettings(String action) {
+        for (String option : new String[]{action, Settings.ACTION_WIRELESS_SETTINGS, Settings.ACTION_SETTINGS}) {
+            try {
+                startActivity(new Intent(option));
+                return;
+            } catch (ActivityNotFoundException | SecurityException ignored) {
+                // Se prueba con la siguiente pantalla de ajustes
+            }
+        }
+        new AlertDialog.Builder(this).setTitle("Ajustes no disponibles")
+                .setMessage("Este equipo no permite abrir sus ajustes de conexión desde el launcher.")
+                .setPositiveButton("Cerrar", null).show();
+    }
+
+    /** Abre el soporte remoto de la Tienda SBC. */
+    private void support() {
+        if (supportOpen) return;
+        supportOpen = true;
+        setBoxiSelected(true);
+        App store = find(Store.PACKAGE);
+        Intent direct = store == null ? null : Store.support(this);
+        String message;
+        if (Build.VERSION.SDK_INT < 24) {
+            message = "Soy Boxi, tu asistente técnico. El soporte remoto necesita Android 7 o más nuevo. "
+                    + "Escríbenos por WhatsApp al " + WHATSAPP + " y te ayudamos.";
+        } else if (store == null) {
+            message = "Soy Boxi, tu asistente técnico. Para ayudarte a distancia necesitas la Tienda SBC en este equipo. "
+                    + "Escríbenos por WhatsApp al " + WHATSAPP + " y te la instalamos.";
+        } else if (direct == null) {
+            message = "Soy Boxi, tu asistente técnico. Abre la tienda, entra a «Soporte técnico» "
+                    + "y elige «Soporte remoto: te ayudamos en tu TV».";
+        } else {
+            message = "Soy Boxi, tu asistente técnico. Presiona «Pedir ayuda» y sigue los pasos: "
+                    + "te aparecerá un código para dictárselo al técnico.";
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(this).setTitle("Soporte Smartboxconnect")
+                .setMessage(message)
+                .setNegativeButton("Cerrar", null);
+        if (Build.VERSION.SDK_INT >= 24 && store != null) {
+            builder.setPositiveButton(direct != null ? "Pedir ayuda" : "Abrir la tienda",
+                    (d, which) -> safeStart(direct != null ? direct : store.intent));
+        }
+        AlertDialog dialog = builder.create();
+        dialog.setOnDismissListener(d -> {
+            supportOpen = false;
+            lastFocus = "";
+            if (firstTile != null) firstTile.requestFocus();
+            setBoxiSelected(false);
+        });
+        dialog.show();
+    }
+
+    // ---------------------------------------------------------------- fluidez
+
+    /** Abre la app al tiro; si queda poca memoria, cierra en paralelo lo que quedó en segundo plano. */
+    private void open(App app) {
+        if (Turbo.CAN_FREE && Turbo.auto(this)) {
+            ArrayList<String> packages = packages();
+            Context context = getApplicationContext();
+            worker.execute(() -> {
+                if (Turbo.tight(context)) Turbo.free(context, packages, app.pkg);
+            });
+        }
+        safeStart(app.intent);
+    }
+
+    private ArrayList<String> packages() {
+        ArrayList<String> packages = new ArrayList<>();
+        for (App app : apps) packages.add(app.pkg);
+        return packages;
+    }
+
+    /** Botón del rayo: libera memoria y cuenta lo que de verdad se ganó. */
+    private void speedUp() {
+        if (!Turbo.CAN_FREE) {
+            toast("Android 14 o más nuevo administra solo la memoria. Quedan "
+                    + Turbo.size(Turbo.memory(this).availMem) + " libres.");
+            return;
+        }
+        if (freeing) return;
+        freeing = true;
+        ArrayList<String> packages = packages();
+        Context context = getApplicationContext();
+        worker.execute(() -> {
+            long before = Turbo.memory(context).availMem;
+            Turbo.free(context, packages, null);
+            // Android tarda un momento en devolver la memoria
+            handler.postDelayed(() -> {
+                freeing = false;
+                ActivityManager.MemoryInfo now = Turbo.memory(context);
+                long gained = now.availMem - before;
+                String free = Turbo.size(now.availMem) + " libres de " + Turbo.size(now.totalMem);
+                toast(gained > 20L * 1024 * 1024 ? "Listo: liberé " + Turbo.size(gained) + ". " + free
+                        : "Tu equipo ya estaba liviano. " + free);
+            }, 1200);
+        });
+    }
+
+    private void performance() {
+        ActivityManager.MemoryInfo memory = Turbo.memory(this);
+        StatFs storage = Turbo.storage();
+        boolean auto = Turbo.auto(this);
+        boolean fast = Turbo.fastAnimations(this);
+        new AlertDialog.Builder(this)
+                .setTitle("Rendimiento · " + Turbo.size(memory.availMem) + " libres de "
+                        + Turbo.size(memory.totalMem))
+                .setItems(new String[]{
+                        "Acelerar ahora",
+                        "Liberar memoria al abrir apps: " + (!Turbo.CAN_FREE ? "lo hace Android"
+                                : auto ? "activado" : "apagado"),
+                        "Animaciones del equipo: " + (fast ? "rápidas" : "normales"),
+                        "Almacenamiento: " + Turbo.size(storage.getAvailableBytes()) + " libres"
+                                + (Turbo.storageFull() ? " (casi lleno, pone lento el equipo)" : "")
+                }, (d, which) -> {
+                    if (which == 0) {
+                        speedUp();
+                    } else if (which == 1) {
+                        if (Turbo.CAN_FREE) Turbo.setAuto(this, !auto);
+                        performance();
+                    } else if (which == 2) {
+                        animations(!fast);
+                    } else {
+                        safeStart(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS));
+                    }
+                })
+                .setNegativeButton("Cerrar", null).show();
+    }
+
+    private void animations(boolean fast) {
+        if (Turbo.canSetAnimations(this)) {
+            Turbo.setFastAnimations(this, fast);
+            performance();
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("Animaciones del equipo")
+                .setMessage("Con las animaciones en 0,5x todo el equipo responde más rápido. "
+                        + "Android pide que lo active el técnico, una sola vez por ADB:\n\n"
+                        + "adb shell pm grant " + getPackageName()
+                        + " android.permission.WRITE_SECURE_SETTINGS\n\n"
+                        + "También se puede cambiar a mano en Opciones de desarrollador.")
+                .setPositiveButton("Opciones de desarrollador", (d, which) ->
+                        safeStart(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)))
+                .setNegativeButton("Cerrar", null).show();
+    }
+
+    private void toast(String message) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    }
+
+    private void safeStart(Intent intent) {
+        try {
+            startActivity(intent);
+            overridePendingTransition(0, 0);
+        } catch (ActivityNotFoundException | SecurityException e) {
+            new AlertDialog.Builder(this).setTitle("No se pudo abrir")
+                    .setMessage("Este equipo no permite abrir esa opción o la aplicación ya no está disponible.")
+                    .setPositiveButton("Cerrar", null).show();
+        }
+    }
+
+    private void setBoxiSelected(boolean selected) {
+        boxi.setActive(selected);
+        if (boxiLabel != null) boxiLabel.setTextColor(selected ? cyan : Color.WHITE);
+    }
+
+    // ---------------------------------------------------------------- utilidades de vista
+
+    private void focusable(View view) {
+        view.setId(View.generateViewId());
+        view.setFocusable(true);
+        view.setFocusableInTouchMode(true);
+        view.setClickable(true);
+        view.setBackground(surface(false));
+        view.setOnFocusChangeListener((v, focused) -> {
+            v.setBackground(surface(focused));
+            v.setElevation(dp(focused ? 5f : 0f));
+        });
+    }
+
+    private Drawable surface(boolean focused) {
+        GradientDrawable shape = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{focused ? Color.rgb(24, 56, 74) : Color.argb(205, 39, 44, 51),
+                        Color.argb(240, 12, 16, 22)});
+        shape.setCornerRadius(dp(10f));
+        shape.setStroke(dp(focused ? 2f : 1f), focused ? cyan : Color.rgb(73, 81, 91));
+        return shape;
+    }
+
+    private ImageView image(String name, int width) {
+        ImageView view = new ImageView(this);
+        view.setImageBitmap(Pictures.decode(getResources(),
+                getResources().getIdentifier(name, "drawable", getPackageName()), width));
+        view.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        return view;
+    }
+
+    private TextView text(String value, int size, int color) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        view.setIncludeFontPadding(false);
+        return view;
+    }
+
+    private int iconSize() {
+        return Math.max(24, Math.min(cardWidth - 24, (int) (cardHeight * 0.52f)));
+    }
+
+    private int dp(float value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+}
