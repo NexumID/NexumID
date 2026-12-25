@@ -28,15 +28,18 @@ def bien(ok, que):
 
 
 def pagina():
+    error = None
     for _ in range(40):
         try:
             adb('forward', 'tcp:9222', f"localabstract:webview_devtools_remote_{sh('pidof ' + PAQ)}")
             for t in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json', timeout=5)):
                 if 'boxihub.invalid' in t['url']:
                     return websocket.create_connection(t['webSocketDebuggerUrl'], timeout=20, suppress_origin=True)
-        except OSError:
-            pass
+        except (OSError, subprocess.SubprocessError, websocket.WebSocketException) as x:
+            error = x
         time.sleep(1)
+    print('  proceso:', sh('pidof ' + PAQ), '| en pantalla:', sh('dumpsys window | grep -m1 mCurrentFocus'), '| sockets:', sh('grep -o webview_devtools.* /proc/net/unix'), '| error:', error)
+    print(sh('logcat -d -b crash')[-1500:])
     bien(False, 'abre BoxiHub')
 
 
@@ -145,6 +148,7 @@ apagadas = sh('settings get global sbc_apagadas').split(',')
 bien(apagadas[0].count('.') > 0, f'anotó lo que desactivó: {apagadas}')
 
 print('Volver atrás')
+sh('input keyevent 224; wm dismiss-keyguard')
 sh(f'am start -W -n {PAQ}/.Principal')
 ws = pagina(); time.sleep(3)
 js("document.querySelector('[data-ab=preparar]').click()")
