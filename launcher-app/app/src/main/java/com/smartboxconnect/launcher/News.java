@@ -39,6 +39,7 @@ final class News {
     }
 
     private static final String BASE = BuildConfig.CONFIG_BASE;
+    private static final String SOURCE = BuildConfig.VERSION_CODE + " " + BASE;
     private static final long EVERY = 30 * 60 * 1000L;
     private static final List<String> SEASONS = java.util.Arrays.asList("navidad", "anio-nuevo", "verano",
             "san-valentin", "fiestas-patrias", "halloween", "partido");
@@ -196,6 +197,8 @@ final class News {
     // ---------------------------------------------------------------- consulta
 
     static boolean due(Context c, boolean soon) {
+        // Recién instalada o actualizada, consulta al tiro
+        if (!SOURCE.equals(prefs(c).getString("consultado", ""))) return true;
         long passed = System.currentTimeMillis() - prefs(c).getLong("consulta", 0);
         return passed < 0 || passed > (soon ? 60 * 1000L : EVERY);
     }
@@ -224,7 +227,7 @@ final class News {
                 if (old.getName().startsWith("fondo-") && f != null && !old.getName().equals("fondo-" + imageName(f))) old.delete();
             }
             boolean changed = !text.equals(prefs(c).getString("config", "")) || name != null;
-            prefs(c).edit().putString("config", text).putLong("consulta", System.currentTimeMillis()).apply();
+            prefs(c).edit().putString("config", text).putLong("consulta", System.currentTimeMillis()).putString("consultado", SOURCE).apply();
             return changed;
         } catch (IOException | JSONException e) {
             return false;
