@@ -42,7 +42,9 @@ public class PanelWeb extends Activity {
         super.onCreate(b);
         datos = new Datos(this);
         cual = getIntent().getStringExtra("cual");
-        boolean iptv = "iptv".equals(cual);
+        boolean launcher = "launcher".equals(cual);
+        // Paneles que vienen dentro de la app: no cargan nada de internet, solo hablan con el repositorio
+        boolean iptv = "iptv".equals(cual) || launcher;
         // Aquí se ven clientes y códigos: no aparecen en capturas ni en apps recientes
         if ((getApplicationInfo().flags & 2) == 0) getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         float dp = getResources().getDisplayMetrics().density;
@@ -80,6 +82,10 @@ public class PanelWeb extends Activity {
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 if (!iptv) return null;
+                if (launcher && u0(r, IPTV)) try {
+                    String n = r.getUrl().getPath().substring(1);
+                    if (n.matches("fondo-[a-z-]+\\.webp")) return new WebResourceResponse("image/webp", null, getAssets().open(n));
+                } catch (Exception e) { }
                 // El panel de clientes solo puede hablar con el repositorio
                 Uri u = r.getUrl();
                 if ("https".equals(u.getScheme()) && "api.github.com".equals(u.getHost()) && u.getPath() != null && u.getPath().startsWith("/repos/NexumID/NexumID/contents/")) return null;
@@ -114,6 +120,11 @@ public class PanelWeb extends Activity {
         String clave = datos.secreto(Datos.GITHUB);
         anfitrion = SITIO;
         try {
+            if ("launcher".equals(cual)) {
+                web.addJavascriptInterface(new Privado(), "NxPrivate");
+                web.loadDataWithBaseURL(IPTV, archivo("launcher.html"), "text/html", "UTF-8", null);
+                return;
+            }
             if ("iptv".equals(cual)) {
                 web.addJavascriptInterface(new Privado(), "NxPrivate");
                 web.loadDataWithBaseURL(IPTV, archivo("iptv.html"), "text/html", "UTF-8", null);
@@ -147,6 +158,8 @@ public class PanelWeb extends Activity {
                 + guardar + ";location.replace('" + destino + "')</script>", "text/html", "UTF-8", null);
         } catch (Exception e) { finish(); }
     }
+
+    static boolean u0(WebResourceRequest r, String base) { return r.getUrl().toString().startsWith(base); }
 
     String archivo(String n) throws Exception {
         try (InputStream i = getAssets().open(n); ByteArrayOutputStream o = new ByteArrayOutputStream()) {
