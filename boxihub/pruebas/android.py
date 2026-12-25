@@ -93,6 +93,7 @@ def forgejo(ruta):
 
 adb('shell', 'wm', 'size', '720x1600'); adb('shell', 'wm', 'density', '290')  # menos carga para el emulador
 adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed')
+adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
 adb('install', '-r', APK)
 adb('shell', 'pm', 'grant', PAQ, 'android.permission.POST_NOTIFICATIONS')
 adb('shell', 'am', 'start', '-W', '-n', f'{PAQ}/.Principal')
@@ -202,7 +203,7 @@ p.espera("[...document.querySelectorAll('h2')].map(x=>x.textContent).join()=='Cl
 time.sleep(2); foto('8-inicio')
 p.js("Android.panel('tecnico','SBC Técnico','')")
 q = Pagina('sbc-soporte.nexumid-familia.workers.dev')
-q.espera("localStorage.getItem('marca')=='sigue'", 'SBC Técnico recuerda su clave')
+q.espera("document.title.includes('Soporte remoto')&&localStorage.getItem('marca')=='sigue'", 'SBC Técnico recuerda su clave')
 adb('shell', 'input', 'keyevent', '3'); time.sleep(2); adb('shell', 'input', 'swipe', '360', '1300', '360', '300'); time.sleep(3); foto('9-icono')
 assert 'FATAL EXCEPTION' not in adb('logcat', '-d', '-s', 'AndroidRuntime:E'), 'La app se cayó'
 print('TODO BIEN')
