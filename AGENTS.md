@@ -48,7 +48,7 @@ Piezas clave: `ui/Interfaz.java` (biblioteca), `ui/MandoTactil.java` (controles 
 
 ## Firma y lanzamiento a clientes
 
-- La APK se firma con la llave de la Tienda SBC (secretos `TIENDA_KEYSTORE_B64` y `TIENDA_KEYSTORE_PASS`), y la compilación falla si la huella no es la de siempre. Ningún asistente necesita ver la llave: **no la pidas, no la imprimas y no la subas**. Los pull requests se compilan con firma de pruebas.
+- La APK se firma con la misma llave de la Tienda SBC y las otras apps (secretos `TIENDA_KEYSTORE_*` o, si no existen, `CODIGOS_KEYSTORE_*`), y la compilación falla si la huella no es la de siempre. Ningún asistente necesita ver la llave: **no la pidas, no la imprimas y no la subas**. Los pull requests se compilan con firma de pruebas.
 - La app revisa `publicado/actualizacion.json` al abrirse, descarga la APK, comprueba su SHA-256 y la instala encima.
 - **Lanzar a todos los clientes:** 1) sube `versionCode` y `versionName` en `app/build.gradle`; 2) escribe los cambios en `novedades.txt`; 3) pon ese mismo `versionName` en `lanzamiento.txt`. Al llegar a `smart-box-retro-4`, sale para todos.
 - **Cambia `lanzamiento.txt` solo si Gerardo pidió lanzar esa versión y ya la probó en un equipo.** No edites `publicado/` a mano.

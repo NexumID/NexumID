@@ -14,19 +14,24 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - name: Probar lógica e interfaz
         run: sh herramientas/revisar.sh
-      - name: Preparar firma de la Tienda SBC
+      - name: Preparar la misma firma de las otras apps
         if: github.event_name == 'push'
         env:
-          LLAVE: ${{ secrets.TIENDA_KEYSTORE_B64 }}
+          T_B64: ${{ secrets.TIENDA_KEYSTORE_B64 }}
+          C_B64: ${{ secrets.CODIGOS_KEYSTORE_B64 }}
         run: |
-          [ -n "$LLAVE" ] || { echo "::error::Falta el secreto TIENDA_KEYSTORE_B64"; exit 1; }
-          echo "$LLAVE" | base64 -d > "$RUNNER_TEMP/k.jks"; echo "SBC_KEYSTORE=$RUNNER_TEMP/k.jks" >> "$GITHUB_ENV"
+          if [ -n "$T_B64" ]; then echo "$T_B64" | base64 -d > "$RUNNER_TEMP/k.jks"; echo "SBC_KEY_ALIAS=tienda" >> "$GITHUB_ENV"
+          elif [ -n "$C_B64" ]; then echo "$C_B64" | base64 -d > "$RUNNER_TEMP/k.jks"; echo "SBC_KEY_ALIAS=codigos" >> "$GITHUB_ENV"
+          else echo "::error::Faltan los secretos de firma"; exit 1; fi
+          echo "SBC_KEYSTORE=$RUNNER_TEMP/k.jks" >> "$GITHUB_ENV"
       - name: Compilar
         env:
-          SBC_KEYSTORE_PASS: ${{ github.event_name == 'push' && secrets.TIENDA_KEYSTORE_PASS || '' }}
-          SBC_KEY_ALIAS: tienda
-          SBC_KEY_PASS: ${{ github.event_name == 'push' && secrets.TIENDA_KEYSTORE_PASS || '' }}
-        run: sh ./gradlew --no-daemon :app:assembleRelease :panel:assembleRelease
+          T_PASS: ${{ github.event_name == 'push' && secrets.TIENDA_KEYSTORE_PASS || '' }}
+          C_PASS: ${{ github.event_name == 'push' && secrets.CODIGOS_KEYSTORE_PASS || '' }}
+        run: |
+          if [ "$SBC_KEY_ALIAS" = tienda ]; then P="$T_PASS"; else P="$C_PASS"; fi
+          export SBC_KEYSTORE_PASS="$P" SBC_KEY_PASS="$P"
+          sh ./gradlew --no-daemon :app:assembleRelease :panel:assembleRelease
       - name: Reunir APK
         run: |
           rm -f "$RUNNER_TEMP/k.jks"; mkdir salida
