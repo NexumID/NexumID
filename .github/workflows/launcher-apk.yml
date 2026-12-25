@@ -31,20 +31,22 @@ jobs:
           ./gradlew assembleRelease --stacktrace --no-daemon
       - name: Firmar
         env:
-          KS_B64: ${{ secrets.TIENDA_KEYSTORE_B64 }}
-          KS_PASS: ${{ secrets.TIENDA_KEYSTORE_PASS }}
+          KS_B64: ${{ secrets.CODIGOS_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.CODIGOS_KEYSTORE_PASS }}
         run: |
           set -euo pipefail
-          [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] || { echo "::error::Faltan los secretos de firma TIENDA_KEYSTORE_*"; exit 1; }
+          [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] || { echo "::error::Faltan los secretos de firma CODIGOS_KEYSTORE_*"; exit 1; }
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BT="$SDK/build-tools/$(ls "$SDK/build-tools" | sort -V | tail -1)"
           mkdir -p out
           "$BT/zipalign" -f -p 4 launcher-app/app/build/outputs/apk/release/app-release-unsigned.apk out/aligned.apk
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/k.jks"
-          "$BT/apksigner" sign --ks "$RUNNER_TEMP/k.jks" --ks-key-alias tienda \
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/k.jks" --ks-key-alias codigos \
             --ks-pass env:KS_PASS --key-pass env:KS_PASS --out out/SBC-Launcher.apk out/aligned.apk
           rm -f "$RUNNER_TEMP/k.jks"
-          "$BT/apksigner" verify --print-certs out/SBC-Launcher.apk
+          "$BT/apksigner" verify --print-certs out/SBC-Launcher.apk | tee out/firma.txt
+          # La misma llave de la tienda: si cambia, no se podría actualizar encima
+          grep -qi 5816ab81021be551f199662234aa8973cc8ba158c1b4359e2c4e8b4551cbb732 out/firma.txt || { echo "::error::Firma distinta a la de la tienda"; exit 1; }
           "$BT/aapt2" dump badging out/SBC-Launcher.apk | head -12
       - uses: actions/upload-artifact@v4
         with:
