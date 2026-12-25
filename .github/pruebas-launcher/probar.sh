@@ -45,6 +45,9 @@ k HOME; adb shell settings put global auto_time 0
 for f in 1210:navidad 1231:anio-nuevo 0120:verano 0212:san-valentin 0510:normal 0918:fiestas-patrias 1030:halloween; do
   y=2027; adb shell "su 0 date ${f%%:*}1200$y.00" >/dev/null; adb shell su 0 am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1; foto "30-fondo-${f#*:}" 3
 done
+# Botón Actualizar: debe abrir la tienda. Después, sin versión nueva en el catálogo real, el aviso no debe salir
+adb install -r tienda.apk; sleep 3; k HOME DPAD_DOWN DPAD_CENTER; foto 40-actualizar; k DPAD_CENTER; foto 41-abre-tienda 4
+adb install -r out/SBC-Launcher.apk; adb shell pm clear $P >/dev/null; adb shell am start -W -n $A >/dev/null; sleep 12; k BACK; foto 42-version-oficial 4
 adb logcat -d > "$OUT/registro.txt"
 grep -E "FATAL EXCEPTION|ANR in" -A12 "$OUT/registro.txt" | grep -A12 -E "smartboxconnect|FATAL" | head -40
 if grep -A3 "FATAL EXCEPTION" "$OUT/registro.txt" | grep -q "$P"; then echo "::error::El launcher se cerró"; exit 1; fi

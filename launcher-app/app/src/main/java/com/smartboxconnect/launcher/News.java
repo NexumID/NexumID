@@ -71,6 +71,8 @@ final class News {
 
     static ArrayList<Item> items(Context c) {
         ArrayList<Item> items = new ArrayList<>();
+        Item update = update(c);
+        if (update != null) items.add(update);
         JSONArray list = config(c).optJSONArray("avisos");
         String today = today();
         for (int i = 0; list != null && i < list.length() && items.size() < 10; i++) {
@@ -85,6 +87,49 @@ final class News {
             if (!item.title.isEmpty()) items.add(item);
         }
         return items;
+    }
+
+    // ---------------------------------------------------------------- versión nueva
+
+    /** Aviso de versión nueva, o null si está al día. Desaparece solo al actualizar. */
+    static Item update(Context c) {
+        SharedPreferences prefs = prefs(c);
+        int code = prefs.getInt("nueva", 0);
+        if (code <= BuildConfig.VERSION_CODE) return null;
+        String version = prefs.getString("nueva_version", "");
+        String news = prefs.getString("nueva_novedades", "");
+        Item item = new Item();
+        item.id = "version-" + code;
+        item.title = "Hay una actualización del launcher";
+        item.text = (news.isEmpty() ? "" : news + "\n\n") + "Abre la tienda, busca «Launcher" + (version.isEmpty() ? "" : " " + version)
+                + "» y presiona Actualizar. Tu inicio queda igual.";
+        item.action = "actualizar";
+        item.important = true;
+        return item;
+    }
+
+    /** La versión sale del mismo catálogo de la tienda: al publicar el launcher ahí, todos se enteran. */
+    private static boolean checkVersion(Context c) {
+        try {
+            JSONArray apps = new JSONObject(new String(get(BASE + "tienda/apps.json?t=" + System.currentTimeMillis() / 60000,
+                    1024 * 1024), "UTF-8")).optJSONArray("apps");
+            int code = 0;
+            String version = "";
+            String news = "";
+            for (int i = 0; apps != null && i < apps.length(); i++) {
+                JSONObject app = apps.optJSONObject(i);
+                if (app == null || app.optBoolean("oculta") || !c.getPackageName().equals(app.optString("paquete"))) continue;
+                code = app.optInt("versionCode");
+                version = cut(app.optString("version"), 20);
+                news = cut(app.optString("novedades"), 300);
+            }
+            if (code == prefs(c).getInt("nueva", 0)) return false;
+            prefs(c).edit().putInt("nueva", code).putString("nueva_version", version)
+                    .putString("nueva_novedades", news).apply();
+            return true;
+        } catch (IOException | JSONException e) {
+            return false;
+        }
     }
 
     private static String cut(String value, int max) {
@@ -157,6 +202,11 @@ final class News {
 
     /** Fuera del hilo principal. Devuelve true si llegó algo distinto. Si falla, queda lo último guardado. */
     static boolean refresh(Context c) {
+        boolean version = checkVersion(c);
+        return refreshConfig(c) || version;
+    }
+
+    private static boolean refreshConfig(Context c) {
         try {
             String text = new String(get(BASE + "launcher/config.json?t=" + System.currentTimeMillis() / 60000, 65536), "UTF-8");
             JSONObject config = new JSONObject(text);

@@ -64,7 +64,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: solo-para-la-prueba
-          path: out/SBC-Launcher-Test.apk
+          path: |
+            out/SBC-Launcher-Test.apk
+            out/SBC-Launcher.apk
           retention-days: 2
       - name: Subir la prueba (Releases)
         env:

@@ -935,9 +935,10 @@ public final class MainActivity extends Activity {
                         News.setSeasonal(this, !News.seasonal(this));
                         applyWallpaper();
                     } else {
-                        new Window(this).setTitle("Smartboxconnect 0.4.0")
+                        new Window(this).setTitle("Smartboxconnect " + BuildConfig.VERSION_NAME)
                                 .setMessage(Build.MANUFACTURER + " " + Build.MODEL
-                                        + "\nAndroid " + Build.VERSION.RELEASE)
+                                        + "\nAndroid " + Build.VERSION.RELEASE
+                                        + (News.update(this) != null ? "\n\nHay una versión nueva en la tienda." : ""))
                                 .setPositiveButton("Cerrar", null).show();
                     }
                 })
@@ -1204,6 +1205,7 @@ public final class MainActivity extends Activity {
                 .setMessage(item.text.isEmpty() ? item.title : item.text)
                 .setNegativeButton("Cerrar", null);
         if ("tienda".equals(item.action)) window.setPositiveButton("Abrir la tienda", (d, which) -> openStore());
+        if ("actualizar".equals(item.action)) window.setPositiveButton("Actualizar", (d, which) -> openStore());
         if ("soporte".equals(item.action)) window.setPositiveButton("Pedir ayuda", (d, which) -> support());
         if (news.size() > 1) {
             window.setNeutralButton("Siguiente", (d, which) -> openNews((index + 1) % news.size()));

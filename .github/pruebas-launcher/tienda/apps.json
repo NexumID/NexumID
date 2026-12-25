@@ -1,0 +1,16 @@
+{
+ "apps": [
+  {
+   "nombre": "Otra",
+   "paquete": "com.otra.app",
+   "versionCode": 99999
+  },
+  {
+   "nombre": "Launcher",
+   "paquete": "com.smartboxconnect.launcher",
+   "version": "9.9.9",
+   "versionCode": 9999,
+   "novedades": "Ejemplo de novedades de la versión nueva."
+  }
+ ]
+}
