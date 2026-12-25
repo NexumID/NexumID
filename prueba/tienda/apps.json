@@ -4,17 +4,17 @@
   {
    "id": "launcher",
    "nombre": "Launcher Smartboxconnect",
-   "version": "1.1.1",
-   "versionCode": 211,
+   "version": "1.2.0",
+   "versionCode": 220,
    "descripcion": "PRUEBA. Pantalla de inicio con tu marca, tus apps ordenadas y soporte directo con Boxi.",
    "categoria": "Herramientas",
    "plataforma": "tv",
    "paquete": "com.smartboxconnect.launcher",
    "destacada": true,
-   "novedades": "Versión final: icono nuevo de Smartboxconnect.",
+   "novedades": "El launcher ahora se actualiza desde su propio aviso.",
    "url": "https://github.com/NexumID/NexumID/releases/download/prueba-launcher/SBC-Launcher-Prueba.apk",
    "icono": "https://raw.githubusercontent.com/NexumID/NexumID/prueba-actualizacion/prueba/icono.png",
-   "tamano": "4.3 MB"
+   "tamano": "3.4 MB"
   }
  ]
 }
