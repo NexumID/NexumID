@@ -13,6 +13,7 @@ import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -128,6 +129,8 @@ public final class MainActivity extends Activity {
     private View pendingFocus;
     private final HashMap<String, View> headerShortcuts = new HashMap<>();
     private String lastFocus = "";
+    private int builtWidth;
+    private int builtHeight;
     private int cardWidth;
     private int cardHeight;
     private boolean resumed;
@@ -263,6 +266,14 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("Ahora no", null).show();
     }
 
+    /** Si una app giró la pantalla no se rehace nada; solo si cambió de verdad la resolución (por ejemplo, otro TV). */
+    @Override
+    public void onConfigurationChanged(Configuration now) {
+        super.onConfigurationChanged(now);
+        if (now.screenWidthDp > now.screenHeightDp
+                && (now.screenWidthDp != builtWidth || now.screenHeightDp != builtHeight)) recreate();
+    }
+
     /** Las ventanas y otras apps hacen volver las barras de Android: se esconden otra vez. */
     @Override
     public void onWindowFocusChanged(boolean focused) {
@@ -282,6 +293,8 @@ public final class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(FULL_SCREEN);
         int screenH = getResources().getConfiguration().screenHeightDp;
         int screenW = getResources().getConfiguration().screenWidthDp;
+        builtWidth = screenW;
+        builtHeight = screenH;
         boolean small = screenH < 430;
         int rail = Math.max(54, Math.min(78, (int) (screenW * 0.075f)));
         int header = (int) (screenH * 0.17f);
