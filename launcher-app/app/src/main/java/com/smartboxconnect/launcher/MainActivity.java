@@ -28,6 +28,7 @@ import android.os.StatFs;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -63,6 +64,12 @@ public final class MainActivity extends Activity {
     private static final String FOCUS_ADD = "@add";
     private static final String FOCUS_SUPPORT = "@support";
 
+    /** Pantalla completa; las banderas LAYOUT evitan que todo se corra si Android asoma sus barras. */
+    private static final int FULL_SCREEN = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
 
@@ -88,6 +95,18 @@ public final class MainActivity extends Activity {
                 if (!windows.get(i).isShowing()) windows.remove(i);
             }
             windows.add(dialog);
+            View decor = dialog.getWindow().getDecorView();
+            decor.setSystemUiVisibility(FULL_SCREEN);
+            // Con el control remoto, OK debe responder al tiro: el foco parte en el botón principal
+            decor.post(() -> {
+                View message = dialog.findViewById(android.R.id.message);
+                if (message == null || message.getVisibility() != View.VISIBLE) return;
+                View main = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+                if (main == null || main.getVisibility() != View.VISIBLE) {
+                    main = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+                }
+                if (main != null) main.requestFocus();
+            });
             return dialog;
         }
     }
@@ -244,6 +263,13 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("Ahora no", null).show();
     }
 
+    /** Las ventanas y otras apps hacen volver las barras de Android: se esconden otra vez. */
+    @Override
+    public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) getWindow().getDecorView().setSystemUiVisibility(FULL_SCREEN);
+    }
+
     /** Es la pantalla de inicio: Atrás nunca la cierra, solo vuelve a la primera app. */
     @Override
     public void onBackPressed() {
@@ -253,8 +279,7 @@ public final class MainActivity extends Activity {
     // ---------------------------------------------------------------- pantalla
 
     private void build() {
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
+        getWindow().getDecorView().setSystemUiVisibility(FULL_SCREEN);
         int screenH = getResources().getConfiguration().screenHeightDp;
         int screenW = getResources().getConfiguration().screenWidthDp;
         boolean small = screenH < 430;
@@ -365,6 +390,7 @@ public final class MainActivity extends Activity {
         button.setFocusable(true);
         button.setFocusableInTouchMode(true);
         button.setClickable(true);
+        ownFocus(button);
         button.setContentDescription("Boxi · Soporte técnico. Pulsa OK para abrir soporte");
         LinearLayout caption = new LinearLayout(this);
         caption.setOrientation(LinearLayout.VERTICAL);
@@ -411,6 +437,7 @@ public final class MainActivity extends Activity {
         tab.setFocusable(true);
         tab.setFocusableInTouchMode(true);
         tab.setClickable(true);
+        ownFocus(tab);
         boolean home = icon == NavIcon.HOME;
         float density = getResources().getDisplayMetrics().density;
         Drawable normal = new RailSurface(home, false, density);
@@ -493,10 +520,29 @@ public final class MainActivity extends Activity {
         if (lastFocus.equals(FOCUS_SUPPORT)) target = boxiButton;
         if (headerShortcuts.containsKey(lastFocus)) target = headerShortcuts.get(lastFocus);
         View focus = target != null ? target : firstTile;
+        connectFocus();
         pendingFocus = focus;
         tiles.post(() -> {
             if (resumed && pendingFocus == focus) restoreFocus(focus);
         });
+    }
+
+    /** Flechas del control: arriba van los accesos, abajo Boxi, a la izquierda la barra. */
+    private void connectFocus() {
+        int first = firstTile.getId();
+        int top = headerShortcuts.get("@turbo").getId();
+        for (int i = 0; i < tiles.getChildCount(); i++) {
+            tiles.getChildAt(i).setNextFocusUpId(top);
+            tiles.getChildAt(i).setNextFocusDownId(boxiButton.getId());
+        }
+        for (int i = 0; i < tabs.getChildCount(); i++) tabs.getChildAt(i).setNextFocusRightId(first);
+        for (View shortcut : headerShortcuts.values()) shortcut.setNextFocusDownId(first);
+        boxiButton.setNextFocusUpId(first);
+    }
+
+    /** El recuadro gris de Android 8+ sobra: cada botón ya dibuja su propio foco. */
+    private static void ownFocus(View view) {
+        if (Build.VERSION.SDK_INT >= 26) view.setDefaultFocusHighlightEnabled(false);
     }
 
     private void restoreFocus(View view) {
@@ -514,6 +560,7 @@ public final class MainActivity extends Activity {
         tile.setFocusable(true);
         tile.setFocusableInTouchMode(true);
         tile.setClickable(true);
+        ownFocus(tile);
         float density = getResources().getDisplayMetrics().density;
         Drawable normal = new LaunchCard(cyan, density, false);
         Drawable selected = new LaunchCard(cyan, density, true);
@@ -551,6 +598,12 @@ public final class MainActivity extends Activity {
         if (hold != null) {
             tile.setOnLongClickListener(v -> {
                 hold.run();
+                return true;
+            });
+            // La tecla Menú del control hace lo mismo que mantener OK
+            tile.setOnKeyListener((v, code, event) -> {
+                if (code != KeyEvent.KEYCODE_MENU) return false;
+                if (event.getAction() == KeyEvent.ACTION_UP) hold.run();
                 return true;
             });
         }
@@ -1036,6 +1089,7 @@ public final class MainActivity extends Activity {
         view.setFocusable(true);
         view.setFocusableInTouchMode(true);
         view.setClickable(true);
+        ownFocus(view);
         view.setBackground(surface(false));
         view.setOnFocusChangeListener((v, focused) -> {
             v.setBackground(surface(focused));

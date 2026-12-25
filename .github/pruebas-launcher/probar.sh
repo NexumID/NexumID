@@ -24,22 +24,21 @@ k BACK; foto 02-inicio
 adb shell cmd package set-home-activity $A || true
 k HOME; sleep 3; k DPAD_RIGHT; foto 03-foco
 k DPAD_CENTER; foto 04-agregar; k DPAD_DOWN DPAD_CENTER; foto 05-agregada
-adb shell input keyevent --longpress DPAD_CENTER; foto 06-menu-app; k HOME; foto 07-tecla-inicio
-adb shell svc wifi disable; adb shell svc data disable; foto 08-sin-internet 6; adb shell svc wifi enable; adb shell svc data enable
-# Barra lateral
-k DPAD_LEFT; foto 09-barra; k DPAD_DOWN DPAD_CENTER; foto 10-todas; k HOME DPAD_LEFT DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER; foto 11-ajustes
-k DPAD_CENTER; foto 12-rendimiento; k HOME; k DPAD_DOWN DPAD_DOWN; foto 13-boxi; k DPAD_CENTER; foto 14-soporte
-k DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; foto 15-soporte-directo 4
-k HOME; foto 16-vuelta
-# Rayo
-k DPAD_UP; foto 17-cabecera; k DPAD_CENTER; foto 18-rayo 2
+k HOME; k DPAD_RIGHT MENU; foto 06-menu-app; k HOME; foto 07-tecla-inicio
+adb shell svc data disable; adb shell su 0 svc wifi disable; foto 08-sin-internet 6; adb shell su 0 svc wifi enable; adb shell svc data enable
+k DPAD_LEFT; foto 09-barra; k DPAD_CENTER; foto 10-todas
+k HOME DPAD_LEFT DPAD_DOWN DPAD_DOWN DPAD_CENTER; foto 11-ajustes; k DPAD_CENTER; foto 12-rendimiento
+k HOME DPAD_DOWN; foto 13-boxi; k DPAD_CENTER; foto 14-soporte; k DPAD_CENTER; foto 15-soporte-directo 4
+k HOME; foto 16-vuelta; k DPAD_UP; foto 17-cabecera
+for x in com.android.chrome com.android.settings com.google.android.youtube; do adb shell monkey -p $x -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 3; done
+k HOME DPAD_UP DPAD_CENTER; foto 18-rayo 2
 echo "== cuadros"; adb shell dumpsys gfxinfo $P | grep -E "Total frames|Janky|percentile" | tr -d '\r' | tee "$OUT/cuadros.txt"
 echo "== memoria"; adb shell dumpsys meminfo $P | grep -E "TOTAL|Graphics|Native Heap|Java Heap" | tr -d '\r' | tee "$OUT/memoria.txt"
 echo "== procesador en reposo (Boxi quieto)"; k HOME; sleep 5
 pid=$(adb shell pidof $P | tr -d '\r'); a=$(adb shell cat /proc/$pid/stat | awk '{print $14+$15}'); sleep 10; b=$(adb shell cat /proc/$pid/stat | awk '{print $14+$15}'); echo "$((b-a)) centésimas de segundo en 10 s" | tee "$OUT/reposo.txt"
 # Tienda actual de los clientes (sin entrada directa)
-adb install -r tienda19.apk; sleep 3; k HOME DPAD_DOWN DPAD_DOWN DPAD_CENTER; foto 19-soporte-tienda-actual
-adb uninstall cl.smartboxconnect.tienda; sleep 4; k HOME; foto 20-sin-tienda; k DPAD_DOWN DPAD_DOWN DPAD_CENTER; foto 21-soporte-sin-tienda
+adb install -r tienda19.apk; sleep 3; k HOME DPAD_DOWN DPAD_CENTER; foto 19-soporte-tienda-actual
+adb uninstall cl.smartboxconnect.tienda; sleep 4; k HOME; foto 20-sin-tienda; k DPAD_DOWN DPAD_CENTER; foto 21-soporte-sin-tienda
 adb logcat -d > "$OUT/registro.txt"
 grep -E "FATAL EXCEPTION|ANR in" -A12 "$OUT/registro.txt" | grep -A12 -E "smartboxconnect|FATAL" | head -40
 if grep -A3 "FATAL EXCEPTION" "$OUT/registro.txt" | grep -q "$P"; then echo "::error::El launcher se cerró"; exit 1; fi
