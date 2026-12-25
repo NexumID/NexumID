@@ -153,7 +153,7 @@ public class MainActivity extends Activity {
         limpiar.setEnabled(false);
         restaurar.setEnabled(false);
         depuracion.setVisibility(View.GONE);
-        estado.setText("Preparando...");
+        estado.setText("Buscando permisos (puede tardar 30 segundos)...");
         new Thread(() -> {
             String fin;
             boolean ayuda = false;
