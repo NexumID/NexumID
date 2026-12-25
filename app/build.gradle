@@ -1,0 +1,61 @@
+plugins { id 'com.android.application' }
+
+// Universal by default. For an ARM-only TV box build (about 5 MB smaller), run:
+//   ./gradlew :app:assembleRelease -Pboxi.abis=armeabi-v7a,arm64-v8a
+def boxiAbis = (findProperty('boxi.abis') ?: 'armeabi-v7a,arm64-v8a,x86,x86_64')
+        .toString().split(',').collect { it.trim() }.findAll { it }
+android {
+    namespace 'cl.smartboxconnect.antibloqueo'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'cl.smartboxconnect.antibloqueo.lite'
+        minSdk 24
+        targetSdk 35
+        versionCode 30
+        versionName '0.8.1-LAB'
+        ndk { abiFilters.addAll(boxiAbis) }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled true
+    }
+    testOptions { unitTests.includeAndroidResources = true }
+    buildTypes {
+        debug {
+            // Installs next to the published app, without replacing it.
+            applicationIdSuffix '.prueba'
+            versionNameSuffix '-prueba'
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+    packaging {
+        jniLibs {
+            // Must stay true: the OpenVPN engine executes libovpnexec.so from nativeLibraryDir.
+            useLegacyPackaging true
+            // This pinned dependency always selects the OpenVPN 2 engine.
+            excludes += ['**/libovpn3.so', '**/libosslutil.so', '**/libosslspeedtest.so']
+        }
+    }
+}
+dependencies {
+    // VPN engine, server list and session. It brings the OpenVPN library with it.
+    implementation project(':boxilink-core')
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+}
+
+// Pass explicitly configured network/trust properties to Robolectric's SDK resolver.
+tasks.withType(Test).configureEach {
+    ['http.proxyHost','http.proxyPort','https.proxyHost','https.proxyPort','javax.net.ssl.trustStore','javax.net.ssl.trustStorePassword'].each { key ->
+        if (System.getProperty(key)) systemProperty key, System.getProperty(key)
+    }
+    systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+    maxHeapSize = '1536m'
+}
