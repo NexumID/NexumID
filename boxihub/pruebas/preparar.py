@@ -40,12 +40,24 @@ def pagina():
     bien(False, 'abre BoxiHub')
 
 
-def js(e):
+def evalua(e):
     ws.send(json.dumps({'id': 1, 'method': 'Runtime.evaluate', 'params': {'expression': e, 'returnByValue': True, 'userGesture': True}}))
     while True:
         r = json.loads(ws.recv())
         if r.get('id') == 1:
             return r['result']['result'].get('value')
+
+
+def js(e, intentos=3):
+    """La conexión puede engancharse mientras el emulador está cargado: se reconecta."""
+    global ws
+    try:
+        return evalua(e)
+    except (websocket.WebSocketException, OSError):
+        if not intentos:
+            raise
+        ws = pagina()
+        return js(e, intentos - 1)
 
 
 def toca(patron):
@@ -58,7 +70,13 @@ def toca(patron):
             return True
 
 
+sh('wm size 720x1600; wm density 290')  # menos carga para el emulador
 print('Android', sh('getprop ro.build.version.release'), sh('getprop ro.product.model'), '| adb seguro:', sh('getprop ro.adb.secure'))
+# Las TV Box traen la depuración por red abierta; al emulador hay que abrírsela
+if '15B3' not in sh("cat /proc/net/tcp /proc/net/tcp6 | grep ' 0A '"):
+    print('  abriendo depuración por red:', adb('tcpip', '5555').strip())
+    time.sleep(4); adb('wait-for-device')
+print('puertos:', sh("cat /proc/net/tcp /proc/net/tcp6 | grep ' 0A ' | awk '{print $2}' | tr '\\n' ' '"))
 print('antes:', sh('getprop persist.sys.timezone'), '|', sh('am get-config').split('\n')[0][:60])
 adb('install', '-r', APK, seg=180)
 sh(f'am start -W -n {PAQ}/.Principal')
@@ -73,6 +91,8 @@ for _ in range(30):
         foto('0-permiso')
     toca(r'text="(Allow|ALLOW|Permitir|OK)"')
     time.sleep(1.5)
+if not js("!!document.getElementById('pp')"):
+    print('  aviso:', js("document.getElementById('av').textContent+' | '+document.getElementById('ho').innerText"))
 bien(js("!!document.getElementById('pp')"), 'lee la caja')
 apps = js("[...document.querySelectorAll('[data-q]')].map(b=>b.dataset.q).join()").split(',')
 print('  ofrece:', apps)
@@ -84,7 +104,7 @@ js("document.getElementById('pp').click()")
 visto, fin = '', time.time() + 240
 while time.time() < fin:
     try:
-        visto = js("document.getElementById('v').innerText") or visto
+        visto = js("document.getElementById('v').innerText", 0 if 'Reiniciando' in visto else 3) or visto
     except Exception:
         break  # la caja (y con ella BoxiHub) se está reiniciando
     if 'Intentar otra vez' in visto:

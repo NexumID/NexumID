@@ -138,7 +138,7 @@ jobs:
           cores: 3
           ram-size: 3072M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: timeout -k 10 900 python3 -u boxihub/pruebas/preparar.py prueba.apk
       - uses: actions/upload-artifact@v4
         if: always()
