@@ -1,5 +1,15 @@
 [
   {
+    "name": "SBC-Launcher",
+    "file": "SBC-Launcher.apk",
+    "path": "descargas/SBC-Launcher.apk",
+    "url": "https://nexumid.cl/descargas/SBC-Launcher.apk",
+    "raw": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/SBC-Launcher.apk",
+    "size": 3373136,
+    "date": "2026-12-25",
+    "code": ""
+  },
+  {
     "name": "AnimeAV1-sbc",
     "file": "AnimeAV1-sbc.apk",
     "path": "descargas/AnimeAV1-sbc.apk",

@@ -21,6 +21,24 @@
       "novedades": "El Launcher Smartboxconnect ahora abre directo el soporte remoto. Tu código y tus apps quedan igual."
     },
     {
+      "id": "launcher-smartboxconnect",
+      "nombre": "Launcher SBC (solo clientes)",
+      "version": "1.2.0",
+      "versionCode": 220,
+      "descripcion": "SOLO PARA CLIENTES de Smart Box Connect: requiere una configuración especial que hacemos nosotros. Pídenos ayuda antes de instalarlo. Es la pantalla de inicio de tu TV Box, con tus apps ordenadas, avisos y soporte directo con Boxi.",
+      "categoria": "Herramientas",
+      "plataforma": "tv",
+      "paquete": "com.smartboxconnect.launcher",
+      "destacada": false,
+      "archivo": "SBC-Launcher.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/SBC-Launcher.apk?v=c43d248e58fe",
+      "tamano": "3.2 MB",
+      "sha256": "c43d248e58fe9ee732dba411009d05a1789dc72eee8029a8cd75f05a5f4b7f08",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/launcher-smartboxconnect.png?v=9fdaa25e",
+      "actualizado": "2026-12-25",
+      "novedades": "Primera versión para clientes. Desde ahora se actualiza con su propio aviso."
+    },
+    {
       "id": "xuper-sbc-premium-vpn",
       "nombre": "Xuper SBC Premium vpn",
       "version": "4.3.1",
