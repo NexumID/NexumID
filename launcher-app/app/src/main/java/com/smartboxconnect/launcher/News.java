@@ -124,7 +124,7 @@ final class News {
     /** La versión sale del mismo catálogo de la tienda: al publicar el launcher ahí, todos se enteran. */
     private static boolean checkVersion(Context c) {
         try {
-            JSONArray apps = new JSONObject(new String(get(BASE + "tienda/apps.json?t=" + System.currentTimeMillis() / 60000,
+            JSONArray apps = new JSONObject(new String(get(c, BASE + "tienda/apps.json?t=" + System.currentTimeMillis() / 60000,
                     1024 * 1024), "UTF-8")).optJSONArray("apps");
             int code = 0;
             String version = "";
@@ -141,6 +141,7 @@ final class News {
                     .putString("nueva_novedades", news).apply();
             return true;
         } catch (IOException | JSONException e) {
+            android.util.Log.w("SBC", "Sin novedades: " + e);
             return false;
         }
     }
@@ -252,16 +253,18 @@ final class News {
         // Un equipo casi lleno se pone lento: ahí no se baja nada
         if (c.getFilesDir().getUsableSpace() < 150L * 1024 * 1024) return false;
         try {
-            download(BASE + "launcher/espacio/" + name, spaceFile(c, name), 20L * 1024 * 1024, name.endsWith(".mp4"));
+            download(c, BASE + "launcher/espacio/" + name, spaceFile(c, name), 20L * 1024 * 1024, name.endsWith(".mp4"));
             return true;
         } catch (IOException e) {
+            android.util.Log.w("SBC", "No bajó el espacio: " + e);
             return false; // se reintenta en la próxima consulta
         }
     }
 
     /** Va directo al disco: un video no cabe en la memoria de un equipo de 1 GB. */
-    private static void download(String url, File file, long max, boolean video) throws IOException {
+    private static void download(Context c, String url, File file, long max, boolean video) throws IOException {
         HttpURLConnection http = (HttpURLConnection) new URL(url).openConnection();
+        Roots.apply(c, http);
         http.setConnectTimeout(10000);
         http.setReadTimeout(20000);
         // Sin comprimir, para poder comparar el tamaño anunciado
@@ -309,13 +312,13 @@ final class News {
 
     private static boolean refreshConfig(Context c) {
         try {
-            String text = new String(get(BASE + "launcher/config.json?t=" + System.currentTimeMillis() / 60000, 65536), "UTF-8");
+            String text = new String(get(c, BASE + "launcher/config.json?t=" + System.currentTimeMillis() / 60000, 65536), "UTF-8");
             JSONObject config = new JSONObject(text);
             JSONObject f = config.optJSONObject("fondo");
             String name = f != null && "propio".equals(f.optString("modo")) ? imageName(f) : null;
             if (name != null && !ownFile(c, name).exists()) {
                 try {
-                    save(get(BASE + "launcher/fondos/" + name, 3 * 1024 * 1024), ownFile(c, name));
+                    save(get(c, BASE + "launcher/fondos/" + name, 3 * 1024 * 1024), ownFile(c, name));
                 } catch (IOException e) {
                     name = null; // los avisos igual sirven; la imagen se reintenta después
                 }
@@ -328,12 +331,14 @@ final class News {
             prefs(c).edit().putString("config", text).putLong("consulta", System.currentTimeMillis()).putString("consultado", SOURCE).apply();
             return changed;
         } catch (IOException | JSONException e) {
+            android.util.Log.w("SBC", "Sin novedades: " + e);
             return false;
         }
     }
 
-    private static byte[] get(String url, int max) throws IOException {
+    private static byte[] get(Context c, String url, int max) throws IOException {
         HttpURLConnection http = (HttpURLConnection) new URL(url).openConnection();
+        Roots.apply(c, http);
         http.setConnectTimeout(10000);
         http.setReadTimeout(15000);
         http.setUseCaches(false);

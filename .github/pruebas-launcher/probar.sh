@@ -69,6 +69,7 @@ open('a.xml','w',encoding='utf-8').write(s[:m.start(2)]+html.escape(json.dumps(c
 PY
   adb push a.xml /data/local/tmp/a.xml >/dev/null; adb shell "su 0 cp /data/local/tmp/a.xml $V; su 0 chown $U:$U $V; su 0 restorecon $V"; k HOME; sleep 4; }
 k HOME; sleep 2; espera "El video se bajó" "$(adb shell su 0 ls /data/data/$P/files | tr '\r\n' '  ')" 'espacio-prueba-1.mp4'
+adb logcat -d -s SBC | tail -5
 foto 57-video-y-aviso 1; k DPAD_DOWN; espera "Abajo llega al video" "$(foco)" '"Video'; k DPAD_DOWN; espera "y después al aviso" "$(foco)" 'Aviso'
 k DPAD_UP DPAD_CENTER; foto 58-video-sonido 1; k DPAD_RIGHT; espera "A la derecha está Boxi" "$(foco)" Boxi
 adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 3; espera "Suelta el video al salir" "$(adb shell dumpsys media.player | grep -c 'AwesomePlayer\|NuPlayer$' | tr -d '\r')" '^0$'; k HOME; foto 59-video-vuelve 2
@@ -76,7 +77,7 @@ pone '{}' limpio; foto 60-video-solo 1; adb exec-out screencap -p > v2.png; slee
 adb push .github/pruebas-launcher/launcher/espacio/prueba-2.jpg /data/local/tmp/i.jpg >/dev/null; I=/data/data/$P/files/espacio-prueba-2.jpg
 adb shell "su 0 cp /data/local/tmp/i.jpg $I; su 0 chown $U:$U $I; su 0 restorecon $I"
 pone '{"tipo":"imagen","archivo":"launcher/espacio/prueba-2.jpg","accion":"tienda"}'; foto 61-imagen 1; k DPAD_DOWN; espera "La imagen con botón recibe el foco" "$(foco)" '"Imagen'; k DPAD_CENTER; sleep 3; espera "y abre la tienda" "$(adb shell dumpsys window | grep mCurrentFocus)" cl.smartboxconnect.tienda
-pone '{"tipo":"mensaje","archivo":"","accion":"","titulo":"¡Oferta de fin de año!","texto":"Renueva antes del 31 y te regalamos un mes.\\nEscríbenos por WhatsApp o pide ayuda a Boxi."}'; foto 62-mensaje 1; k DPAD_DOWN; espera "Un mensaje sin botón no estorba al control" "$(foco)" 'Boxi'
+pone '{"tipo":"mensaje","archivo":"","accion":"","titulo":"¡Oferta de fin de año!","texto":"Renueva antes del 31 y te regalamos un mes.\nEscríbenos por WhatsApp o pide ayuda a Boxi."}'; foto 62-mensaje 1; k DPAD_DOWN; espera "Un mensaje sin botón no estorba al control" "$(foco)" 'Boxi'
 echo "esto no es un video" > malo.mp4; adb push malo.mp4 /data/local/tmp/m.mp4 >/dev/null; adb shell "su 0 cp /data/local/tmp/m.mp4 /data/data/$P/files/espacio-malo.mp4; su 0 chown $U:$U /data/data/$P/files/espacio-malo.mp4; su 0 restorecon /data/data/$P/files/espacio-malo.mp4"
 pone '{"tipo":"video","archivo":"launcher/espacio/malo.mp4"}'; foto 63-video-malo 3
 pone '{"activo":false}'; foto 64-apagado 1; k DPAD_DOWN; espera "Apagado no deja hueco en el control" "$(foco)" 'Boxi'
