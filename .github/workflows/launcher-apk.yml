@@ -69,9 +69,9 @@ jobs:
   probar:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     permissions:
-      contents: read
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -95,3 +95,10 @@ jobs:
         with:
           name: fotos-${{ matrix.api }}
           path: fotos-${{ matrix.api }}
+      - name: Dejar las fotos en la prueba
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip -qr "fotos-android-${{ matrix.api }}.zip" "fotos-${{ matrix.api }}"
+          gh release upload prueba-launcher "fotos-android-${{ matrix.api }}.zip" --clobber -R "${{ github.repository }}"

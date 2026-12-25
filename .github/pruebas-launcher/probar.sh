@@ -3,13 +3,14 @@
 set -uo pipefail
 API=$1; OUT="$PWD/fotos-$API"; mkdir -p "$OUT"
 SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"; export PATH="$SDK/cmdline-tools/latest/bin:$SDK/platform-tools:$SDK/emulator:$PATH"
+export ANDROID_AVD_HOME="$HOME/avd"; mkdir -p "$ANDROID_AVD_HOME"
 IMG="system-images;android-$API;google_apis;x86_64"
 yes | sdkmanager --licenses >/dev/null 2>&1
 sdkmanager "$IMG" "emulator" "platform-tools" >/dev/null || exit 1
 echo no | avdmanager create avd -f -n tv -k "$IMG" >/dev/null
-printf 'hw.lcd.width=1920\nhw.lcd.height=1080\nhw.lcd.density=320\nhw.ramSize=2048\nhw.keyboard=yes\nhw.dPad=yes\nhw.initialOrientation=landscape\n' >> ~/.android/avd/tv.avd/config.ini
+printf 'hw.lcd.width=1920\nhw.lcd.height=1080\nhw.lcd.density=320\nhw.ramSize=2048\nhw.keyboard=yes\nhw.dPad=yes\nhw.initialOrientation=landscape\n' >> "$ANDROID_AVD_HOME/tv.avd/config.ini"
 emulator -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on >"$OUT/emulador.txt" 2>&1 &
-adb wait-for-device
+timeout 180 adb wait-for-device || { echo "::error::El emulador no partió"; tail -20 "$OUT/emulador.txt"; exit 1; }
 for i in $(seq 1 120); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
 sleep 15; adb logcat -c
 P=com.smartboxconnect.launcher; A=$P/.MainActivity
