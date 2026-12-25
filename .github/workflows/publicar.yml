@@ -1,0 +1,26 @@
+name: Publicar SBC Limpiador
+# Publica el APK ya compilado (misma firma), sin volver a compilar.
+on:
+  push:
+    branches: ['sbc-limpiador']
+    paths: ['.github/workflows/publicar.yml']
+permissions:
+  contents: write
+  actions: read
+env:
+  RUN: '51822794544'
+  TAG: limpiador-v1.0.1
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n SBC-Limpiador
+      - run: |
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/aapt2" dump badging SBC-Limpiador.apk | head -3
+          sha256sum SBC-Limpiador.apk
+      # --latest=false: no reemplaza la descarga "latest" de las otras apps
+      - run: >
+          gh release create "$TAG" SBC-Limpiador.apk -R "$GITHUB_REPOSITORY"
+          --target "$GITHUB_SHA" --latest=false --title "SBC Limpiador 1.0.1"
+          --notes "Quita apps de fabrica en TV Box. Version de prueba."
