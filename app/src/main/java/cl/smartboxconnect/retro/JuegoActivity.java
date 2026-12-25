@@ -3,6 +3,7 @@ package cl.smartboxconnect.retro;
 import android.app.Activity;
 import android.content.*;
 import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.graphics.*;
 import android.media.*;
 import android.os.*;
@@ -20,19 +21,26 @@ public final class JuegoActivity extends Activity implements SurfaceHolder.Callb
     private static final int NADA = 0, GUARDAR = 1, CARGAR = 2, CONTINUAR = 3, AL_SALIR = 4;
     private Juego juego; private boolean arcade, tv, vibrar, salidaPedida; private String modo, lineas; private File partida, manual; private float opacidad;
     private SurfaceView video; private Encima encima; private Mandos mandos; private final MandoTactil tactil = new MandoTactil(); private MenuPausa menu; private Thread hilo;
-    private volatile boolean corre, pausado, listo, puedeGuardar; private volatile int orden, dedos; private volatile String fallo; private boolean menuAbierto, comboSuelto = true;
+    private boolean conMando, parado, velocidad, limitado; private volatile int porciento; private volatile boolean perdida;
+    private volatile boolean corre, pausado, listo, puedeGuardar; private volatile int orden, dedos; private volatile String fallo; private boolean menuAbierto, comboSuelto = true, alFrente;
 
     @Override protected void onCreate(Bundle s) {
         super.onCreate(s); Intent i = getIntent(); juego = new Juego(); juego.id = i.getStringExtra("id"); juego.sistema = Sistema.de(i.getStringExtra("sistema")); String ruta = i.getStringExtra("ruta");
         if (juego.id == null || juego.sistema == null || ruta == null) { finish(); return; }
         juego.titulo = i.getStringExtra("titulo"); juego.completar(); juego.archivo = new File(ruta); arcade = juego.sistema.esArcade(); tv = i.getBooleanExtra("tv", false); modo = i.getStringExtra("imagen"); lineas = i.getStringExtra("lineas"); vibrar = i.getBooleanExtra("vibrar", true); opacidad = i.getFloatExtra("opacidad", .55f);
         partida = new File(i.getStringExtra("partida")); manual = new File(partida.getPath() + ".manual"); if (i.getBooleanExtra("continuar", false)) orden = CONTINUAR;
-        setRequestedOrientation(tv ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_LOCKED); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); setVolumeControlStream(AudioManager.STREAM_MUSIC);
-        mandos = new Mandos(this, new Runnable() { @Override public void run() { ajustar(); } }); mandos.preparar(juego.sistema, juego.seisBotones, i.getIntArrayExtra("mapa"));
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); setVolumeControlStream(AudioManager.STREAM_MUSIC);
+        mandos = new Mandos(this, new Runnable() { @Override public void run() { cambioMando(); } }); conMando = mandos.cantidad() > 0; parado = getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT; velocidad = i.getBooleanExtra("velocidad", false); limitado = Equipo.limitado(this); orientar(); mandos.preparar(juego.sistema, juego.seisBotones, i.getIntArrayExtra("mapa"));
         menu = new MenuPausa(this, juego, tv); menu.imagen = modo; menu.lineas = lineas;
         FrameLayout f = new FrameLayout(this); f.setBackgroundColor(Color.BLACK); video = new SurfaceView(this); encima = new Encima(this); f.addView(video, new FrameLayout.LayoutParams(1, 1)); f.addView(encima, new FrameLayout.LayoutParams(-1, -1)); setContentView(f); video.getHolder().addCallback(this); Equipo.inmersivo(getWindow());
     }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) Equipo.inmersivo(getWindow()); }
+    /** Con mando el celular pasa a horizontal para llenar la pantalla; al quitarlo vuelve a como estaba. */
+    private void orientar() { setRequestedOrientation(tv || conMando || !parado ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT); }
+    private void cambioMando() {
+        boolean hay = mandos.cantidad() > 0; if (hay != conMando) { conMando = hay; orientar(); if (!hay && listo) { abrirMenu(); menu.mensaje = "Se desconectó el mando"; } else if (hay) { encima.avisar("Mando conectado"); if (menuAbierto) menu.abrir(true); } }
+        ajustar();
+    }
     private boolean verTactil() { return !tv && mandos.cantidad() == 0; }
     /** Reubica la imagen y muestra u oculta los controles según haya mando. */
     private void ajustar() {
@@ -47,7 +55,7 @@ public final class JuegoActivity extends Activity implements SurfaceHolder.Callb
         hilo = new Thread(new Runnable() { @Override public void run() { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY); emular(sup); } }, "emulador"); hilo.start();
     }
     @Override public void surfaceChanged(SurfaceHolder s, int f, int w, int h) { }
-    @Override public void surfaceDestroyed(SurfaceHolder s) { terminar(); }
+    @Override public void surfaceDestroyed(SurfaceHolder s) { if (alFrente && !salidaPedida && !isFinishing()) perdida = true; terminar(); }
 
     private void emular(Surface sup) {
         AudioTrack audio = null;
@@ -55,16 +63,17 @@ public final class JuegoActivity extends Activity implements SurfaceHolder.Callb
             String nucleo = getApplicationInfo().nativeLibraryDir + (arcade ? "/libmame2016.so" : "/libsupafaust.so");
             if (!NativeCore.open(juego.archivo.getPath(), getFilesDir().getAbsolutePath(), sup, nucleo, arcade)) throw new IOException(explicar(NativeCore.error()));
             int hz = NativeCore.sampleRate(), min = AudioTrack.getMinBufferSize(hz, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT); if (min <= 0) throw new IOException("El equipo no pudo abrir el audio");
-            audio = pista(hz, Math.max(min, 8192)); audio.play(); ByteBuffer pcm = ByteBuffer.allocateDirect(32768); listo = true; refrescar();
-            boolean quieto = false; long siguiente = System.nanoTime(); int cuadros = 0;
+            audio = pista(hz, Math.max(min, limitado ? 16384 : 8192)); audio.play(); ByteBuffer pcm = ByteBuffer.allocateDirect(32768); listo = true; refrescar();
+            long marcaTiempo = 0; boolean quieto = false; long siguiente = System.nanoTime(); int cuadros = 0;
             while (corre) {
                 if (orden != NADA && (orden == GUARDAR || cuadros > (arcade ? 90 : 10))) { int o = orden; orden = NADA; cumplir(o); siguiente = System.nanoTime(); }
                 if (pausado) { if (!quieto) { audio.pause(); audio.flush(); quieto = true; } LockSupport.parkNanos(20000000L); continue; }
-                if (quieto) { audio.play(); quieto = false; siguiente = System.nanoTime(); }
+                if (quieto) { audio.play(); quieto = false; marcaTiempo = 0; siguiente = System.nanoTime(); }
                 int n = NativeCore.run(mandos.bits(0) | dedos, mandos.bits(1), pcm); if (n < 0) throw new IOException(explicar(NativeCore.error())); cuadros++;
                 pcm.position(0); pcm.limit(Math.min(n, pcm.capacity()));
                 while (corre && !pausado && pcm.hasRemaining()) { int e = audio.write(pcm, pcm.remaining(), AudioTrack.WRITE_NON_BLOCKING); if (e < 0) throw new IOException("Se perdió la salida de audio"); if (e == 0) LockSupport.parkNanos(1000000L); }
-                pcm.clear(); if (cuadros == 60) { puedeGuardar = NativeCore.stateSize() > 0; }
+                pcm.clear(); if (velocidad && cuadros % 120 == 0) { long t = System.nanoTime(); if (marcaTiempo != 0) { porciento = (int) Math.round(120e11 / NativeCore.fps() / (t - marcaTiempo)); refrescar(); } marcaTiempo = t; }
+                if (cuadros == 60) { puedeGuardar = NativeCore.stateSize() > 0; }
                 long paso = (long) (1e9 / Math.max(20, NativeCore.fps())), ahora = System.nanoTime(); siguiente += paso; long falta = siguiente - ahora; if (falta > 0) LockSupport.parkNanos(falta); else if (falta < -3 * paso) siguiente = ahora;
             }
             if (cuadros > 300 && NativeCore.stateSize() > 0) cumplir(AL_SALIR); // archivo aparte: nunca pisa el guardado manual
@@ -100,8 +109,9 @@ public final class JuegoActivity extends Activity implements SurfaceHolder.Callb
 
     // ---------- salida ----------
     private void terminar() { corre = false; pausado = false; Thread t = hilo; if (t != null) try { LockSupport.unpark(t); t.join(4000); } catch (InterruptedException ignored) { } }
-    private void cerrar() { if (isFinishing()) return; Intent r = new Intent().putExtra("fallo", fallo).putExtra("imagen", modo).putExtra("lineas", lineas); setResult(RESULT_OK, r); finish(); }
-    @Override protected void onPause() { super.onPause(); if (listo && !salidaPedida) abrirMenu(); }
+    private void cerrar() { if (isFinishing()) return; Intent r = new Intent().putExtra("fallo", fallo).putExtra("imagen", modo).putExtra("lineas", lineas).putExtra("reabrir", perdida && fallo == null).putExtra("id", juego.id); setResult(RESULT_OK, r); finish(); }
+    @Override protected void onResume() { super.onResume(); alFrente = true; }
+    @Override protected void onPause() { super.onPause(); alFrente = false; if (listo && !salidaPedida) abrirMenu(); }
     @Override protected void onDestroy() { if (mandos != null) mandos.cerrar(); terminar(); super.onDestroy(); if (isFinishing()) android.os.Process.killProcess(android.os.Process.myPid()); }
 
     // ---------- menú ----------
@@ -132,6 +142,7 @@ public final class JuegoActivity extends Activity implements SurfaceHolder.Callb
             g.en(c); boolean sigue = false;
             if (!listo) { g.rect(0, 0, w, h, Pantalla.FONDO); g.recurso("boxi", w / 2 - 60, h / 2 - 110, 120, 120); g.texto(Pantalla.corta(g, juego.titulo, 19, true, w - 40), w / 2, h / 2 + 44, 19, Pantalla.TEXTO, true, Lienzo.CENTRO); g.texto(arcade ? "Cargando… puede tardar unos segundos" : "Cargando…", w / 2, h / 2 + 70, 14, Pantalla.SUAVE, false, Lienzo.CENTRO); }
             else if (menuAbierto) sigue = menu.dibujar(g); else if (verTactil()) tactil.dibujar(g, opacidad);
+            if (velocidad && listo && !menuAbierto && porciento > 0) { String v = porciento + "%"; g.redondo(8, 8, 58, 26, 13, 0xB0040A18); g.texto(v, 37, 26, 14, porciento >= 97 ? 0xFF35E0B0 : porciento >= 85 ? 0xFFFFC23D : 0xFFFF5A4F, true, Lienzo.CENTRO); }
             if (SystemClock.uptimeMillis() < hasta && !menuAbierto) { float a = g.ancho(aviso, 15, true) + 36; g.redondo(w / 2 - a / 2, 52, a, 36, 18, 0xE0123B78); g.texto(aviso, w / 2, 75.5f, 15, 0xFFFFFFFF, true, Lienzo.CENTRO); }
             g.fin(); if (sigue) postInvalidateOnAnimation();
         }

@@ -96,12 +96,14 @@ public final class Interfaz extends Pantalla {
         fila("b1", x, w, y, "Configurar mando", mandos == 0 ? "Conecta uno" : mandos == 1 ? "1 conectado" : mandos + " conectados", () -> { if (mandos == 0) avisar("Conecta un mando USB o Bluetooth", System.currentTimeMillis()); else { mapa = new int[BOTONES.length]; mapaPaso = 0; armar(); } });
         fila("b2", x, w, y, "Transparencia de botones táctiles", ajuste("tactil", "Media"), () -> rotar("tactil", "Media", "Baja", "Media", "Alta"));
         fila("b3", x, w, y, "Vibrar al tocar", ajuste("vibrar", "Sí"), () -> rotar("vibrar", "Sí", "Sí", "No"));
+        fila("b5", x, w, y, "Mostrar velocidad del juego", ajuste("velocidad", "No"), () -> rotar("velocidad", "No", "No", "Sí"));
         fila("b4", x, w, y, "Licencias y código fuente", "", a::licencias);
         despMax = y[0] - topeY - altoVisible + 10;
     }
     private float titulo(String t, float y) { grupos.add(new Grupo(t, y + 14)); return y + 28; }
 
-    private void abrir(Juego j) { focoAntes = foco; hoja = j; foco = ""; armar(); }
+    private boolean porBorrar;
+    private void abrir(Juego j) { porBorrar = false; focoAntes = foco; hoja = j; foco = ""; armar(); }
     private float hx, hy, hw, hh;
     private void armarHoja() {
         final Juego j = hoja; List<Object[]> l = new ArrayList<>(); String bios = b.biosFaltante(j);
@@ -110,7 +112,7 @@ public final class Interfaz extends Pantalla {
         else if (bios != null) l.add(new Object[]{bios.equals("neogeo") ? "Cargar BIOS de Neo Geo" : "Cargar qsound.zip", Pixel.MAS, (Runnable) a::importar});
         else { if (b.partida(j).isFile()) l.add(new Object[]{"Continuar partida", Pixel.FLECHA, (Runnable) () -> a.jugar(j, true)}); l.add(new Object[]{b.partida(j).isFile() ? "Empezar de nuevo" : "Jugar", Pixel.FLECHA, (Runnable) () -> a.jugar(j, false)}); }
         l.add(new Object[]{j.favorito ? "Quitar de favoritos" : "Agregar a favoritos", Pixel.CORAZON, (Runnable) () -> { b.favorito(j, !j.favorito); armar(); }});
-        if (j.instalado()) l.add(new Object[]{"Borrar del equipo", null, (Runnable) () -> { b.borrar(j); hoja = null; for (Juego q : b.todos()) if (q.id.equals(j.id)) hoja = q; foco = hoja == null ? focoAntes : ""; armar(); }});
+        if (j.instalado()) l.add(new Object[]{porBorrar ? "Toca otra vez para borrar" : "Borrar del equipo", null, (Runnable) () -> { if (!porBorrar) { porBorrar = true; armar(); return; } porBorrar = false; b.borrar(j); hoja = null; for (Juego q : b.todos()) if (q.id.equals(j.id)) hoja = q; foco = hoja == null ? focoAntes : ""; armar(); }});
         float bw, x, y; int n = l.size();
         if (vertical) { hw = W; hh = Math.min(H * .86f, 238 + n * 54); hx = 0; hy = H - hh; x = 18; bw = W - 36; y = hy + 212; }
         else { hw = Math.min(430, W * .52f); hh = H; hx = W - hw; hy = 0; x = hx + 28; bw = hw - 56; float bh = n * 54; y = Math.max(H < 430 ? 150 : 236, H - bh - 24); if (y + bh > H - 6) y = H - bh - 6; }
@@ -168,7 +170,7 @@ public final class Interfaz extends Pantalla {
         String t = busqueda.isEmpty() ? seccion == Seccion.SNES ? "Super Nintendo" : seccion == Seccion.INICIO && !vertical ? "Smart Box Retro" : seccion.nombre : "Buscar"; float p = vertical ? 3.4f : bajo ? 3.4f : 4.6f; float y = vertical ? 74 : 20;
         while (Pixel.ancho(t, p) > W - x - (vertical ? 16 : 190)) p -= .2f; Pixel.texto(g, t, x, y, p, 0xFFFFFFFF, Pixel.mezcla(0xFFC9DDF5, seccion.color, .55f), Pixel.mezcla(0xFF050B1A, seccion.color, .45f));
         String s; if (j != null) { StringBuilder q = new StringBuilder(j.titulo); if (!j.anio.isEmpty()) q.append("  ·  ").append(j.anio); if (!j.fabricante.isEmpty()) q.append("  ·  ").append(j.fabricante); s = q.toString(); }
-        else if (seccion == Seccion.AJUSTES) s = "Versión 4.0.2  ·  " + tamano(b.espacioUsado()) + " en juegos";
+        else if (seccion == Seccion.AJUSTES) s = "Versión 4.1.0  ·  " + tamano(b.espacioUsado()) + " en juegos";
         else { int total = 0, inst = 0; for (Juego q : busqueda.isEmpty() ? seccion.sistema != null ? b.de(seccion.sistema) : seccion == Seccion.FAVORITOS ? b.favoritos() : b.todos() : b.buscar(busqueda)) { total++; if (q.instalado()) inst++; } s = total == 0 ? "Sin juegos todavía" : (total == 1 ? "1 juego" : total + " juegos") + "  ·  " + inst + (inst == 1 ? " listo para jugar" : " listos para jugar"); }
         g.texto(corta(g, s, j != null && !vertical ? 17 : 14, j != null, W - x - 20), x, vertical ? 122 : bajo ? 74 : 88, j != null && !vertical ? 17 : 14, j != null ? TEXTO : SUAVE, j != null, Lienzo.IZQ);
         if (!vertical && !bajo) { String e = j == null ? "" : estado(j); if (!e.isEmpty()) g.texto(e, x, 110, 14, j.instalado() ? Sistema.SNES.color : CIAN, false, Lienzo.IZQ); }

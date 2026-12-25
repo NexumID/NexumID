@@ -18,6 +18,7 @@ final class LienzoAndroid implements Lienzo {
     }
     LienzoAndroid en(Canvas canvas) { c = canvas; c.save(); c.scale(escala, escala); return this; }
     void fin() { c.restore(); }
+    void liberar() { cache.evictAll(); }
     private Paint lleno(int color) { p.setShader(null); p.setStyle(Paint.Style.FILL); p.setColor(color); return p; }
     @Override public void rect(float x, float y, float w, float h, int color) { Paint k = lleno(color); k.setAntiAlias(false); c.drawRect(x, y, x + w, y + h, k); k.setAntiAlias(true); }
     @Override public void degradado(float x, float y, float w, float h, float r, int a, int b, boolean v) {

@@ -22,7 +22,7 @@ import java.util.concurrent.*;
 /** Biblioteca: lee el catálogo de GitHub, importa packs y lanza los juegos. */
 public final class PrincipalActivity extends Activity implements Interfaz.Anfitrion {
     static final String BASE = "https://raw.githubusercontent.com/NexumID/retro-juegos/main/", CATALOGO = BASE + "catalogo.json";
-    private static final int ELEGIR = 1, JUGAR = 2, PERMISO = 3; private static final String[] CLAVES = {"caratulas", "modo", "imagen", "lineas", "animar", "tactil", "vibrar"};
+    private static final int ELEGIR = 1, JUGAR = 2, PERMISO = 3; private static final String[] CLAVES = {"caratulas", "modo", "imagen", "lineas", "animar", "tactil", "vibrar", "velocidad"};
     private SharedPreferences prefs; private Biblioteca bib; private Interfaz ui; private Caratulador caratulas; private Mandos mandos; private Vista vista; private boolean tv; private final ExecutorService tareas = Executors.newSingleThreadExecutor(); private final Handler ppal = new Handler(Looper.getMainLooper()); private volatile boolean cancelar, trabajando;
 
     @Override protected void onCreate(Bundle s) {
@@ -38,6 +38,8 @@ public final class PrincipalActivity extends Activity implements Interfaz.Anfitr
     /** ROM de prueba propia (CC0): permite comprobar imagen, sonido y mando sin cargar nada. */
     private void demostracion() { File f = new File(bib.snes, "Prueba de imagen y mando.sfc"); if (prefs.getBoolean("demo", false)) return; try (InputStream i = getAssets().open("sbc-diagnostic.sfc"); OutputStream o = new FileOutputStream(f)) { byte[] b = new byte[8192]; for (int n; (n = i.read(b)) > 0; ) o.write(b, 0, n); prefs.edit().putBoolean("demo", true).apply(); } catch (IOException ignored) { } }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) Equipo.inmersivo(getWindow()); }
+    @Override protected void onResume() { super.onResume(); if (caratulas != null) { caratulas.pausa = false; vista.invalidate(); } }
+    @Override protected void onStop() { super.onStop(); if (caratulas != null) caratulas.liberar(); if (vista != null && vista.g != null) vista.g.liberar(); }
     @Override protected void onDestroy() { cancelar = true; tareas.shutdownNow(); if (caratulas != null) caratulas.cerrar(); if (mandos != null) mandos.cerrar(); super.onDestroy(); }
 
     // ---------- tareas ----------
@@ -76,7 +78,7 @@ public final class PrincipalActivity extends Activity implements Interfaz.Anfitr
     }
     @Override protected void onActivityResult(int q, int r, Intent d) {
         super.onActivityResult(q, r, d);
-        if (q == JUGAR) { bib.refrescar(); if (d != null) { for (String k : new String[]{"imagen", "lineas"}) if (d.getStringExtra(k) != null) { ui.ajustes.put(k, d.getStringExtra(k)); prefs.edit().putString(k, d.getStringExtra(k)).apply(); } if (d.getStringExtra("fallo") != null) avisar(d.getStringExtra("fallo")); } ui.cambioBiblioteca(); vista.invalidate(); return; }
+        if (q == JUGAR) { bib.refrescar(); if (d == null) avisar("El juego se cerró de forma inesperada"); else if (d.getBooleanExtra("reabrir", false)) for (final Juego j : bib.todos()) if (j.id.equals(d.getStringExtra("id")) && j.instalado()) { ppal.postDelayed(new Runnable() { @Override public void run() { if (!isDestroyed()) jugar(j, bib.partida(j).isFile()); } }, 900); return; } if (d != null) { for (String k : new String[]{"imagen", "lineas"}) if (d.getStringExtra(k) != null) { ui.ajustes.put(k, d.getStringExtra(k)); prefs.edit().putString(k, d.getStringExtra(k)).apply(); } if (d.getStringExtra("fallo") != null) avisar(d.getStringExtra("fallo")); } ui.cambioBiblioteca(); vista.invalidate(); return; }
         if (q != ELEGIR || r != RESULT_OK || d == null) return; final List<Uri> l = new ArrayList<>(); if (d.getClipData() != null) for (int i = 0; i < d.getClipData().getItemCount(); i++) l.add(d.getClipData().getItemAt(i).getUri()); else if (d.getData() != null) l.add(d.getData());
         cargar(l.size(), new Fuente() { @Override public String nombre(int i) { return nombreDe(l.get(i)); } @Override public InputStream abrir(int i) throws IOException { return getContentResolver().openInputStream(l.get(i)); } });
     }
@@ -103,7 +105,7 @@ public final class PrincipalActivity extends Activity implements Interfaz.Anfitr
     // ---------- resto ----------
     @Override public void jugar(Juego j, boolean continuar) {
         if (trabajando && !ui.ocupado.isEmpty()) { avisar("Espera a que termine la tarea actual"); return; } bib.jugado(j, System.currentTimeMillis()); String t = ui.ajuste("tactil", "Media"), m = prefs.getString("mapa", ""); int[] mapa = null; if (!m.isEmpty()) { String[] p = m.split(","); mapa = new int[p.length]; for (int i = 0; i < p.length; i++) mapa[i] = Integer.parseInt(p[i]); }
-        startActivityForResult(new Intent(this, JuegoActivity.class).putExtra("id", j.id).putExtra("titulo", j.titulo).putExtra("sistema", j.sistema.id).putExtra("ruta", j.archivo.getPath()).putExtra("partida", bib.partida(j).getPath()).putExtra("continuar", continuar).putExtra("tv", tv).putExtra("imagen", ui.ajuste("imagen", "Original")).putExtra("lineas", ui.ajuste("lineas", "No")).putExtra("vibrar", ui.ajuste("vibrar", "Sí").equals("Sí")).putExtra("opacidad", t.equals("Baja") ? .8f : t.equals("Alta") ? .3f : .55f).putExtra("mapa", mapa), JUGAR);
+        startActivityForResult(new Intent(this, JuegoActivity.class).putExtra("id", j.id).putExtra("titulo", j.titulo).putExtra("sistema", j.sistema.id).putExtra("ruta", j.archivo.getPath()).putExtra("partida", bib.partida(j).getPath()).putExtra("continuar", continuar).putExtra("tv", tv).putExtra("imagen", ui.ajuste("imagen", "Original")).putExtra("lineas", ui.ajuste("lineas", "No")).putExtra("vibrar", ui.ajuste("vibrar", "Sí").equals("Sí")).putExtra("opacidad", t.equals("Baja") ? .8f : t.equals("Alta") ? .3f : .55f).putExtra("velocidad", ui.ajuste("velocidad", "No").equals("Sí")).putExtra("mapa", mapa), JUGAR);
     }
     @Override public void ajuste(String k, String v) { prefs.edit().putString(k, v).apply(); if (k.equals("caratulas")) { caratulas.publica = v.equals("Sí"); caratulas.reiniciar(); } if (k.equals("modo")) { tv = esTv(v); ui.tv = tv; orientar(); vista.medir(); } vista.invalidate(); }
     @Override public void mapear(int[] t) { StringBuilder b = new StringBuilder(); for (int x : t) b.append(b.length() > 0 ? "," : "").append(x); prefs.edit().putString("mapa", b.toString()).apply(); avisar("Mando configurado"); }

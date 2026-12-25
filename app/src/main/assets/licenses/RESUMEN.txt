@@ -9,6 +9,7 @@ Los textos completos están dentro de la app, en assets/licenses.
 
 CÓDIGO FUENTE
 Quien recibe esta app tiene derecho a recibir también el código fuente de esta versión, incluidos los motores y el puente nativo.
+Interfaz: github.com/NexumID/NexumID, rama smart-box-retro-4.
 
 JUEGOS Y CARÁTULAS
 La app no incluye juegos comerciales ni BIOS. La ROM de prueba es propia (CC0). Las carátulas pueden venir de la base pública de miniaturas de Libretro y pertenecen a sus titulares; se puede desactivar en Ajustes.
