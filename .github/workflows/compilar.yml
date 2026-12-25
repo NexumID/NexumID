@@ -1,9 +1,10 @@
-name: Compilar APK
+name: Compilar Smart Box Retro
+# Cada cambio compila y prueba. Solo llega a los clientes si lanzamiento.txt nombra la versión de app/build.gradle.
 on:
-  push: { branches: [smart-box-retro-4], paths-ignore: ['apk/**', '**.md'] }
+  push: { branches: [smart-box-retro-4], paths-ignore: ['apk/**', 'publicado/**', '**.md'] }
   pull_request: { branches: [smart-box-retro-4] }
-concurrency: { group: 'retro-${{ github.ref }}', cancel-in-progress: false }
 permissions: { contents: write }
+concurrency: { group: 'retro-${{ github.ref }}', cancel-in-progress: false }
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -13,30 +14,37 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - name: Probar lógica e interfaz
         run: sh herramientas/revisar.sh
-      - name: Conservar la firma de pruebas entre compilaciones
-        uses: actions/cache@v4
-        with: { path: ~/.android/debug.keystore, key: firma-pruebas-retro-v1 }
-      - name: Crear la firma de pruebas si falta
+      - name: Preparar firma de la Tienda SBC
+        if: github.event_name == 'push'
+        env:
+          LLAVE: ${{ secrets.TIENDA_KEYSTORE_B64 }}
         run: |
-          mkdir -p ~/.android
-          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-      - name: Preparar firma
-        env: { LLAVE: '${{ secrets.SBC_KEYSTORE_BASE64 }}' }
-        run: if [ -n "$LLAVE" ]; then echo "$LLAVE" | base64 -d > "$RUNNER_TEMP/sbc.jks"; echo "SBC_KEYSTORE=$RUNNER_TEMP/sbc.jks" >> "$GITHUB_ENV"; else echo "SBC_KEYSTORE=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"; fi
+          [ -n "$LLAVE" ] || { echo "::error::Falta el secreto TIENDA_KEYSTORE_B64"; exit 1; }
+          echo "$LLAVE" | base64 -d > "$RUNNER_TEMP/k.jks"; echo "SBC_KEYSTORE=$RUNNER_TEMP/k.jks" >> "$GITHUB_ENV"
       - name: Compilar
         env:
-          SBC_KEYSTORE_PASS: ${{ secrets.SBC_KEYSTORE_PASS || 'android' }}
-          SBC_KEY_ALIAS: ${{ secrets.SBC_KEY_ALIAS || 'androiddebugkey' }}
-          SBC_KEY_PASS: ${{ secrets.SBC_KEY_PASS || 'android' }}
+          SBC_KEYSTORE_PASS: ${{ github.event_name == 'push' && secrets.TIENDA_KEYSTORE_PASS || '' }}
+          SBC_KEY_ALIAS: tienda
+          SBC_KEY_PASS: ${{ github.event_name == 'push' && secrets.TIENDA_KEYSTORE_PASS || '' }}
         run: sh ./gradlew --no-daemon :app:assembleRelease :panel:assembleRelease
       - name: Reunir APK
-        run: mkdir salida && cp app/build/outputs/apk/release/*.apk salida/SmartBoxRetro-4.1.0.apk && cp panel/build/outputs/apk/release/*.apk salida/PanelSBCRetro-2.0.2.apk
+        run: |
+          rm -f "$RUNNER_TEMP/k.jks"; mkdir salida
+          v() { sed -n "s/.*versionName '\([^']*\)'.*/\1/p" "$1/build.gradle"; }
+          cp app/build/outputs/apk/release/*.apk "salida/SmartBoxRetro-$(v app).apk"; cp panel/build/outputs/apk/release/*.apk "salida/PanelSBCRetro-$(v panel).apk"
+      - name: Comprobar que la firma sea la de los clientes
+        if: github.event_name == 'push'
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          for a in salida/*.apk; do "$BT/apksigner" verify --print-certs "$a" | grep -qi 5816ab81021be551f199662234aa8973cc8ba158c1b4359e2c4e8b4551cbb732 || { echo "::error::Firma distinta a la de los clientes en $a"; exit 1; }; done
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: salida }
-      - name: Dejar las APK en esta rama
+      - name: Guardar APK y lanzar si corresponde
         if: github.event_name == 'push'
         run: |
           mkdir -p apk && rm -f apk/*.apk && cp salida/*.apk apk/
+          python3 herramientas/publicar.py salida/SmartBoxRetro-*.apk
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apk; git diff --cached --quiet || { git commit -m "APK de prueba" && git push origin HEAD:smart-box-retro-4; }
+          git add apk publicado 2>/dev/null || git add apk
+          git diff --cached --quiet || { git commit -m "APK compilada" && git push origin HEAD:smart-box-retro-4; }

@@ -7,7 +7,7 @@ import java.util.*;
 public final class Interfaz extends Pantalla {
     public interface Anfitrion {
         void jugar(Juego j, boolean continuar); void descargar(Juego j); void cancelar(); void instalar(Catalogo.Pack p);
-        void importar(); void importarUsb(); void buscar(String actual); void actualizar(); void ajuste(String clave, String valor); void licencias(); void mapear(int[] teclas);
+        void importar(); void importarUsb(); void buscar(String actual); void actualizar(); void ajuste(String clave, String valor); void licencias(); void buscarVersion(); void mapear(int[] teclas);
     }
     public enum Seccion {
         INICIO("Inicio", Pixel.INICIO, NEON, null), NEOGEO("Neo Geo", Pixel.NEOGEO, Sistema.NEOGEO.color, Sistema.NEOGEO), ARCADE("Arcade", Pixel.ARCADE, Sistema.ARCADE.color, Sistema.ARCADE),
@@ -17,7 +17,7 @@ public final class Interfaz extends Pantalla {
     }
     private static final class Grupo { String titulo; float y; Grupo(String t, float y) { titulo = t; this.y = y; } }
     private final Anfitrion a; private final Biblioteca b; public final Map<String, String> ajustes; public boolean tv; public int mandos;
-    public Seccion seccion = Seccion.INICIO; public Juego hoja; public String busqueda = ""; private final List<Grupo> grupos = new ArrayList<>();
+    public String version = "4"; public Seccion seccion = Seccion.INICIO; public Juego hoja; public String busqueda = ""; private final List<Grupo> grupos = new ArrayList<>();
     private String aviso = ""; private long avisoHasta; private String descargaId = ""; private float descarga; private String descargaTexto = ""; public String ocupado = "";
     private String focoLista = "", focoAntes = ""; private boolean vertical; private float riel; private long cambio;
     public static final String[] BOTONES = {"A (abajo)", "B (derecha)", "X (izquierda)", "Y (arriba)", "L", "R", "SELECT / COIN", "START"}; private int[] mapa; private int mapaPaso = -1;
@@ -97,6 +97,7 @@ public final class Interfaz extends Pantalla {
         fila("b2", x, w, y, "Transparencia de botones táctiles", ajuste("tactil", "Media"), () -> rotar("tactil", "Media", "Baja", "Media", "Alta"));
         fila("b3", x, w, y, "Vibrar al tocar", ajuste("vibrar", "Sí"), () -> rotar("vibrar", "Sí", "Sí", "No"));
         fila("b5", x, w, y, "Mostrar velocidad del juego", ajuste("velocidad", "No"), () -> rotar("velocidad", "No", "No", "Sí"));
+        fila("b6", x, w, y, "Buscar actualización", "Versión " + version, a::buscarVersion);
         fila("b4", x, w, y, "Licencias y código fuente", "", a::licencias);
         despMax = y[0] - topeY - altoVisible + 10;
     }
@@ -170,7 +171,7 @@ public final class Interfaz extends Pantalla {
         String t = busqueda.isEmpty() ? seccion == Seccion.SNES ? "Super Nintendo" : seccion == Seccion.INICIO && !vertical ? "Smart Box Retro" : seccion.nombre : "Buscar"; float p = vertical ? 3.4f : bajo ? 3.4f : 4.6f; float y = vertical ? 74 : 20;
         while (Pixel.ancho(t, p) > W - x - (vertical ? 16 : 190)) p -= .2f; Pixel.texto(g, t, x, y, p, 0xFFFFFFFF, Pixel.mezcla(0xFFC9DDF5, seccion.color, .55f), Pixel.mezcla(0xFF050B1A, seccion.color, .45f));
         String s; if (j != null) { StringBuilder q = new StringBuilder(j.titulo); if (!j.anio.isEmpty()) q.append("  ·  ").append(j.anio); if (!j.fabricante.isEmpty()) q.append("  ·  ").append(j.fabricante); s = q.toString(); }
-        else if (seccion == Seccion.AJUSTES) s = "Versión 4.1.0  ·  " + tamano(b.espacioUsado()) + " en juegos";
+        else if (seccion == Seccion.AJUSTES) s = "Versión " + version + "  ·  " + tamano(b.espacioUsado()) + " en juegos";
         else { int total = 0, inst = 0; for (Juego q : busqueda.isEmpty() ? seccion.sistema != null ? b.de(seccion.sistema) : seccion == Seccion.FAVORITOS ? b.favoritos() : b.todos() : b.buscar(busqueda)) { total++; if (q.instalado()) inst++; } s = total == 0 ? "Sin juegos todavía" : (total == 1 ? "1 juego" : total + " juegos") + "  ·  " + inst + (inst == 1 ? " listo para jugar" : " listos para jugar"); }
         g.texto(corta(g, s, j != null && !vertical ? 17 : 14, j != null, W - x - 20), x, vertical ? 122 : bajo ? 74 : 88, j != null && !vertical ? 17 : 14, j != null ? TEXTO : SUAVE, j != null, Lienzo.IZQ);
         if (!vertical && !bajo) { String e = j == null ? "" : estado(j); if (!e.isEmpty()) g.texto(e, x, 110, 14, j.instalado() ? Sistema.SNES.color : CIAN, false, Lienzo.IZQ); }

@@ -18,7 +18,7 @@ Lee esto antes de cambiar algo. El dueño es Gerardo (Smart Box Connect / NexumI
 | `app/` | App de juegos `cl.smartboxconnect.retro4`: pantalla principal, emulación, mandos. |
 | `panel/` | App del administrador `cl.smartboxconnect.retropanel`. |
 | `pruebas/` | Pruebas y capturas de pantalla (`/tmp/cap`). |
-| `herramientas/` | Revisión sin SDK y creación de la firma. |
+| `herramientas/` | Revisión sin SDK y publicación de versiones. |
 
 Piezas clave: `ui/Interfaz.java` (biblioteca), `ui/MandoTactil.java` (controles en pantalla), `JuegoActivity.java` (ciclo de emulación), `Mandos.java` (mandos físicos), `Importador.java` (ZIP), `Caratulas.java` (búsqueda de imágenes).
 
@@ -31,7 +31,7 @@ Piezas clave: `ui/Interfaz.java` (biblioteca), `ui/MandoTactil.java` (controles 
 5. **Con mando no hay controles en pantalla**, y en celular el juego pasa a horizontal.
 6. **Guardado automático y manual van en archivos separados.** No los unas.
 7. **Compatibilidad:** Android 7 (API 24), Java 8, sin AndroidX.
-8. **`applicationId`** no se cambia, y `versionCode` sube en cada entrega (en `app/build.gradle`, y el nombre de la APK en `.github/workflows/compilar.yml`).
+8. **`applicationId`** no se cambia, y `versionCode` sube en cada entrega (en `app/build.gradle`).
 
 ## Contenido y licencias
 
@@ -46,14 +46,18 @@ Piezas clave: `ui/Interfaz.java` (biblioteca), `ui/MandoTactil.java` (controles 
 - Si agregas lógica, agrega su comprobación en `pruebas/`.
 - No digas que algo funciona en un equipo si solo pasó estas pruebas.
 
-## Firma
+## Firma y lanzamiento a clientes
 
-La firma definitiva vive en los secretos de GitHub (`SBC_KEYSTORE_BASE64`, `SBC_KEYSTORE_PASS`, `SBC_KEY_ALIAS`, `SBC_KEY_PASS`). Ningún asistente necesita verla: **no la pidas, no la imprimas y no la subas**. Sin esos secretos se usa una firma de pruebas, que no sirve para clientes.
+- La APK se firma con la llave de la Tienda SBC (secretos `TIENDA_KEYSTORE_B64` y `TIENDA_KEYSTORE_PASS`), y la compilación falla si la huella no es la de siempre. Ningún asistente necesita ver la llave: **no la pidas, no la imprimas y no la subas**. Los pull requests se compilan con firma de pruebas.
+- La app revisa `publicado/actualizacion.json` al abrirse, descarga la APK, comprueba su SHA-256 y la instala encima.
+- **Lanzar a todos los clientes:** 1) sube `versionCode` y `versionName` en `app/build.gradle`; 2) escribe los cambios en `novedades.txt`; 3) pon ese mismo `versionName` en `lanzamiento.txt`. Al llegar a `smart-box-retro-4`, sale para todos.
+- **Cambia `lanzamiento.txt` solo si Gerardo pidió lanzar esa versión y ya la probó en un equipo.** No edites `publicado/` a mano.
+- Una versión lanzada no se puede bajar: para corregir, lanza otra con `versionCode` mayor.
 
 ## Estado (25-12-2026)
 
-- 4.1.0 compila y pasa las pruebas; falta confirmarla en TV Box de 1 GB y en celular con mando.
-- Pendiente: código fuente de motores y puente para distribuir, firma definitiva, NES y Mega Drive, BIOS libre de Neo Geo.
+- 4.2.0 agrega actualizaciones automáticas. Compila y pasa las pruebas; falta confirmarla en TV Box de 1 GB y en celular con mando.
+- Pendiente: código fuente de motores y puente para distribuir, NES y Mega Drive, BIOS libre de Neo Geo.
 - Descartado por el dueño: envío de juegos por WiFi.
 
 Al terminar, actualiza esta sección para el siguiente que trabaje.

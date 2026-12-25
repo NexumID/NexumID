@@ -10,13 +10,11 @@ Si trabajas con un asistente de IA, empieza por `AGENTS.md`.
 
 **En PC:** abre la carpeta en Android Studio, o ejecuta `./gradlew :app:assembleRelease :panel:assembleRelease` con JDK 17 y el SDK 35.
 
-### Firma
+### Firma y actualizaciones
 
-Sin firma propia se usa una de pruebas, distinta en cada compilación de GitHub: para actualizar habría que desinstalar antes y se pierden juegos y partidas. Para clientes, crea estos secretos en *Settings → Secrets and variables → Actions*: `SBC_KEYSTORE_BASE64` (el `.jks` en base64), `SBC_KEYSTORE_PASS`, `SBC_KEY_ALIAS` y `SBC_KEY_PASS`.
+Se firma con la misma llave de la Tienda SBC. Para lanzar una versión a todos los clientes: sube `versionCode` y `versionName` en `app/build.gradle`, escribe `novedades.txt` y pon esa versión en `lanzamiento.txt`.
 
 La app usa el identificador `cl.smartboxconnect.retro4`: se instala junto a la 3.3 sin reemplazarla.
-
-Para crear la llave en Windows, ejecuta una sola vez `herramientas/crear-firma.bat`.
 
 ## Catálogo
 

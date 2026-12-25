@@ -7,7 +7,7 @@ public class Pruebas {
     static void borrar(File f) { File[] l = f.listFiles(); if (l != null) for (File x : l) borrar(x); f.delete(); }
     static Interfaz.Anfitrion anf = new Interfaz.Anfitrion() {
         public void jugar(Juego j, boolean c) { ult = "jugar " + j.id + c; } public void descargar(Juego j) { ult = "descargar " + j.id; } public void cancelar() { ult = "cancelar"; } public void instalar(Catalogo.Pack p) { ult = "pack"; } public void importar() { ult = "importar"; }
-        public void importarUsb() { } public void buscar(String a) { ult = "buscar"; } public void actualizar() { ult = "actualizar"; } public void ajuste(String k, String v) { ult = k + v; } public void licencias() { } public void mapear(int[] t) { ult = "mapa" + Arrays.toString(t); } };
+        public void importarUsb() { } public void buscar(String a) { ult = "buscar"; } public void actualizar() { ult = "actualizar"; } public void ajuste(String k, String v) { ult = k + v; } public void licencias() { } public void buscarVersion() { ult = "version"; } public void mapear(int[] t) { ult = "mapa" + Arrays.toString(t); } };
     static void cap(Interfaz u, String n, int w, int h, float s) throws Exception { LienzoPrueba g = new LienzoPrueba(w, h, s); u.medida(w / s, h / s); for (int i = 0; i < 40; i++) u.dibujar(g, 100000 + i * 40); g.guardar(n); }
     public static void main(String[] a) throws Exception {
         new File("/tmp/cap").mkdirs(); File r = new File("/tmp/bib"); borrar(r); Biblioteca b = new Biblioteca(r); byte[] rom = new byte[40000], z = zip("a.bin", new byte[2000]);
@@ -28,6 +28,9 @@ public class Pruebas {
         try { Catalogo.leer("{\"a\":1", base); ok(false, "json"); } catch (IllegalArgumentException e) { ok(true, ""); }
         ok(Json.write(Json.parse("{\"a\":[1,2.5,\"\\u00f1\\n\"],\"b\":{}}")).equals(Json.write(Json.parse(Json.write(Json.parse("{\"a\":[1,2.5,\"ñ\\n\"],\"b\":{}}"))))), "json ida y vuelta");
         ok(ArcadeDb.todos().size() > 440 && ArcadeDb.buscar("MSLUG").titulo().equals("Metal Slug - Super Vehicle-001") && ArcadeDb.buscar("dino").qsound && ArcadeDb.buscar("sf2ce").seisBotones && ArcadeDb.buscar("mercs").vertical, "base arcade");
+        { String h = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", u1 = "https://raw.githubusercontent.com/NexumID/NexumID/x/a.apk"; String f1 = "{\"versionCode\":421,\"version\":\"4.2.1\",\"url\":\"%s\",\"sha256\":\"%s\"}";
+          ok(Actualizacion.leer(String.format(f1, u1, h), 420).version.equals("4.2.1"), "detecta versión nueva"); ok(Actualizacion.leer(String.format(f1, u1, h), 421) == null, "misma versión no avisa"); ok(Actualizacion.leer(String.format(f1, u1, h), 500) == null, "nunca baja de versión");
+          for (String[] mala : new String[][]{{"https://otro.cl/a.apk", h}, {"http://github.com/a.apk", h}, {u1, ""}}) try { Actualizacion.leer(String.format(f1, mala[0], mala[1]), 1); ok(false, "aceptó aviso malo"); } catch (IllegalArgumentException e) { ok(true, ""); } }
         Red2.probar();
         // --- navegación
         for (String s : "mslug2 mslug3 mslugx kof2002 garou samsho2 sf2ce ffight knights captcomm punisher mercs wjammers pulstar blazstar magdrop3 lastblad shocktro turfmast neobombe unsquad strider ghouls willow".split(" ")) Files.write(new File(b.arcade, s + ".zip").toPath(), z);

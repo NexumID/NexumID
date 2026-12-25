@@ -9,6 +9,7 @@ import android.graphics.Canvas;
 import android.net.Uri;
 import android.os.*;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.text.InputType;
 import android.view.*;
 import android.widget.*;
@@ -28,17 +29,21 @@ public final class PrincipalActivity extends Activity implements Interfaz.Anfitr
     @Override protected void onCreate(Bundle s) {
         super.onCreate(s); prefs = getSharedPreferences("ajustes", MODE_PRIVATE); bib = new Biblioteca(getFilesDir()); demostracion(); bib.cargarCopia(BASE);
         Map<String, String> a = new HashMap<>(); for (String k : CLAVES) if (prefs.contains(k)) a.put(k, prefs.getString(k, "")); if (!a.containsKey("animar") && Equipo.limitado(this)) a.put("animar", "No");
-        tv = esTv(a.get("modo")); ui = new Interfaz(this, bib, a, tv); ui.animar = ui.ajuste("animar", "Sí").equals("Sí"); orientar();
+        tv = esTv(a.get("modo")); ui = new Interfaz(this, bib, a, tv); ui.version = nombreVersion(); ui.animar = ui.ajuste("animar", "Sí").equals("Sí"); orientar();
         vista = new Vista(this); caratulas = new Caratulador(bib, new Runnable() { @Override public void run() { vista.postInvalidate(); } }); caratulas.publica = ui.ajuste("caratulas", "Sí").equals("Sí");
         mandos = new Mandos(this, new Runnable() { @Override public void run() { ui.mandos = mandos.cantidad(); ui.armar(); vista.invalidate(); } }); ui.mandos = mandos.cantidad(); setContentView(vista); vista.requestFocus(); Equipo.inmersivo(getWindow());
         if (System.currentTimeMillis() - prefs.getLong("catalogo", 0) > 6L * 3600000) catalogo(false);
+        ppal.postDelayed(new Runnable() { @Override public void run() { if (!isDestroyed()) version(false); } }, 1500);
     }
+
     private boolean esTv(String modo) { return "TV".equals(modo) || !"Celular".equals(modo) && Equipo.esTv(this); }
     private void orientar() { setRequestedOrientation(tv ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_FULL_USER); }
     /** ROM de prueba propia (CC0): permite comprobar imagen, sonido y mando sin cargar nada. */
     private void demostracion() { File f = new File(bib.snes, "Prueba de imagen y mando.sfc"); if (prefs.getBoolean("demo", false)) return; try (InputStream i = getAssets().open("sbc-diagnostic.sfc"); OutputStream o = new FileOutputStream(f)) { byte[] b = new byte[8192]; for (int n; (n = i.read(b)) > 0; ) o.write(b, 0, n); prefs.edit().putBoolean("demo", true).apply(); } catch (IOException ignored) { } }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) Equipo.inmersivo(getWindow()); }
-    @Override protected void onResume() { super.onResume(); if (caratulas != null) { caratulas.pausa = false; vista.invalidate(); } }
+    private boolean alFrente;
+    @Override protected void onPause() { super.onPause(); alFrente = false; }
+    @Override protected void onResume() { super.onResume(); alFrente = true; if (nueva != null) { final Actualizacion a = nueva; if (!esperaPermiso) ofrecer(a); else if (getPackageManager().canRequestPackageInstalls()) descargarVersion(a); else { esperaPermiso = false; nueva = null; avisar("Sin ese permiso no se puede actualizar"); } } if (caratulas != null) { caratulas.pausa = false; vista.invalidate(); } }
     @Override protected void onStop() { super.onStop(); if (caratulas != null) caratulas.liberar(); if (vista != null && vista.g != null) vista.g.liberar(); }
     @Override protected void onDestroy() { cancelar = true; tareas.shutdownNow(); if (caratulas != null) caratulas.cerrar(); if (mandos != null) mandos.cerrar(); super.onDestroy(); }
 
@@ -70,6 +75,30 @@ public final class PrincipalActivity extends Activity implements Interfaz.Anfitr
         trabajar("Descargando pack…", new Trabajo() { @Override public String hacer() throws Exception { File f = new File(getCacheDir(), "pack.zip"); new File(f.getPath() + ".parcial").delete(); try { Red.archivo(p.url, f, p.bytes, p.sha256, avance(null)); try (InputStream i = new FileInputStream(f)) { return importador().importar(i, "pack.zip").resumen(); } } finally { f.delete(); } } });
     }
     private Importador importador() { return new Importador(bib.arcade, bib.snes, bib.caratulas, new Importador.Paso() { @Override public void archivo(String n) { estado("Cargando " + n); } }); }
+
+    // ---------- actualizaciones ----------
+    private String nombreVersion() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return "4"; } }
+    private Actualizacion nueva; private boolean esperaPermiso, avisoVisible;
+    @Override public void buscarVersion() { version(true); }
+    /** Consulta aparte de las demás tareas: no molesta si no hay conexión. */
+    private void version(final boolean visible) {
+        if (visible) avisar("Buscando actualización…");
+        new Thread(new Runnable() { @Override public void run() {
+            Actualizacion a = null; String m = "Ya tienes la última versión"; try { a = Actualizacion.leer(new String(Red.bytes(Actualizador.AVISO, 65536), StandardCharsets.UTF_8), Actualizador.instalada(PrincipalActivity.this)); } catch (FileNotFoundException e) { /* nada publicado */ } catch (IOException e) { m = "Sin conexión a internet"; } catch (RuntimeException e) { m = "No se pudo revisar la versión"; }
+            final Actualizacion n = a; final String t = m; ppal.post(new Runnable() { @Override public void run() { if (isDestroyed()) return; if (n != null) ofrecer(n); else if (visible) avisar(t); } }); } }, "version").start();
+    }
+    private void ofrecer(final Actualizacion a) {
+        if (avisoVisible || !alFrente) { nueva = a; return; } avisoVisible = true; nueva = null;
+        AlertDialog d = new AlertDialog.Builder(this).setTitle("Nueva versión " + a.version).setMessage((a.novedades.isEmpty() ? "" : a.novedades + "\n\n") + "Se instala encima: tus juegos y partidas se conservan.").setPositiveButton("Actualizar", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface x, int k) { descargarVersion(a); } }).setNegativeButton("Después", null).create();
+        d.setOnDismissListener(new DialogInterface.OnDismissListener() { @Override public void onDismiss(DialogInterface x) { avisoVisible = false; } }); d.show();
+    }
+    private void descargarVersion(final Actualizacion a) {
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls() && !esperaPermiso) {
+            esperaPermiso = true; nueva = a; try { startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))); Toast.makeText(this, "Permite instalar desde Smart Box Retro y vuelve", Toast.LENGTH_LONG).show(); return; } catch (ActivityNotFoundException e) { /* el instalador del equipo lo pedirá */ }
+        }
+        esperaPermiso = false; nueva = null;
+        trabajar("Descargando actualización…", new Trabajo() { @Override public String hacer() throws Exception { File f = new File(getCacheDir(), "actualizacion-" + a.codigo + ".apk"); File[] l = getCacheDir().listFiles(); if (l != null) for (File x : l) if (x.getName().startsWith("actualizacion-") && !x.getName().startsWith(f.getName())) x.delete(); f.delete(); Red.archivo(a.url, f, a.bytes, a.sha256, avance(null)); estado("Instalando…"); try { Actualizador.instalar(PrincipalActivity.this, f, a); } finally { f.delete(); } return "Confirma la instalación. La app se cerrará un momento"; } });
+    }
 
     // ---------- importar ----------
     @Override public void importar() {

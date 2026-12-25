@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'cl.smartboxconnect.retro'; compileSdk 35
-    defaultConfig { applicationId 'cl.smartboxconnect.retro4'; minSdk 24; targetSdk 35; versionCode 410; versionName '4.1.0'; ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' } }
+    defaultConfig { applicationId 'cl.smartboxconnect.retro4'; minSdk 24; targetSdk 35; versionCode 420; versionName '4.2.0'; ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' } }
     // El motor se abre por ruta: las bibliotecas deben quedar extraídas en el equipo.
     packaging { jniLibs { useLegacyPackaging true; keepDebugSymbols += ['**/*.so'] } }
 }
