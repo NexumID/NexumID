@@ -40,6 +40,23 @@ pid=$(adb shell pidof $P | tr -d '\r'); a=$(adb shell cat /proc/$pid/stat | awk 
 # Tienda actual de los clientes (sin entrada directa)
 adb install -r tienda19.apk; sleep 3; k HOME DPAD_DOWN DPAD_RIGHT DPAD_CENTER; foto 19-soporte-tienda-actual
 adb uninstall cl.smartboxconnect.tienda; sleep 4; k HOME; foto 20-sin-tienda; k DPAD_DOWN DPAD_RIGHT DPAD_CENTER; foto 21-soporte-sin-tienda
+# Mover: 7 apps y una que ya no existe en medio
+X="cl.smartboxconnect.tienda com.fantasma.borrada com.android.chrome com.android.settings com.google.android.apps.maps com.google.android.gm com.google.android.apps.photos com.google.android.calendar"
+adb install -r tienda.apk; adb shell am force-stop $P; U=$(adb shell su 0 stat -c %u /data/data/$P | tr -d '\r')
+printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><string name="home_order">[%s]</string><boolean name="home_asked" value="true" /></map>' "$(for x in $X; do printf '&quot;%s&quot;,' $x; done | sed 's/,$//')" > l.xml
+D=/data/data/$P/shared_prefs/launcher.xml; adb push l.xml /data/local/tmp/l.xml; adb shell "su 0 cp /data/local/tmp/l.xml $D; su 0 chown $U:$U $D; su 0 chmod 660 $D; su 0 restorecon $D"
+orden() { adb shell su 0 cat $D | tr -d '\r' | grep -o 'home_order">[^<]*' | sed 's/&quot;//g;s/.*>//'; }
+foco() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml | tr '>' '\n' | grep 'focused="true"' | grep -o 'content-desc="[^"]*"' | tail -1; }
+espera() { if echo "$2" | grep -q "$3"; then echo "bien: $1"; else echo "::error::$1 -> $2"; MAL=1; fi; }
+MAL=0; k HOME; sleep 4; for i in 1 2 3 4 5 6 7; do k DPAD_RIGHT; done; foto 50-recorrido; echo "foco al final: $(foco)"
+k HOME; sleep 1; k DPAD_RIGHT MENU; foto 51-menu; k DPAD_CENTER; foto 52-moviendo; k DPAD_LEFT; foto 53-movida
+espera "Mover a la izquierda salta la app borrada" "$(orden)" '\[com.android.chrome,com.fantasma.borrada,cl.smartboxconnect.tienda'
+espera "Sigue con el foco" "$(foco)" Chrome
+k DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT; espera "Mover tres a la derecha" "$(orden)" 'tienda,com.android.settings,[a-z.]*,com.android.chrome'
+k DPAD_CENTER; sleep 1; foto 54-lista; espera "OK la deja sin abrirla" "$(adb shell dumpsys window | grep mCurrentFocus)" com.smartboxconnect.launcher
+k DPAD_LEFT; espera "Después las flechas vuelven a cambiar de app" "$(foco)" "content-desc"; espera "y no la mueven" "$(orden)" 'tienda,com.android.settings,[a-z.]*,com.android.chrome'
+k HOME; for i in 1 2 3 4 5 6 7; do k DPAD_RIGHT; done; k DPAD_CENTER; foto 55-agregar-con-iconos; A0=$(orden); k DPAD_CENTER; sleep 1; k DPAD_CENTER; sleep 1; foto 56-dos-agregadas
+espera "Agrega dos seguidas" "$(( $(orden | tr ',' '\n' | wc -l) - $(echo "$A0" | tr ',' '\n' | wc -l) ))" '^2$'; k HOME
 # Fondos: se cambia la fecha del equipo
 k HOME; adb shell settings put global auto_time 0
 for f in 1210:navidad 1231:anio-nuevo 0120:verano 0212:san-valentin 0510:normal 0918:fiestas-patrias 1030:halloween; do
@@ -52,4 +69,5 @@ adb logcat -d > "$OUT/registro.txt"
 grep -E "FATAL EXCEPTION|ANR in" -A12 "$OUT/registro.txt" | grep -A12 -E "smartboxconnect|FATAL" | head -40
 if grep -A3 "FATAL EXCEPTION" "$OUT/registro.txt" | grep -q "$P"; then echo "::error::El launcher se cerró"; exit 1; fi
 if grep -q "ANR in $P" "$OUT/registro.txt"; then echo "::error::El launcher se congeló"; exit 1; fi
+[ "$MAL" = 0 ] || exit 1
 echo "Sin cierres del launcher"

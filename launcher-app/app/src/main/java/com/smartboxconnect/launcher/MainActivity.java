@@ -16,6 +16,7 @@ import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -140,6 +141,10 @@ public final class MainActivity extends Activity {
     private LinearLayout tabs;
     private LinearLayout tiles;
     private HorizontalScrollView appScroll;
+    private static final String HINT = "ⓞ  Mantén OK para mover o quitar";
+    private TextView hint;
+    /** App que se está moviendo con las flechas, o null. */
+    private String moving;
     private TextView clock;
     private TextView date;
     private TextView offline;
@@ -218,6 +223,7 @@ public final class MainActivity extends Activity {
     public void onPause() {
         resumed = false;
         unregisterReceiver(timeReceiver);
+        stopMoving();
         boxi.setActive(false);
         boxi.setRunning(false);
         super.onPause();
@@ -406,7 +412,7 @@ public final class MainActivity extends Activity {
         tiles.setOrientation(LinearLayout.HORIZONTAL);
         tiles.setClipChildren(false);
         appScroll.addView(tiles);
-        TextView hint = text("ⓞ  Mantén OK para mover o quitar", small ? 9 : 12, muted);
+        hint = text(HINT, small ? 9 : 12, muted);
         hint.setGravity(Gravity.CENTER_VERTICAL);
         hint.setPadding(dp(3f), 0, 0, 0);
         content.addView(hint, new LinearLayout.LayoutParams(MATCH, dp(Math.max(20, (int) (screenH * 0.05f)))));
@@ -536,6 +542,7 @@ public final class MainActivity extends Activity {
             return;
         }
         drawn = wanted;
+        stopMoving();
         tiles.removeAllViews();
         firstTile = null;
         View target = null;
@@ -608,6 +615,7 @@ public final class MainActivity extends Activity {
             float scale = focused ? 1.04f : 1f;
             v.animate().scaleX(scale).scaleY(scale).setDuration(110).start();
             if (focused) lastFocus = key;
+            if (!focused && key.equals(moving)) stopMoving();
         });
         int size = iconSize();
         if (icon != null) {
@@ -630,6 +638,10 @@ public final class MainActivity extends Activity {
         tile.setContentDescription(label);
         tile.setOnClickListener(v -> {
             v.requestFocus();
+            if (moving != null) {
+                stopMoving(); // con mouse o pantalla táctil, un toque la deja ahí
+                return;
+            }
             open.run();
         });
         if (hold != null) {
@@ -639,6 +651,7 @@ public final class MainActivity extends Activity {
             });
             // La tecla Menú del control hace lo mismo que mantener OK
             tile.setOnKeyListener((v, code, event) -> {
+                if (key.equals(moving)) return moveKey(v, code, event);
                 if (code != KeyEvent.KEYCODE_MENU) return false;
                 if (event.getAction() == KeyEvent.ACTION_UP) hold.run();
                 return true;
@@ -749,6 +762,84 @@ public final class MainActivity extends Activity {
             return;
         }
         final ArrayList<App> catalog = new ArrayList<>(apps);
+        GridView grid = appGrid(catalog);
+        FrameLayout box = gridBox(grid);
+        AlertDialog dialog = new Window(this).setTitle("Aplicaciones instaladas")
+                .setView(box).setNegativeButton("Cerrar", null).create();
+        grid.setOnItemClickListener((parent, v, position, id) -> {
+            App app = catalog.get(position);
+            dialog.dismiss();
+            open(app);
+        });
+        grid.setOnItemLongClickListener((parent, v, position, id) -> {
+            App app = catalog.get(position);
+            if (savedHome().contains(app.pkg)) {
+                dialog.dismiss();
+                manage(app);
+            } else {
+                new Window(this).setTitle(app.label)
+                        .setMessage("¿Agregar esta aplicación a tu inicio?")
+                        .setPositiveButton("Agregar", (d, which) -> {
+                            ArrayList<String> home = savedHome();
+                            if (!home.contains(app.pkg)) {
+                                home.add(app.pkg);
+                                saveHome(home);
+                            }
+                            lastFocus = app.pkg;
+                            dialog.dismiss();
+                            render();
+                        })
+                        .setNegativeButton("Cancelar", null).show();
+            }
+            return true;
+        });
+        dialog.setOnShowListener(d -> {
+            grid.requestFocus();
+            grid.setSelection(0);
+        });
+        dialog.show();
+    }
+
+    private void addApps() {
+        ArrayList<App> available = new ArrayList<>();
+        ArrayList<String> home = savedHome();
+        for (App app : apps) {
+            if (!home.contains(app.pkg)) available.add(app);
+        }
+        if (available.isEmpty()) {
+            new Window(this).setTitle("Agregar aplicación")
+                    .setMessage(apps.isEmpty() ? "No se encontraron aplicaciones instaladas."
+                            : "Todas las aplicaciones disponibles ya están en tu inicio.")
+                    .setPositiveButton("Cerrar", null).show();
+            return;
+        }
+        GridView grid = appGrid(available);
+        AlertDialog dialog = new Window(this).setTitle("Agregar a mi inicio · elige una o varias")
+                .setView(gridBox(grid)).setNegativeButton("Listo", null).create();
+        grid.setOnItemClickListener((parent, v, position, id) -> {
+            App app = available.remove(position);
+            ArrayList<String> current = savedHome();
+            if (!current.contains(app.pkg)) {
+                current.add(app.pkg);
+                saveHome(current);
+            }
+            lastFocus = app.pkg;
+            render();
+            if (available.isEmpty()) {
+                dialog.dismiss();
+            } else {
+                ((BaseAdapter) grid.getAdapter()).notifyDataSetChanged();
+            }
+        });
+        dialog.setOnShowListener(d -> {
+            grid.requestFocus();
+            grid.setSelection(0);
+        });
+        dialog.show();
+    }
+
+    /** Cuadrícula de apps con icono y nombre. */
+    private GridView appGrid(ArrayList<App> catalog) {
         GridView grid = new GridView(this);
         grid.setNumColumns(getResources().getConfiguration().screenWidthDp >= 700 ? 4 : 3);
         grid.setVerticalSpacing(dp(6f));
@@ -803,99 +894,31 @@ public final class MainActivity extends Activity {
                 return cell;
             }
         });
+        return grid;
+    }
+
+    private FrameLayout gridBox(GridView grid) {
         FrameLayout box = new FrameLayout(this);
         box.addView(grid, new FrameLayout.LayoutParams(MATCH, dp(Math.max(92,
                 Math.min(280, getResources().getConfiguration().screenHeightDp - 130)))));
-        AlertDialog dialog = new Window(this).setTitle("Aplicaciones instaladas")
-                .setView(box).setNegativeButton("Cerrar", null).create();
-        grid.setOnItemClickListener((parent, v, position, id) -> {
-            App app = catalog.get(position);
-            dialog.dismiss();
-            open(app);
-        });
-        grid.setOnItemLongClickListener((parent, v, position, id) -> {
-            App app = catalog.get(position);
-            if (savedHome().contains(app.pkg)) {
-                dialog.dismiss();
-                manage(app);
-            } else {
-                new Window(this).setTitle(app.label)
-                        .setMessage("¿Agregar esta aplicación a tu inicio?")
-                        .setPositiveButton("Agregar", (d, which) -> {
-                            ArrayList<String> home = savedHome();
-                            if (!home.contains(app.pkg)) {
-                                home.add(app.pkg);
-                                saveHome(home);
-                            }
-                            lastFocus = app.pkg;
-                            dialog.dismiss();
-                            render();
-                        })
-                        .setNegativeButton("Cancelar", null).show();
-            }
-            return true;
-        });
-        dialog.setOnShowListener(d -> {
-            grid.requestFocus();
-            grid.setSelection(0);
-        });
-        dialog.show();
-    }
-
-    private void addApps() {
-        ArrayList<App> available = new ArrayList<>();
-        ArrayList<String> home = savedHome();
-        for (App app : apps) {
-            if (!home.contains(app.pkg)) available.add(app);
-        }
-        if (available.isEmpty()) {
-            new Window(this).setTitle("Agregar aplicación")
-                    .setMessage(apps.isEmpty() ? "No se encontraron aplicaciones instaladas."
-                            : "Todas las aplicaciones disponibles ya están en tu inicio.")
-                    .setPositiveButton("Cerrar", null).show();
-            return;
-        }
-        String[] names = new String[available.size()];
-        for (int i = 0; i < names.length; i++) names[i] = available.get(i).label;
-        new Window(this).setTitle("Agregar aplicación a mi inicio")
-                .setItems(names, (d, which) -> {
-                    App app = available.get(which);
-                    ArrayList<String> current = savedHome();
-                    if (!current.contains(app.pkg)) {
-                        current.add(app.pkg);
-                        saveHome(current);
-                    }
-                    lastFocus = app.pkg;
-                    render();
-                })
-                .setNegativeButton("Cancelar", null).show();
+        return box;
     }
 
     /** Menú de una app del inicio (mantener OK). */
     private void manage(App app) {
         String[] options = app.system
-                ? new String[]{"Mover a la izquierda", "Mover a la derecha", "Quitar del inicio",
-                        "Detener o limpiar esta app"}
-                : new String[]{"Mover a la izquierda", "Mover a la derecha", "Quitar del inicio",
-                        "Detener o limpiar esta app", "Desinstalar del equipo"};
+                ? new String[]{"Mover", "Quitar del inicio", "Detener o limpiar esta app"}
+                : new String[]{"Mover", "Quitar del inicio", "Detener o limpiar esta app", "Desinstalar del equipo"};
         new Window(this).setTitle(app.label)
                 .setItems(options,
                         (d, which) -> {
-                            if (which < 2) {
-                                ArrayList<String> home = savedHome();
-                                int from = home.indexOf(app.pkg);
-                                int to = from + (which == 0 ? -1 : 1);
-                                if (from >= 0 && to >= 0 && to < home.size()) {
-                                    Collections.swap(home, from, to);
-                                    saveHome(home);
-                                }
-                                lastFocus = app.pkg;
-                                render();
-                            } else if (which == 3) {
+                            if (which == 0) {
+                                startMoving(app.pkg);
+                            } else if (which == 2) {
                                 // Ahí Android deja "Forzar detención" y "Borrar caché"
                                 safeStart(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                         Uri.fromParts("package", app.pkg, null)));
-                            } else if (which == 4) {
+                            } else if (which == 3) {
                                 // Android siempre pide confirmar
                                 safeStart(new Intent(Intent.ACTION_DELETE,
                                         Uri.fromParts("package", app.pkg, null)));
@@ -914,6 +937,69 @@ public final class MainActivity extends Activity {
                             }
                         })
                 .setNegativeButton("Cerrar", null).show();
+    }
+
+    // ---------------------------------------------------------------- mover apps
+
+    /** Apps que se ven en el inicio, en orden. Las que ya no están instaladas se saltan. */
+    private ArrayList<String> visibleHome() {
+        ArrayList<String> visible = new ArrayList<>();
+        for (String pkg : savedHome()) {
+            if (find(pkg) != null) visible.add(pkg);
+        }
+        return visible;
+    }
+
+    private void startMoving(String pkg) {
+        int index = visibleHome().indexOf(pkg);
+        if (index < 0) return;
+        moving = pkg;
+        lastFocus = pkg;
+        View tile = tiles.getChildAt(index);
+        // La ventana del menú todavía se está cerrando: el foco se pide después
+        tile.post(tile::requestFocus);
+        hint.setText("◀ ▶  Muévela con las flechas y presiona OK para dejarla ahí");
+        hint.setTextColor(cyan);
+    }
+
+    private void stopMoving() {
+        if (moving == null) return;
+        moving = null;
+        hint.setText(HINT);
+        hint.setTextColor(muted);
+    }
+
+    /** Teclas mientras se mueve una app: las flechas la llevan y OK o Atrás la dejan. */
+    private boolean moveKey(View tile, int code, KeyEvent event) {
+        boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+        if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            if (down) shift(tile, code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_BACK
+                || code == KeyEvent.KEYCODE_MENU) {
+            if (!down) stopMoving();
+            return true;
+        }
+        return code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN;
+    }
+
+    private void shift(View tile, int step) {
+        ArrayList<String> visible = visibleHome();
+        int from = visible.indexOf(moving);
+        int to = from + step;
+        if (from < 0 || to < 0 || to >= visible.size() || tiles.getChildAt(from) != tile) return;
+        ArrayList<String> home = savedHome();
+        Collections.swap(home, home.indexOf(moving), home.indexOf(visible.get(to)));
+        saveHome(home);
+        drawn = home.toString();
+        // Se cambia de lado la vecina, así la app que se mueve nunca pierde el foco
+        View neighbor = tiles.getChildAt(to);
+        tiles.removeViewAt(to);
+        tiles.addView(neighbor, from);
+        firstTile = tiles.getChildAt(0);
+        connectFocus();
+        tiles.post(() -> tile.requestRectangleOnScreen(new Rect(0, 0, tile.getWidth(), tile.getHeight())));
     }
 
     // ---------------------------------------------------------------- ajustes y soporte
