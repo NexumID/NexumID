@@ -1,0 +1,6 @@
+<resources>
+    <style name="Tema" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:colorAccent">#00B4FF</item>
+        <item name="android:windowBackground">@drawable/fondo</item>
+    </style>
+</resources>

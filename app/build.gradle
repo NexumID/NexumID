@@ -1,0 +1,27 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'cl.smartboxconnect.limpiador'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'cl.smartboxconnect.limpiador'
+        minSdk 21
+        targetSdk 34
+        versionCode 1
+        versionName '1.0.0'
+    }
+    signingConfigs {
+        debug {
+            // Sin debug.keystore local se usa la clave debug de la maquina.
+            if (file('debug.keystore').exists()) {
+                storeFile file('debug.keystore')
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
+            }
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
