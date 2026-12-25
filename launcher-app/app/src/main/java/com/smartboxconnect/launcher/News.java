@@ -38,6 +38,18 @@ final class News {
         boolean important;
     }
 
+    /** Lo que se muestra en el espacio libre del inicio. */
+    static final class Space {
+        /** Cambia si cambia cualquier cosa de lo que se ve. */
+        String key;
+        String type;
+        String title;
+        String text;
+        String action;
+        File file;
+        float ratio;
+    }
+
     private static final String BASE = BuildConfig.CONFIG_BASE;
     private static final String SOURCE = BuildConfig.VERSION_CODE + " " + BASE;
     private static final long EVERY = 30 * 60 * 1000L;
@@ -192,6 +204,92 @@ final class News {
 
     static File ownFile(Context c, String name) {
         return new File(c.getFilesDir(), "fondo-" + name);
+    }
+
+    // ---------------------------------------------------------------- espacio del inicio
+
+    /** Imagen, video o mensaje activado desde BoxiHub, o null si no hay nada que mostrar hoy. */
+    static Space space(Context c) {
+        JSONObject o = config(c).optJSONObject("espacio");
+        if (o == null || !o.optBoolean("activo")
+                || !current(o.optString("desde"), o.optString("hasta"), today())) return null;
+        Space space = new Space();
+        space.key = o.toString();
+        space.type = o.optString("tipo");
+        space.title = cut(o.optString("titulo"), 80);
+        space.text = cut(o.optString("texto"), 400);
+        space.action = o.optString("accion");
+        if ("mensaje".equals(space.type)) return space.title.isEmpty() && space.text.isEmpty() ? null : space;
+        String name = spaceName(o);
+        if (name == null) return null;
+        space.file = spaceFile(c, name);
+        double ratio = o.optDouble("forma", 16 / 9.0);
+        space.ratio = ratio >= 0.3 && ratio <= 5 ? (float) ratio : 16 / 9f;
+        return space.file.exists() ? space : null;
+    }
+
+    private static String spaceName(JSONObject o) {
+        String type = o.optString("tipo");
+        String end = "imagen".equals(type) ? "jpg" : "video".equals(type) ? "mp4" : null;
+        String path = o.optString("archivo");
+        return end != null && path.matches("launcher/espacio/[A-Za-z0-9_-]{1,60}\\." + end) ? path.substring(17) : null;
+    }
+
+    private static File spaceFile(Context c, String name) {
+        return new File(c.getFilesDir(), "espacio-" + name);
+    }
+
+    /** Baja una sola vez la imagen o el video, y borra el anterior. Fuera del hilo principal. */
+    static boolean fetchSpace(Context c) {
+        JSONObject o = config(c).optJSONObject("espacio");
+        boolean wanted = o != null && o.optBoolean("activo") && current("", o.optString("hasta"), today());
+        String name = wanted ? spaceName(o) : null;
+        File[] files = c.getFilesDir().listFiles();
+        for (File old : files == null ? new File[0] : files) {
+            if (old.getName().startsWith("espacio-") && !old.getName().equals("espacio-" + name)) old.delete();
+        }
+        if (name == null || spaceFile(c, name).exists()) return false;
+        // Un equipo casi lleno se pone lento: ahí no se baja nada
+        if (c.getFilesDir().getUsableSpace() < 150L * 1024 * 1024) return false;
+        try {
+            download(BASE + "launcher/espacio/" + name, spaceFile(c, name), 20L * 1024 * 1024, name.endsWith(".mp4"));
+            return true;
+        } catch (IOException e) {
+            return false; // se reintenta en la próxima consulta
+        }
+    }
+
+    /** Va directo al disco: un video no cabe en la memoria de un equipo de 1 GB. */
+    private static void download(String url, File file, long max, boolean video) throws IOException {
+        HttpURLConnection http = (HttpURLConnection) new URL(url).openConnection();
+        http.setConnectTimeout(10000);
+        http.setReadTimeout(20000);
+        // Sin comprimir, para poder comparar el tamaño anunciado
+        http.setRequestProperty("Accept-Encoding", "identity");
+        File temp = new File(file.getPath() + ".tmp");
+        try {
+            if (http.getResponseCode() != 200) throw new IOException("HTTP " + http.getResponseCode());
+            long total = 0;
+            byte[] head = new byte[8];
+            try (InputStream in = http.getInputStream(); OutputStream out = new FileOutputStream(temp)) {
+                byte[] buffer = new byte[32768];
+                int n;
+                while ((n = in.read(buffer)) > 0) {
+                    for (int i = 0; i < n && total + i < head.length; i++) head[(int) total + i] = buffer[i];
+                    out.write(buffer, 0, n);
+                    total += n;
+                    if (total > max) throw new IOException("Demasiado grande");
+                }
+            }
+            long expected = http.getContentLength();
+            if (expected > 0 && expected != total) throw new IOException("Descarga cortada");
+            boolean good = video ? head[4] == 'f' && head[5] == 't' && head[6] == 'y' && head[7] == 'p'
+                    : (head[0] & 255) == 255 && (head[1] & 255) == 0xD8;
+            if (!good || !temp.renameTo(file)) throw new IOException("Archivo inválido");
+        } finally {
+            temp.delete();
+            http.disconnect();
+        }
     }
 
     // ---------------------------------------------------------------- consulta

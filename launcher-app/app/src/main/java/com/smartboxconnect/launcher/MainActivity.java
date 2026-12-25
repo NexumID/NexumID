@@ -67,6 +67,7 @@ public final class MainActivity extends Activity {
     private static final String FOCUS_ADD = "@add";
     private static final String FOCUS_SUPPORT = "@support";
     private static final String FOCUS_NEWS = "@news";
+    private static final String FOCUS_SPOT = "@spot";
 
     /** Pantalla completa; las banderas LAYOUT evitan que todo se corra si Android asoma sus barras. */
     private static final int FULL_SCREEN = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
@@ -160,6 +161,12 @@ public final class MainActivity extends Activity {
     private ImageView wallpaper;
     /** Fondo que está puesto; null mientras no se haya elegido ninguno. */
     private String wallpaperKey;
+    private SpotView spot;
+    private News.Space space;
+    /** Lo que está puesto en el espacio; null si no hay nada. */
+    private String spotKey;
+    /** Imagen o video que este equipo no pudo mostrar: no se insiste. */
+    private String spotBroken;
     private LinearLayout newsCard;
     private TextView newsLabel;
     private TextView newsTitle;
@@ -223,6 +230,7 @@ public final class MainActivity extends Activity {
         offerAsHome();
         refreshNews(false);
         boxi.setRunning(true);
+        spot.setRunning(true);
     }
 
     @Override
@@ -232,6 +240,7 @@ public final class MainActivity extends Activity {
         stopMoving();
         boxi.setActive(false);
         boxi.setRunning(false);
+        spot.setRunning(false);
         super.onPause();
     }
 
@@ -239,6 +248,7 @@ public final class MainActivity extends Activity {
     public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         closeWindows();
+        spot.show(null);
         unregisterReceiver(packageReceiver);
         worker.shutdown();
         super.onDestroy();
@@ -269,6 +279,7 @@ public final class MainActivity extends Activity {
         clock.setText(hour.format(now));
         date.setText(day.format(now));
         applyWallpaper();
+        showSpot();
         refreshNews(false);
     }
 
@@ -565,6 +576,7 @@ public final class MainActivity extends Activity {
         if (lastFocus.equals(FOCUS_ADD)) target = add;
         if (lastFocus.equals(FOCUS_SUPPORT)) target = boxiButton;
         if (lastFocus.equals(FOCUS_NEWS) && newsCard.getVisibility() == View.VISIBLE) target = newsCard;
+        if (lastFocus.equals(FOCUS_SPOT) && spot.showing() && spot.isFocusable()) target = spot;
         if (headerShortcuts.containsKey(lastFocus)) target = headerShortcuts.get(lastFocus);
         View focus = target != null ? target : firstTile;
         connectFocus();
@@ -579,13 +591,18 @@ public final class MainActivity extends Activity {
         int first = firstTile.getId();
         int top = headerShortcuts.get("@turbo").getId();
         boolean card = newsCard.getVisibility() == View.VISIBLE;
+        boolean media = spot.showing() && spot.isFocusable();
+        int below = media ? spot.getId() : card ? newsCard.getId() : View.NO_ID;
         for (int i = 0; i < tiles.getChildCount(); i++) {
             tiles.getChildAt(i).setNextFocusUpId(top);
-            tiles.getChildAt(i).setNextFocusDownId(card && i < 2 ? newsCard.getId() : boxiButton.getId());
+            tiles.getChildAt(i).setNextFocusDownId(below != View.NO_ID && i < 2 ? below : boxiButton.getId());
         }
-        newsCard.setNextFocusUpId(first);
+        spot.setNextFocusUpId(first);
+        spot.setNextFocusDownId(card ? newsCard.getId() : spot.getId());
+        spot.setNextFocusRightId(boxiButton.getId());
+        newsCard.setNextFocusUpId(media ? spot.getId() : first);
         newsCard.setNextFocusRightId(boxiButton.getId());
-        boxiButton.setNextFocusLeftId(card ? newsCard.getId() : View.NO_ID);
+        boxiButton.setNextFocusLeftId(card ? newsCard.getId() : below);
         for (int i = 0; i < tabs.getChildCount(); i++) tabs.getChildAt(i).setNextFocusRightId(first);
         for (View shortcut : headerShortcuts.values()) shortcut.setNextFocusDownId(first);
         boxiButton.setNextFocusUpId(first);
@@ -1285,9 +1302,88 @@ public final class MainActivity extends Activity {
         textParams.topMargin = dp(4f);
         newsCard.addView(newsText, textParams);
         newsCard.setVisibility(View.GONE);
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(dp(width), WRAP, Gravity.BOTTOM | Gravity.LEFT);
+        // Columna a la izquierda de Boxi: el espacio usa lo que quede libre sobre el aviso
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setGravity(Gravity.BOTTOM | Gravity.LEFT);
+        buildSpot();
+        LinearLayout.LayoutParams spotParams = new LinearLayout.LayoutParams(MATCH, 0, 1f);
+        spotParams.topMargin = dp(2f);
+        column.addView(spot, spotParams);
+        LinearLayout.LayoutParams newsParams = new LinearLayout.LayoutParams(MATCH, WRAP);
+        newsParams.topMargin = dp(2f);
+        column.addView(newsCard, newsParams);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(dp(width), MATCH, Gravity.BOTTOM | Gravity.LEFT);
         params.bottomMargin = dp(8f);
-        parent.addView(newsCard, params);
+        parent.addView(column, params);
+    }
+
+    private void buildSpot() {
+        spot = new SpotView(this, () -> {
+            spotBroken = spotKey;
+            showSpot();
+        });
+        spot.setId(View.generateViewId());
+        spot.setClickable(true);
+        ownFocus(spot);
+        float density = getResources().getDisplayMetrics().density;
+        Drawable normal = new LaunchCard(cyan, density, false);
+        Drawable selected = new LaunchCard(cyan, density, true);
+        spot.setBackground(normal);
+        spot.setOnFocusChangeListener((v, focused) -> {
+            v.setBackground(focused ? selected : normal);
+            if (focused) lastFocus = FOCUS_SPOT;
+            hint.setText(focused ? spotHint(false) : HINT);
+        });
+        spot.setOnClickListener(v -> {
+            if (space == null) return;
+            if ("tienda".equals(space.action)) {
+                openStore();
+            } else if ("soporte".equals(space.action)) {
+                support();
+            } else if ("video".equals(space.type)) {
+                hint.setText(spotHint(spot.toggleSound()));
+            }
+        });
+        spot.setVisibility(View.GONE);
+    }
+
+    private String spotHint(boolean sound) {
+        if (space == null) return HINT;
+        if ("tienda".equals(space.action)) return "ⓞ  Presiona OK para abrir la tienda";
+        if ("soporte".equals(space.action)) return "ⓞ  Presiona OK para pedir ayuda a Boxi";
+        return sound ? "ⓞ  Presiona OK para quitar el sonido" : "ⓞ  Presiona OK para escuchar el video";
+    }
+
+    /** Pone, cambia o quita lo del espacio. Si es lo mismo que ya está, no toca nada. */
+    private void showSpot() {
+        News.Space now = News.space(this);
+        if (now != null && now.key.equals(spotBroken)) now = null;
+        String key = now == null ? null : now.key;
+        if (key == null ? spotKey == null : key.equals(spotKey)) return;
+        boolean hadFocus = spot.hasFocus();
+        spotKey = key;
+        space = now;
+        spot.show(now);
+        // Solo recibe el foco si OK sirve de algo
+        boolean useful = now != null && ("video".equals(now.type) || "tienda".equals(now.action) || "soporte".equals(now.action));
+        spot.setFocusable(useful);
+        spot.setFocusableInTouchMode(useful);
+        spot.setVisibility(now == null ? View.GONE : View.VISIBLE);
+        if (now != null) {
+            String what = "video".equals(now.type) ? "Video" : "imagen".equals(now.type) ? "Imagen" : "Mensaje";
+            spot.setContentDescription(what + (now.title.isEmpty() ? "" : ": " + now.title) + (now.text.isEmpty() ? "" : ". " + now.text));
+        }
+        if (hadFocus && !useful && firstTile != null) firstTile.requestFocus();
+        fitNews();
+        if (firstTile != null) connectFocus();
+    }
+
+    /** Si hay algo en el espacio, el aviso queda en una línea para dejarle lugar. */
+    private void fitNews() {
+        boolean text = !news.isEmpty() && !news.get(0).text.isEmpty();
+        newsText.setVisibility(text && !spot.showing() ? View.VISIBLE : View.GONE);
+        spot.setTight(!news.isEmpty());
     }
 
     /** Muestra lo último recibido. Los importantes se abren solos una única vez. */
@@ -1302,10 +1398,10 @@ public final class MainActivity extends Activity {
             newsLabel.setText(news.size() == 1 ? "AVISO" : "AVISOS · 1 DE " + news.size());
             newsTitle.setText(item.title);
             newsText.setText(item.text.replace('\n', ' '));
-            newsText.setVisibility(item.text.isEmpty() ? View.GONE : View.VISIBLE);
             newsCard.setContentDescription("Aviso: " + item.title + ". " + item.text);
             newsCard.setVisibility(View.VISIBLE);
         }
+        fitNews();
         if (firstTile != null) connectFocus();
         for (AlertDialog open : windows) {
             if (open.isShowing()) return;
@@ -1342,10 +1438,16 @@ public final class MainActivity extends Activity {
         new Thread(() -> {
             boolean changed = News.refresh(context);
             handler.post(() -> {
-                refreshing = false;
                 if (!changed || isDestroyed()) return;
                 applyWallpaper();
                 showNews();
+                showSpot();
+            });
+            // La imagen o el video al final: si demora en bajar, no atrasa los avisos
+            News.fetchSpace(context);
+            handler.post(() -> {
+                refreshing = false;
+                if (!isDestroyed()) showSpot();
             });
         }, "avisos").start();
     }

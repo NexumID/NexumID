@@ -38,5 +38,16 @@
   "modo": "propio",
   "imagen": "launcher/fondos/prueba-1.jpg",
   "hasta": "2026-12-25"
+ },
+ "espacio": {
+  "activo": true,
+  "tipo": "video",
+  "archivo": "launcher/espacio/prueba-1.mp4",
+  "titulo": "",
+  "texto": "",
+  "accion": "",
+  "forma": 1.7778,
+  "desde": "",
+  "hasta": ""
  }
 }

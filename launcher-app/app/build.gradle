@@ -10,8 +10,8 @@ android {
         applicationId 'com.smartboxconnect.launcher'
         minSdk 21
         targetSdk 34
-        versionCode 201
-        versionName '1.0.1'
+        versionCode 210
+        versionName '1.1.0'
         // La prueba automática usa -PconfigBase para leer avisos de ejemplo, sin tocar los reales
         buildConfigField 'String', 'CONFIG_BASE', '"' + (project.findProperty('configBase') ?: 'https://raw.githubusercontent.com/NexumID/NexumID/main/') + '"'
     }
