@@ -74,7 +74,9 @@ sh('wm size 720x1600; wm density 290')  # menos carga para el emulador
 print('Android', sh('getprop ro.build.version.release'), sh('getprop ro.product.model'), '| adb seguro:', sh('getprop ro.adb.secure'))
 # Las TV Box traen la depuración por red abierta; al emulador hay que abrírsela
 if '15B3' not in sh("cat /proc/net/tcp /proc/net/tcp6 | grep ' 0A '"):
-    print('  abriendo depuración por red:', adb('tcpip', '5555').strip())
+    print('  abriendo depuración por red:', adb('root').strip())
+    time.sleep(4); adb('wait-for-device')
+    sh('setprop service.adb.tcp.port 5555; setprop ctl.restart adbd')
     time.sleep(4); adb('wait-for-device')
 print('puertos:', sh("cat /proc/net/tcp /proc/net/tcp6 | grep ' 0A ' | awk '{print $2}' | tr '\\n' ' '"))
 print('antes:', sh('getprop persist.sys.timezone'), '|', sh('am get-config').split('\n')[0][:60])
@@ -101,7 +103,7 @@ elegida = next(a for a in apps if a and a != PAQ)
 js(f"document.querySelector('[data-q=\"{elegida}\"]').click();document.getElementById('xt').value='adb shell settings put global sbc_prueba 7'")
 time.sleep(1); foto('1-lista')
 js("document.getElementById('pp').click()")
-visto, fin = '', time.time() + 240
+visto, hora, fin = '', '', time.time() + 240
 while time.time() < fin:
     try:
         visto = js("document.getElementById('v').innerText", 0 if 'Reiniciando' in visto else 3) or visto
@@ -109,6 +111,8 @@ while time.time() < fin:
         break  # la caja (y con ella BoxiHub) se está reiniciando
     if 'Intentar otra vez' in visto:
         break
+    if 'Guardando' in visto and not hora:
+        hora = sh('getprop persist.sys.timezone')
     if 'Reiniciando' not in visto and int(time.time()) % 4 == 0:
         foto('2-avance')
     time.sleep(.3)
@@ -129,7 +133,9 @@ bien(f'package:{LAUNCHER}' in puestas and f'package:{TIENDA}' in puestas, 'launc
 bien(LAUNCHER in sh('cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME'), 'el launcher manda después de reiniciar')
 bien(LAUNCHER in sh('dumpsys activity activities | grep -iE "ResumedActivity"'), 'el launcher está en pantalla')
 bien(f'package:{elegida}' not in sh('pm list packages -e --user 0').split(), f'se fue {elegida}')
-bien(sh('getprop persist.sys.timezone') == 'America/Santiago', 'hora de Santiago')
+bien(hora == 'America/Santiago', 'hora de Santiago antes de reiniciar')
+# El emulador repone en cada arranque la zona del computador que lo ejecuta; una caja no
+print('  zona que impone el emulador:', sh('getprop | grep -i timezone').replace('\n', ' '))
 bien('es-rCL' in sh('am get-config'), 'español de Chile')
 bien(sh('settings get global sbc_prueba') == '7', 'corrió el comando del TXT')
 print('TODO BIEN')

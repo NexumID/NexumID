@@ -443,9 +443,13 @@ public class Principal extends Activity {
                     paso("bajar", "Últimas versiones listas", "ok", "");
                     try (Adb a = conectar(ip)) {
                         Preparador.preparar(a, p, Principal.this::paso);
+                        // Android guarda en el disco qué apps se quitaron recién unos 10 segundos después:
+                        // reiniciar antes, o de golpe, las trae de vuelta
+                        paso("reinicio", "Guardando los cambios", "va", "");
+                        a.shell("sleep 13; sync");
                         paso("reinicio", "Reiniciando la caja", "va", "");
-                        a.espera(5000);
-                        try { a.shell("reboot"); } catch (java.io.IOException e) { }
+                        a.espera(50000);
+                        try { a.shell("svc power reboot; sleep 30; reboot"); } catch (java.io.IOException e) { }
                     }
                     revisar(ip);
                     responde(id, 200, "true");
