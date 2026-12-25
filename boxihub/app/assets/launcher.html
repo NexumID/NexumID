@@ -32,7 +32,7 @@ let C=null,sha=null,editando=null,ocupado=false;
 const av=t=>{$('av').textContent=t;$('av').classList.add('on');clearTimeout(av.t);av.t=setTimeout(()=>$('av').classList.remove('on'),4200)};
 const hoy=()=>{const d=new Date;return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},fecha=f=>f.split('-').reverse().join('-');
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
-async function gh(ruta,op={}){let r;try{r=await fetch(API+ruta,{cache:'no-store',...op,headers:{Authorization:'Bearer '+NxPrivate.getToken(),Accept:'application/vnd.github+json'}})}catch{throw Error('Sin conexión a internet.')}
+async function gh(ruta,op={}){let r;/* leer se puede repetir sin riesgo; guardar no, para no publicar dos veces */for(let i=0;!r;i++)try{r=await fetch(API+ruta,{cache:'no-store',...op,headers:{Authorization:'Bearer '+NxPrivate.getToken(),Accept:'application/vnd.github+json'}})}catch(e){console.log('Launcher: '+e);if(op.method||i>1)throw Error('No llego a GitHub. Revisa tu internet.');await new Promise(s=>setTimeout(s,1500))}
  if(r.status===404&&!op.method)return null;if(r.ok)return r.json();const e=Error(r.status===401?'La clave de GitHub venció. Cámbiala en Ajustes.':r.status===403||r.status===404?'La clave no tiene permiso para guardar.':'GitHub respondió con error '+r.status+'.');e.st=r.status;throw e}
 async function cargar(){const f=await gh(RUTA+'?ref=main&t='+Date.now());sha=f?f.sha:null;let c={};if(f)c=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\s/g,'')),x=>x.charCodeAt())));
  C={version:1,avisos:Array.isArray(c.avisos)?c.avisos:[],fondo:c.fondo&&c.fondo.modo?c.fondo:{modo:'auto'}};pinta()}
