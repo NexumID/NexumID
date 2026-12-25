@@ -100,10 +100,9 @@ toca() { for _ in 1 2 3 4 5 6 7 8; do adb shell uiautomator dump /sdcard/u.xml >
   if [ -n "$b" ]; then set -- "$1" $b; adb shell input tap $((($2+$4)/2)) $((($3+$5)/2)); return 0; fi; sleep 2; done; echo "no apareció: $1"; return 1; }
 echo "antes: $(ver)"; k HOME; sleep 14; foto 70-aviso-abierto 1; espera "El aviso se abre solo" "$(adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml)" 'para instalar la 9.9.9'
 toca "actualizar"; sleep 2
-if [ "$API" -ge 26 ]; then foto 71-permiso 1; toca "dar permiso"; foto 72-pantalla-permiso 3; adb shell appops set $P REQUEST_INSTALL_PACKAGES allow; k HOME; sleep 2
-  k DPAD_DOWN DPAD_DOWN; echo "foco: $(foco)"; k DPAD_CENTER; sleep 1; foto 73-aviso-otra-vez 1; toca "actualizar"; fi
+if [ "$API" -ge 26 ]; then foto 71-permiso 1; toca "dar permiso"; foto 72-pantalla-permiso 3; adb shell appops set $P REQUEST_INSTALL_PACKAGES allow; k HOME; fi
 sleep 1; foto 74-descargando 0; foto 75-confirmar 8
-toca "update|install"; sleep 12; foto 76-actualizado 3; echo "después: $(ver)"
+toca "update|install"; sleep 14; foto 76-actualizado 3; espera "Vuelve sola a la pantalla" "$(adb shell dumpsys window | grep mCurrentFocus)" "$P"; echo "después: $(ver)"
 espera "Se actualizó solo" "$(ver)" 'versionCode=9999'
 [ "$API" -ge 29 ] || toca "done|open" >/dev/null
 sleep 2; espera "Sigue siendo la pantalla de inicio" "$(k HOME; sleep 4; adb shell dumpsys window | grep mCurrentFocus)" "$P"

@@ -252,6 +252,7 @@ public final class MainActivity extends Activity {
         registerReceiver(timeReceiver, time);
         showTime();
         showConnection();
+        continueUpdate();
         showNews();
         render();
         offerAsHome();
@@ -1452,11 +1453,13 @@ public final class MainActivity extends Activity {
         if (!Updater.allowed(this)) {
             new Window(this).setTitle("Falta un permiso, solo esta vez")
                     .setMessage("En la pantalla que se abre, activa «Smartboxconnect» o «Permitir de esta fuente». "
-                            + "Después vuelve con Inicio y presiona Actualizar otra vez.")
+                            + "Después presiona Inicio y la actualización sigue sola.")
                     .setPositiveButton("Dar permiso", (d, which) -> {
+                        waitPermission(true);
                         try {
                             startActivity(Updater.permission(this));
                         } catch (ActivityNotFoundException | SecurityException e) {
+                            waitPermission(false);
                             openStore(); // hay TV Box sin esa pantalla
                         }
                     })
@@ -1489,6 +1492,23 @@ public final class MainActivity extends Activity {
                 if (failed) updateFailed();
             });
         }, "actualizar").start();
+    }
+
+    /** Queda anotado porque Android puede cerrar el launcher al dar el permiso. */
+    private void waitPermission(boolean value) {
+        getSharedPreferences("launcher", MODE_PRIVATE).edit()
+                .putLong("update_wait", value ? System.currentTimeMillis() : 0).apply();
+    }
+
+    /** Al volver con el permiso dado, sigue donde quedó. */
+    private void continueUpdate() {
+        long since = getSharedPreferences("launcher", MODE_PRIVATE).getLong("update_wait", 0);
+        if (since == 0) return;
+        long passed = System.currentTimeMillis() - since;
+        boolean recent = passed >= 0 && passed < 10 * 60 * 1000L;
+        if (recent && !Updater.allowed(this)) return;
+        waitPermission(false);
+        if (recent && News.update(this) != null) updateLauncher();
     }
 
     private void updateFailed() {
