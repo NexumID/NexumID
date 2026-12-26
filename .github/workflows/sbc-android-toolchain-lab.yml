@@ -1,0 +1,35 @@
+name: Android toolchain export (LAB)
+on:
+  push:
+    branches:
+      - lab/android-toolchain-20261226
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Package public Android build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:?}"
+          if [ ! -f "$sdk/platforms/android-35/android.jar" ] || [ ! -f "$sdk/build-tools/35.0.0/lib/d8.jar" ]; then
+            sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          fi
+          mkdir -p toolchain
+          cp "$sdk/platforms/android-35/android.jar" toolchain/
+          cp -a "$sdk/build-tools/35.0.0" toolchain/build-tools
+          curl --fail --location --retry 3 -o toolchain/apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar
+          curl --fail --location --retry 3 -o toolchain/ecj.jar https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.38.0/ecj-3.38.0.jar
+          java -jar toolchain/apktool.jar --version
+          java -jar toolchain/ecj.jar -version
+          java -cp toolchain/build-tools/lib/d8.jar com.android.tools.r8.D8 --version
+          tar -czf android-toolchain.tgz toolchain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-toolchain-lab
+          path: android-toolchain.tgz
+          retention-days: 1
+          compression-level: 0
