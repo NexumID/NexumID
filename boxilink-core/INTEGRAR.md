@@ -1,7 +1,7 @@
 # Integrar BoxiLink en otra app
 
 `boxilink-core` es el motor completo de BoxiLink **sin pantallas**. Hace lo mismo que la app BoxiLink:
-- Solo usa OpenVPN UDP.
+- Usa OpenVPN por UDP y por TCP: si uno no conecta, prueba el otro.
 - Solo usa servidores de Canadá, Singapur, Emiratos Árabes Unidos, Japón, Indonesia, India y Tailandia.
 - Mide desde el aparato cuál servidor responde más rápido y se conecta a ese.
 - Si un servidor falla, cambia solo al siguiente. Si se corta internet, reconecta cuando vuelve la red.

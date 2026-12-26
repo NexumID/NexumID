@@ -138,15 +138,15 @@ public class SavedListTest {
         List<GateServer> ranked = ServerProbe.rank(servers, "", (server, timeout) -> {
             int n = Integer.parseInt(server.ip.substring(6));
             try {
-                Thread.sleep(n <= 8 ? 50 : timeout);
+                Thread.sleep(n <= 14 ? 50 : timeout);
             } catch (InterruptedException e) {
                 return -1;
             }
-            return n <= 8 ? 50 + n : -1;
+            return n <= 14 ? 50 + n : -1;
         });
         assertEquals("1.0.0.1", ranked.get(0).ip);
         assertEquals(40, ranked.size());
-        assertTrue((System.nanoTime() - start) / 1_000_000L < 1_200);
+        assertTrue((System.nanoTime() - start) / 1_000_000L < 1_500);
     }
 
     @Test public void aGoodDownloadReplacesTheSavedList() throws Exception {

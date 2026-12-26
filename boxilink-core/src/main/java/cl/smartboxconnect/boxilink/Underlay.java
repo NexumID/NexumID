@@ -4,6 +4,9 @@ import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import java.io.IOException;
+import java.net.DatagramSocket;
+import java.net.Socket;
 import java.net.URL;
 
 /**
@@ -34,7 +37,16 @@ final class Underlay {
     }
 
     static ServerProbe.SocketBinder binder(Network network) {
-        return network == null ? null : network::bindSocket;
+        if (network == null) return null;
+        return new ServerProbe.SocketBinder() {
+            @Override public void bind(DatagramSocket socket) throws IOException {
+                network.bindSocket(socket);
+            }
+
+            @Override public void bind(Socket socket) throws IOException {
+                network.bindSocket(socket);
+            }
+        };
     }
 
     static VpnGateFeed.Opener opener(Network network) {

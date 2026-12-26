@@ -8,7 +8,7 @@ public final class Core {
 
     // Keep the preference filename so existing app and duration choices survive the update.
     public static final String PREFS = "sbc_wireguard";
-    public static final String VERSION = "0.8.2 LAB";
+    public static final String VERSION = "0.8.3 LAB";
     // The only countries BoxiLink uses. "Automático" picks, among these, whichever servers
     // answer fastest from this device; servers from any other country are ignored.
     public static final String[] CODES = {"AUTO", "CA", "SG", "AE", "JP", "ID", "IN", "TH"};

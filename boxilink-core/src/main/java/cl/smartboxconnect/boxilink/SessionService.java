@@ -43,9 +43,12 @@ public class SessionService extends Service {
     private static final int ATTEMPTS_PER_ROUND = 10;
     /** Before the first connection, give up after this many rounds (up to 30 servers). */
     private static final int FIRST_CONNECT_ROUNDS = 3;
-    /** First round moves on quickly; later rounds give slow links and devices more time. */
-    private static final long FAST_CONNECT_MS = 10_000L;
-    private static final long CONNECT_TIMEOUT_MS = 15_000L;
+    /** A server that has not answered by then is skipped. */
+    private static final long REPLY_TIMEOUT_MS = 12_000L;
+    /** Once it answers, it gets this long to finish: a slow server is better than none. */
+    private static final long HANDSHAKE_TIMEOUT_MS = 20_000L;
+    /** The app sent this much and received almost nothing: the tunnel leads nowhere. */
+    private static final long DEAD_SENT = 2_000, DEAD_RECEIVED = 1_000, DEAD_AFTER_MS = 15_000L;
     /** After a drop, let the engine recover on the same server this long before switching. */
     private static final long RECOVER_MS = 15_000L;
     /** A list this recent is not downloaded again when a round asks for a fresh one. */
@@ -65,6 +68,8 @@ public class SessionService extends Service {
     private long duration, deadline;
     private boolean closing, launched, established, loading, waitingNetwork;
     private String lastFailure = "";
+    private long trafficSince, trafficIn, trafficOut;
+    private boolean trafficChecked;
     private ConnectivityManager.NetworkCallback networkCallback;
     private final Runnable connectTimeout = () -> retry("El servidor no respondió a tiempo");
     private final Runnable recoverTimeout = () -> switchServer("El servidor dejó de responder");
@@ -171,7 +176,7 @@ public class SessionService extends Service {
                         .putInt("answeredCount", answered);
                 if (answered > 0) {
                     GateServer best = ranked.get(0);
-                    edit.putString("bestServer", Core.countryName(best.country) + " · UDP · "
+                    edit.putString("bestServer", Core.countryName(best.country) + " · " + best.transport() + " · "
                             + best.rtt + " ms");
                 }
                 edit.apply();
@@ -294,6 +299,17 @@ public class SessionService extends Service {
                     connected(server);
                 }
 
+                @Override public void replied() {
+                    if (!"CONNECTING".equals(phase)) return;
+                    Diagnostic.stage(SessionService.this, "SERVER_REPLIED");
+                    main.removeCallbacks(connectTimeout);
+                    main.postDelayed(connectTimeout, HANDSHAKE_TIMEOUT_MS);
+                }
+
+                @Override public void traffic(long received, long sent) {
+                    checkTraffic(received, sent);
+                }
+
                 @Override public void lost(boolean noNetwork) {
                     dropped(noNetwork);
                 }
@@ -305,7 +321,7 @@ public class SessionService extends Service {
             });
             Diagnostic.stage(this, "OPENVPN_START");
             openVpn.start(profile, target);
-            main.postDelayed(connectTimeout, round == 0 ? FAST_CONNECT_MS : CONNECT_TIMEOUT_MS);
+            main.postDelayed(connectTimeout, REPLY_TIMEOUT_MS);
         } catch (RuntimeException | LinkageError e) {
             Diagnostic.failure(this, e);
             retry("No se pudo iniciar el motor OpenVPN");
@@ -320,11 +336,12 @@ public class SessionService extends Service {
         established = true;
         round = 0;
         lastFailure = "";
-        failed.clear();
+        trafficSince = trafficIn = trafficOut = 0;
+        trafficChecked = false;
         prefs().edit().putString("lastUdpServer", server.id()).apply();
         if ("CONNECTING".equals(phase)) {
             Diagnostic.stage(this, again ? "OPENVPN_RECONNECTED" : "OPENVPN_CONNECTED");
-            Diagnostic.attempt(this, index, "CONNECTED_UDP", true, 0, 0, null);
+            Diagnostic.attempt(this, index, "CONNECTED_" + server.transport(), true, 0, 0, null);
         }
         if (!launched) {
             if (!"READY".equals(phase)) {
@@ -338,6 +355,30 @@ public class SessionService extends Service {
             // Embedded sessions start counting when the tunnel first comes up.
             if (deadline == 0) deadline = SystemClock.elapsedRealtime() + duration * 1000;
             tick();
+        }
+    }
+
+    /**
+     * Some public servers accept the connection but forward nothing. Checked once per connection,
+     * while the app is in use: if what it sends gets no answers, move to another server.
+     */
+    private void checkTraffic(long received, long sent) {
+        if (closing || trafficChecked || !launched || !"RUNNING".equals(phase)) return;
+        long now = SystemClock.elapsedRealtime();
+        if (trafficSince == 0) {
+            trafficSince = now;
+            return;
+        }
+        trafficIn += received;
+        trafficOut += sent;
+        if (trafficIn >= DEAD_RECEIVED) {
+            trafficChecked = true;
+            failed.clear();
+        } else if (trafficOut >= DEAD_SENT && now - trafficSince >= DEAD_AFTER_MS) {
+            trafficChecked = true;
+            Diagnostic.stage(this, "NO_TRAFFIC");
+            prefs().edit().remove("lastUdpServer").apply();
+            switchServer("El servidor no entrega internet");
         }
     }
 
@@ -410,11 +451,11 @@ public class SessionService extends Service {
 
     private String connectedText() {
         return current == null ? "Conectado" : "Conectado · " + Core.countryName(current.country)
-                + " · UDP";
+                + " · " + current.transport();
     }
 
     private static String describe(GateServer server) {
-        return Core.countryName(server.country) + " · UDP"
+        return Core.countryName(server.country) + " · " + server.transport()
                 + (server.rtt >= 0 ? " · " + server.rtt + " ms" : "");
     }
 

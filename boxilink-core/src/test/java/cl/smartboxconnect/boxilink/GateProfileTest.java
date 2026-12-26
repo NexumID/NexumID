@@ -40,14 +40,19 @@ public class GateProfileTest {
         GateProfile.normalize(PROFILE + "data-ciphers AES-128-CBC:none\n", IP, 1195);
     }
 
-    @Test(expected = IOException.class)
-    public void rejectsTcp() throws IOException {
-        GateProfile.normalize(PROFILE.replace("proto udp", "proto tcp"), IP, 0);
+    @Test public void acceptsTcpInEveryPublishedForm() throws IOException {
+        String line = GateProfile.normalize(PROFILE.replace("proto udp", "proto tcp"), IP, 0);
+        String remote = GateProfile.normalize(
+                PROFILE.replace("remote " + IP + " 1195", "remote " + IP + " 443 tcp"), IP, 0);
+        assertTrue(line.contains("\nproto tcp-client\n"));
+        assertTrue(GateProfile.tcp(remote));
+        assertEquals(443, GateProfile.port(remote));
+        assertFalse(GateProfile.tcp(GateProfile.normalize(PROFILE, IP, 0)));
     }
 
     @Test(expected = IOException.class)
-    public void rejectsTcpOnTheRemoteLine() throws IOException {
-        GateProfile.normalize(PROFILE.replace("remote " + IP + " 1195", "remote " + IP + " 995 tcp"), IP, 0);
+    public void rejectsOtherTransports() throws IOException {
+        GateProfile.normalize(PROFILE.replace("proto udp", "proto tcp-server"), IP, 0);
     }
 
     @Test public void acceptsUdp4AndReportsThePort() throws IOException {

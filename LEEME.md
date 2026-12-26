@@ -1,4 +1,10 @@
-# BoxiLink VPN 0.8.2 LAB
+# BoxiLink VPN 0.8.3 LAB
+
+## Cambios de la 0.8.3
+
+- Usa también servidores OpenVPN por TCP, incluidos los estables de Japón que publica VPN Gate. Si el primer intento es UDP, el segundo es TCP, y al revés.
+- Un servidor que no responde se descarta a los 12 segundos. Si responde, tiene 20 segundos más para terminar de conectar.
+- Si la app envía datos y el servidor no entrega internet, cambia solo a otro (NO_TRAFFIC en el diagnóstico).
 
 ## Cambios de la 0.8.2
 
@@ -18,7 +24,7 @@
 
 La pantalla está en `app/` (parte de la 0.6.4, con los textos de la 0.7.1). El motor está en `boxilink-core/` y también se puede integrar en otras apps: ver `boxilink-core/INTEGRAR.md`.
 
-BoxiLink usa OpenVPN UDP con servidores públicos de VPN Gate. Automático busca entre Canadá, Singapur, Emiratos Árabes Unidos, Japón, Indonesia, India y Tailandia.
+BoxiLink usa OpenVPN (UDP y TCP) con servidores públicos de VPN Gate. Automático busca entre Canadá, Singapur, Emiratos Árabes Unidos, Japón, Indonesia, India y Tailandia.
 
 El tiempo de 1 a 60 segundos comienza después de abrir la aplicación destino. Permanente deja el túnel activo mientras dure esa sesión y permite desconectarlo desde BoxiLink o la notificación. El túnel cubre la aplicación seleccionada. VPN Gate registra conexiones.
 

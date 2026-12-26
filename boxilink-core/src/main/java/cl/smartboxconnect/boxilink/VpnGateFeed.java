@@ -136,9 +136,10 @@ final class VpnGateFeed {
         Map<String, String> countries = new LinkedHashMap<>();
         Map<String, GateServer> servers = csvServers(csv, countries, decoder);
         servers.values().removeIf(server -> !matches(country, server.country));
-        // The CSV often carries a TCP-only profile for a server. When few UDP profiles remain,
+        // The CSV carries only one profile per server, often the TCP one. When few UDP profiles remain,
         // add the separate official UDP profiles that servers publish on the web list.
-        if (!countries.isEmpty() && servers.size() < 6) {
+        long udp = servers.values().stream().filter(server -> !server.tcp).count();
+        if (!countries.isEmpty() && udp < 6) {
             try {
                 String html = savedOnly ? saved(new File(directory, "vpngate.html"), maxAgeMs)
                         : cached("vpngate.html", "/en/", maxAgeMs,
@@ -185,7 +186,7 @@ final class VpnGateFeed {
                             number(fields[2]), config, null);
                     servers.putIfAbsent(server.id(), server);
                 } catch (IllegalArgumentException | IOException ignored) {
-                    // A TCP-only or malformed CSV profile can still have a published UDP download.
+                    // A malformed CSV profile can still have a published UDP download.
                 }
             }
             if (line == null) throw new IOException("CSV de VPN Gate incompleto");

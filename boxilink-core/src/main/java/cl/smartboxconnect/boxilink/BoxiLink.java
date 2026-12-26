@@ -222,7 +222,7 @@ public final class BoxiLink {
                 ServerProbe.network(Underlay.binder(underlay)));
         int answering = 0;
         for (GateServer server : ranked) if (server.rtt >= 0) answering++;
-        String best = answering == 0 ? "" : Core.countryName(ranked.get(0).country) + " · UDP · "
+        String best = answering == 0 ? "" : Core.countryName(ranked.get(0).country) + " · " + ranked.get(0).transport() + " · "
                 + ranked.get(0).rtt + " ms";
         return new Measurement(found.size(), answering, best);
     }

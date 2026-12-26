@@ -15,10 +15,15 @@ import de.blinkt.openvpn.core.VPNLaunchHelper;
 import de.blinkt.openvpn.core.VpnStatus;
 import java.util.Locale;
 
-final class OpenVpnSession implements VpnStatus.StateListener, VpnStatus.LogListener, ServiceConnection {
+final class OpenVpnSession implements VpnStatus.StateListener, VpnStatus.LogListener,
+        VpnStatus.ByteCountListener, ServiceConnection {
     interface Events {
         /** The tunnel is up (first time, or again after a drop on the same server). */
         void ready();
+        /** The server answered and the connection is being negotiated. */
+        void replied();
+        /** Bytes received and sent since the previous call, while the tunnel is up. */
+        void traffic(long received, long sent);
         /** The tunnel dropped; the engine keeps reconnecting on its own. */
         void lost(boolean noNetwork);
         /** This server cannot be used; try another one. */
@@ -33,7 +38,7 @@ final class OpenVpnSession implements VpnStatus.StateListener, VpnStatus.LogList
     private OpenVPNService engine;
     private boolean bound;
     private volatile boolean closed;
-    private boolean connected, down, progressed;
+    private boolean connected, down, progressed, replied;
     private volatile String failureCode = "NO_REPLY";
 
     OpenVpnSession(Context context, Handler main, VpnProfile profile, Events events) {
@@ -53,7 +58,15 @@ final class OpenVpnSession implements VpnStatus.StateListener, VpnStatus.LogList
         bound = context.bindService(service, this, Context.BIND_AUTO_CREATE);
         if (!bound) throw new IllegalStateException("OpenVPN service unavailable");
         VpnStatus.addLogListener(this);
+        VpnStatus.addByteCountListener(this);
         VPNLaunchHelper.startOpenVpn(profile, context);
+    }
+
+    @Override public void updateByteCount(long in, long out, long diffIn, long diffOut) {
+        if (closed) return;
+        main.post(() -> {
+            if (!closed && connected && !down) events.traffic(Math.max(0, diffIn), Math.max(0, diffOut));
+        });
     }
 
     @Override public void newLog(LogItem item) {
@@ -102,6 +115,10 @@ final class OpenVpnSession implements VpnStatus.StateListener, VpnStatus.LogList
                 // notice from the previous server cannot fail the new one.
                 if (level == ConnectionStatus.LEVEL_CONNECTING_NO_SERVER_REPLY_YET
                         || level == ConnectionStatus.LEVEL_CONNECTING_SERVER_REPLIED) progressed = true;
+                if (!connected && level == ConnectionStatus.LEVEL_CONNECTING_SERVER_REPLIED && !replied) {
+                    replied = true;
+                    events.replied();
+                }
                 if (connected) {
                     down = true;
                     events.lost(false);
@@ -129,6 +146,7 @@ final class OpenVpnSession implements VpnStatus.StateListener, VpnStatus.LogList
         closed = true;
         VpnStatus.removeStateListener(this);
         VpnStatus.removeLogListener(this);
+        VpnStatus.removeByteCountListener(this);
         try {
             if (engine != null) engine.stopVPN(false);
         } catch (android.os.RemoteException ignored) {

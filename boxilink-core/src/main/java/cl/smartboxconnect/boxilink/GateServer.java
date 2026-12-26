@@ -2,7 +2,7 @@ package cl.smartboxconnect.boxilink;
 
 import java.io.IOException;
 
-/** One OpenVPN UDP endpoint published by VPN Gate. */
+/** One OpenVPN endpoint (UDP or TCP) published by VPN Gate. */
 final class GateServer {
     interface Downloader {
         String get(String path) throws IOException;
@@ -10,6 +10,7 @@ final class GateServer {
 
     final String country, ip, config, download;
     final int port;
+    final boolean tcp;
     final long score;
     /** Round-trip time measured from this device, or -1 when the server did not answer. */
     volatile long rtt = -1;
@@ -21,11 +22,16 @@ final class GateServer {
         this.port = port;
         this.score = score;
         this.config = config;
+        this.tcp = config != null && GateProfile.tcp(config);
         this.download = download;
     }
 
     String id() {
-        return country + "/" + ip + ":" + port;
+        return country + "/" + ip + ":" + port + (tcp ? "/tcp" : "");
+    }
+
+    String transport() {
+        return tcp ? "TCP" : "UDP";
     }
 
     String configuration(Downloader downloader) throws IOException {

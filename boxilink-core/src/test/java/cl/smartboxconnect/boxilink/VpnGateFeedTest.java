@@ -22,7 +22,7 @@ public class VpnGateFeedTest {
                 + ",5,1000,10,100,2weeks,Operator, with comma,Message," + encoded + "\n";
     }
 
-    @Test public void readsUdpFromAllowedCountriesOnly() throws Exception {
+    @Test public void readsUdpAndTcpFromAllowedCountriesOnly() throws Exception {
         String csv = "*vpn_servers\n"
                 + "#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,"
                 + "TotalUsers,TotalTraffic,LogType,Operator,Message,OpenVPN_ConfigData_Base64\n"
@@ -32,10 +32,12 @@ public class VpnGateFeedTest {
                 + row("d", "10.0.0.1", 300, "IN", profile("10.0.0.1", "udp", 1194))
                 + row("e", "11.0.0.1", 300, "KR", profile("11.0.0.1", "udp", 1194))
                 + row("f", "12.0.0.1", 300, "AE", profile("12.0.0.1", "udp", 1194))
+                + row("g", "13.0.0.1", 200, "JP", profile("13.0.0.1", "tcp", 443))
                 + "*\n";
         Map<String, GateServer> servers = VpnGateFeed.csvServers(csv, new LinkedHashMap<>(),
                 text -> Base64.getMimeDecoder().decode(text));
-        assertEquals(3, servers.size());
+        assertEquals(4, servers.size());
+        assertTrue(servers.get("JP/13.0.0.1:443/tcp").tcp);
         assertFalse(servers.containsKey("US/5.6.7.8:443"));
         assertFalse(servers.containsKey("KR/11.0.0.1:1194"));
         assertTrue(servers.containsKey("AE/12.0.0.1:1194"));

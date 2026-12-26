@@ -43,6 +43,11 @@ final class GateProfile {
         return "udp".equals(proto) || "udp4".equals(proto);
     }
 
+    private static boolean isTcp(String proto) {
+        return "tcp".equals(proto) || "tcp4".equals(proto) || "tcp-client".equals(proto)
+                || "tcp4-client".equals(proto);
+    }
+
     static String normalize(String raw, String ip, int expectedPort) throws IOException {
         if (!publicAddress(ip) || raw.length() > MAX_PROFILE || raw.indexOf(0) >= 0) {
             throw invalid();
@@ -99,7 +104,7 @@ final class GateProfile {
         if (activeBlock != null || pem.size() != 3 || !pem.containsKey("ca")
                 || !pem.containsKey("cert") || !pem.containsKey("key")
                 || !"tun".equals(directives.getOrDefault("dev", "tun"))
-                || !isUdp(proto)
+                || !(isUdp(proto) || isTcp(proto))
                 || endpoint.length != 2 || !ip.equals(endpoint[0]) || !endpoint[1].matches("[0-9]{1,5}")
                 || !cipher.matches(AES_CIPHER) || !CIPHER_LIST.matcher(ciphers).matches()
                 || !fallbackCipher.matches(AES_CIPHER)
@@ -107,7 +112,8 @@ final class GateProfile {
         int port = Integer.parseInt(endpoint[1]);
         if (port == 0 || port > 65535 || (expectedPort != 0 && port != expectedPort)) throw invalid();
 
-        StringBuilder profile = new StringBuilder("client\ndev tun\nproto udp\nremote ")
+        StringBuilder profile = new StringBuilder("client\ndev tun\nproto ")
+                .append(isTcp(proto) ? "tcp-client" : "udp").append("\nremote ")
                 .append(ip).append(' ').append(port)
                 .append("\nnobind\npersist-key\npersist-tun\nremote-cert-tls server")
                 // Fail fast on a dead server so the next candidate is tried quickly.
@@ -129,6 +135,11 @@ final class GateProfile {
         return profile.toString();
     }
 
+    /** True when a normalized profile runs over TCP. */
+    static boolean tcp(String profile) {
+        return profile.contains("\nproto tcp-client\n");
+    }
+
     static int port(String profile) throws IOException {
         Matcher matcher = REMOTE.matcher(profile);
         if (!matcher.find()) throw invalid();
@@ -136,6 +147,6 @@ final class GateProfile {
     }
 
     private static IOException invalid() {
-        return new IOException("Perfil UDP de VPN Gate incompatible");
+        return new IOException("Perfil de VPN Gate incompatible");
     }
 }

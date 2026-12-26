@@ -12,7 +12,7 @@ final class OpenVpnProfile {
         ConfigParser parser = new ConfigParser();
         parser.parseConfig(new StringReader(server.configuration(downloader)));
         VpnProfile profile = parser.convertProfile();
-        profile.mName = "VPN Gate · " + Core.countryName(server.country) + " · UDP";
+        profile.mName = "VPN Gate · " + Core.countryName(server.country) + " · " + server.transport();
         profile.mProfileCreator = context.getPackageName();
         profile.mExpectTLSCert = true;
         // Keep retrying the same server quietly for a while before BoxiLink moves to another one.

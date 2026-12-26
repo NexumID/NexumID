@@ -1,9 +1,12 @@
 package cl.smartboxconnect.boxilink;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -31,6 +34,8 @@ final class ServerProbe {
     /** Binds a probe socket to a specific network (the real one, outside the VPN). */
     interface SocketBinder {
         void bind(DatagramSocket socket) throws IOException;
+
+        void bind(Socket socket) throws IOException;
     }
 
     interface Prober {
@@ -38,15 +43,17 @@ final class ServerProbe {
         long measure(GateServer server, int timeoutMs);
     }
 
-    static final int TIMEOUT_MS = 1600;
+    static final int TIMEOUT_MS = 2000;
     static final int MAX_PROBED = 64;
     private static final int THREADS = MAX_PROBED;
-    private static final long BUDGET_MS = 2000;
+    private static final long BUDGET_MS = 2400;
     /** With this many answers there is enough to choose from: the first to answer are the fastest. */
-    private static final int ENOUGH = 6;
-    private static final long GRACE_MS = 200;
+    private static final int ENOUGH = 12;
+    private static final long GRACE_MS = 400;
     /** A server that already connected on this device beats an unproven one this much faster. */
     private static final long LAST_GOOD_BONUS_MS = 150;
+    /** Between similar servers UDP is preferred: it is usually faster inside a tunnel. */
+    private static final long TCP_PENALTY_MS = 60;
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private ServerProbe() {}
@@ -100,12 +107,21 @@ final class ServerProbe {
         for (GateServer server : candidates) (server.rtt >= 0 ? answered : silent).add(server);
         answered.sort(Comparator.comparing((GateServer server) -> failed.contains(server.id()))
                 .thenComparingLong(server -> cost(server, lastGood)));
+        // If this network blocks one transport, the second attempt already uses the other one.
+        for (int i = 2; i < answered.size() && answered.get(0).tcp == answered.get(1).tcp; i++) {
+            GateServer other = answered.get(i);
+            if (other.tcp != answered.get(0).tcp && !failed.contains(other.id())) {
+                answered.remove(i);
+                answered.add(1, other);
+            }
+        }
         answered.addAll(silent);
         return answered;
     }
 
     static long cost(GateServer server, String lastGood) {
         long cost = server.rtt;
+        if (server.tcp) cost += TCP_PENALTY_MS;
         if (server.id().equals(lastGood)) cost -= LAST_GOOD_BONUS_MS;
         return cost;
     }
@@ -151,11 +167,47 @@ final class ServerProbe {
     static Prober network(SocketBinder binder) {
         return (server, timeoutMs) -> {
             try {
-                return udp(server.ip, server.port, timeoutMs, binder);
+                return server.tcp ? tcp(server.ip, server.port, timeoutMs, binder)
+                        : udp(server.ip, server.port, timeoutMs, binder);
             } catch (IOException | RuntimeException e) {
                 return -1;
             }
         };
+    }
+
+    /**
+     * Same check over TCP, where each OpenVPN packet carries a two-byte length. An open port is
+     * not enough: the server must answer as OpenVPN. Returns the time of one round trip.
+     */
+    static long tcp(String ip, int port, int timeoutMs, SocketBinder binder) throws IOException {
+        long start = System.nanoTime();
+        long until = start + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
+        try (Socket socket = new Socket()) {
+            if (binder != null) binder.bind(socket);
+            socket.setTcpNoDelay(true);
+            socket.connect(new InetSocketAddress(InetAddress.getByName(ip), port), timeoutMs);
+            long rtt = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+            byte[] reset = hardReset();
+            byte[] packet = new byte[reset.length + 2];
+            packet[1] = (byte) reset.length;
+            System.arraycopy(reset, 0, packet, 2, reset.length);
+            socket.getOutputStream().write(packet);
+            InputStream in = socket.getInputStream();
+            byte[] reply = new byte[11];
+            int read = 0;
+            while (read < reply.length) {
+                long left = TimeUnit.NANOSECONDS.toMillis(until - System.nanoTime());
+                if (left <= 0) return -1;
+                socket.setSoTimeout((int) left);
+                int count = in.read(reply, read, reply.length - read);
+                if (count < 0) return -1;
+                read += count;
+            }
+            int length = (reply[0] & 0xff) << 8 | reply[1] & 0xff;
+            return length >= 9 && openVpnReply(reply, 2, reply.length - 2) ? rtt : -1;
+        } catch (SocketTimeoutException silent) {
+            return -1;
+        }
     }
 
     static long udp(String ip, int port, int timeoutMs) throws IOException {
