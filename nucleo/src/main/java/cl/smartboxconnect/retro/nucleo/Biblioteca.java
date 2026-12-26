@@ -79,6 +79,21 @@ public final class Biblioteca {
         if (j.sistema == Sistema.NEOGEO && !tieneBios("neogeo")) return "neogeo";
         return j.qsound && !tieneBios("qsound") ? "qsound" : null;
     }
+    /** No descarga el catálogo completo ni toca partidas; solo prepara el juego seleccionado. */
+    public void prepararJuego(Juego j, Red.Avance avanceJuego, Red.Avance avanceBios) throws IOException {
+        if (j.sistema == Sistema.NEOGEO && !tieneBios("neogeo")) {
+            if (catalogo.biosNeoGeo == null) throw new IOException("Neo Geo aún no está disponible: falta la BIOS autorizada en el catálogo.");
+            sincronizarBiosNeoGeo(avanceBios);
+        }
+        if (biosFaltante(j) != null) throw new IOException("Falta un requisito del juego en el catálogo.");
+        if (j.archivo != null && j.archivo.isFile()) return;
+        long max = j.sistema.esArcade() ? Importador.MAX_ARCADE : Importador.MAX_SNES;
+        if (j.url == null || j.url.isEmpty() || j.licencia == null || j.licencia.trim().isEmpty() || j.sha256 == null || !j.sha256.matches("[0-9a-fA-F]{64}") || j.bytes <= 0 || j.bytes > max)
+            throw new IOException("El juego no tiene datos de descarga completos y verificados.");
+        File f = destino(j);
+        Red.archivo(j.url, f, j.bytes, j.sha256, (h,t) -> h <= j.bytes && (avanceJuego == null || avanceJuego.paso(h,t)));
+        if (f.length() != j.bytes) { f.delete(); throw new IOException("El tamaño del juego no coincide."); }
+    }
     public File partida(Juego j) { return new File(partidas, j.id.replace('/', '_') + ".estado"); }
     public File caratulaLocal(Juego j) { return new File(caratulas, (j.sistema.esArcade() ? "" : "") + j.base().toLowerCase(Locale.ROOT) + ".img"); }
     public void borrar(Juego j) { if (j.archivo != null) j.archivo.delete(); refrescar(); }
