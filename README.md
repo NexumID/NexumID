@@ -43,7 +43,7 @@ RPG de acción 3D en tercera persona. Ocurre en el Distrito Cian, una versión j
 - [x] Jefe: cinco peleas ganadas por el robot en unos 48 s cada una; quieto frente a él, Boxi cae.
 - [x] Derrota y reintento, compra de tres mejoras, guardar, recargar y continuar.
 - [x] Toque simulado en 412x892 y 892x412: moverse, girar la cámara y botones.
-- [ ] APK compilado e instalado.
+- [x] APK compilado, instalado y abierto en un Android 14 emulado: muestra la portada, entra a la plaza y guarda la partida. No se jugó completo ahí.
 - [ ] Celular real: fluidez, temperatura, sonido y memoria.
 - [ ] Mando físico.
 
