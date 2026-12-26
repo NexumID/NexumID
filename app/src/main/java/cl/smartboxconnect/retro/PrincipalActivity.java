@@ -32,7 +32,7 @@ public final class PrincipalActivity extends Activity implements Interfaz.Anfitr
         tv = esTv(a.get("modo")); ui = new Interfaz(this, bib, a, tv); ui.version = nombreVersion(); ui.animar = ui.ajuste("animar", "Sí").equals("Sí"); orientar();
         vista = new Vista(this); caratulas = new Caratulador(bib, new Runnable() { @Override public void run() { vista.postInvalidate(); } }); caratulas.publica = ui.ajuste("caratulas", "Sí").equals("Sí");
         mandos = new Mandos(this, new Runnable() { @Override public void run() { ui.mandos = mandos.cantidad(); ui.armar(); vista.invalidate(); } }); ui.mandos = mandos.cantidad(); setContentView(vista); vista.requestFocus(); Equipo.inmersivo(getWindow());
-        if (System.currentTimeMillis() - prefs.getLong("catalogo", 0) > 6L * 3600000) catalogo(false);
+        if (System.currentTimeMillis() - prefs.getLong("catalogo", 0) > 6L * 3600000 || (!bib.tieneBios("neogeo") && bib.catalogo.biosNeoGeo != null)) catalogo(false);
         ppal.postDelayed(new Runnable() { @Override public void run() { if (!isDestroyed()) version(false); } }, 1500);
     }
 
@@ -61,10 +61,11 @@ public final class PrincipalActivity extends Activity implements Interfaz.Anfitr
         if (trabajando) return;
         trabajar(visible ? "Actualizando catálogo…" : "", new Trabajo() { @Override public String hacer() throws Exception {
             try { bib.usarCatalogo(new String(Red.bytes(CATALOGO, 8 << 20), StandardCharsets.UTF_8), BASE); prefs.edit().putLong("catalogo", System.currentTimeMillis()).apply(); } catch (FileNotFoundException e) { return visible ? "Todavía no hay catálogo publicado" : null; } catch (IllegalArgumentException e) { return visible ? "El catálogo tiene un error: " + e.getMessage() : null; } catch (IOException e) { if (visible) throw e; return null; }
+            if (!bib.tieneBios("neogeo") && bib.catalogo.biosNeoGeo != null) try { bib.sincronizarBiosNeoGeo(avance(null)); } catch (IOException e) { if (visible) return "Catálogo actualizado; BIOS: " + e.getMessage(); }
             Catalogo c = bib.catalogo; int n = c.juegos.size() + c.packs.size(); return !visible ? null : (n == 1 ? "1 publicación" : n + " publicaciones") + (c.sinLicencia > 0 ? " · " + c.sinLicencia + " sin licencia" : "") + (c.noValidos > 0 ? " · " + c.noValidos + " no válidas" : ""); } });
     }
     @Override public void descargar(final Juego j) {
-        trabajar("", new Trabajo() { @Override public String hacer() throws Exception { File f = bib.destino(j); Red.archivo(j.url, f, j.bytes, j.sha256, avance(j.id)); return j.titulo + " está listo"; } }); ui.progreso(trabajando ? j.id : "", "Conectando…", 0); ui.armar(); vista.invalidate();
+        trabajar("", new Trabajo() { @Override public String hacer() throws Exception { File f = bib.destino(j); Red.archivo(j.url, f, j.bytes, j.sha256, avance(j.id)); if (j.sistema == Sistema.NEOGEO && !bib.tieneBios("neogeo") && bib.catalogo.biosNeoGeo != null) try { bib.sincronizarBiosNeoGeo(avance(null)); } catch (IOException e) { return j.titulo + " descargado; BIOS: " + e.getMessage(); } return j.titulo + " está listo"; } }); ui.progreso(trabajando ? j.id : "", "Conectando…", 0); ui.armar(); vista.invalidate();
     }
     private Red.Avance avance(final String id) {
         return new Red.Avance() { private long antes; @Override public boolean paso(final long h, final long t) {

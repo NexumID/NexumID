@@ -85,7 +85,7 @@ public final class Interfaz extends Pantalla {
         fila("a1", x, w, y, "Actualizar catálogo de GitHub", b.catalogo.juegos.size() + (b.catalogo.juegos.size() == 1 ? " juego" : " juegos"), a::actualizar);
         fila("a2", x, w, y, "Cargar ZIP, juego o BIOS", "Elegir archivo", a::importar);
         fila("a3", x, w, y, "Buscar ZIP en USB y Descargas", "", a::importarUsb);
-        fila("a4", x, w, y, "BIOS de Neo Geo", b.tieneBios("neogeo") ? "Lista" : "Falta: cárgala una vez", a::importar);
+        fila("a4", x, w, y, "BIOS de Neo Geo", b.tieneBios("neogeo") ? "Lista" : b.catalogo.biosNeoGeo != null ? "Descargar automáticamente" : "Falta: cárgala una vez", () -> { if (b.catalogo.biosNeoGeo != null && !b.tieneBios("neogeo")) a.actualizar(); else a.importar(); });
         fila("a5", x, w, y, "Buscar carátulas en internet", ajuste("caratulas", "Sí"), () -> rotar("caratulas", "Sí", "Sí", "No"));
         y[0] = titulo("Pantalla", y[0] + 8);
         fila("a6", x, w, y, "Modo", ajuste("modo", "Automático"), () -> rotar("modo", "Automático", "Automático", "TV", "Celular"));
@@ -110,7 +110,7 @@ public final class Interfaz extends Pantalla {
         final Juego j = hoja; List<Object[]> l = new ArrayList<>(); String bios = b.biosFaltante(j);
         if (descargando(j)) l.add(new Object[]{"Cancelar descarga", null, (Runnable) a::cancelar});
         else if (!j.instalado()) l.add(new Object[]{"Descargar", Pixel.BAJAR, (Runnable) () -> a.descargar(j)});
-        else if (bios != null) l.add(new Object[]{bios.equals("neogeo") ? "Cargar BIOS de Neo Geo" : "Cargar qsound.zip", Pixel.MAS, (Runnable) a::importar});
+        else if (bios != null) { if (bios.equals("neogeo") && b.catalogo.biosNeoGeo != null) l.add(new Object[]{"Descargar BIOS de Neo Geo", Pixel.MAS, (Runnable) a::actualizar}); else l.add(new Object[]{bios.equals("neogeo") ? "Cargar BIOS de Neo Geo" : "Cargar qsound.zip", Pixel.MAS, (Runnable) a::importar}); }
         else { if (b.partida(j).isFile()) l.add(new Object[]{"Continuar partida", Pixel.FLECHA, (Runnable) () -> a.jugar(j, true)}); l.add(new Object[]{b.partida(j).isFile() ? "Empezar de nuevo" : "Jugar", Pixel.FLECHA, (Runnable) () -> a.jugar(j, false)}); }
         l.add(new Object[]{j.favorito ? "Quitar de favoritos" : "Agregar a favoritos", Pixel.CORAZON, (Runnable) () -> { b.favorito(j, !j.favorito); armar(); }});
         if (j.instalado()) l.add(new Object[]{porBorrar ? "Toca otra vez para borrar" : "Borrar del equipo", null, (Runnable) () -> { if (!porBorrar) { porBorrar = true; armar(); return; } porBorrar = false; b.borrar(j); hoja = null; for (Juego q : b.todos()) if (q.id.equals(j.id)) hoja = q; foco = hoja == null ? focoAntes : ""; armar(); }});

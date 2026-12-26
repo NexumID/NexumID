@@ -30,6 +30,12 @@ public class Pruebas {
         // --- catálogo
         String base = "https://raw.githubusercontent.com/x/y/main/"; String js = "{\"games\":[{\"name\":\"Uno\",\"system\":\"snes\",\"rom\":\"roms/Uno (a).sfc\",\"license\":\"CC0\",\"size\":40000},{\"name\":\"Sin\",\"system\":\"snes\",\"rom\":\"roms/s.sfc\"},{\"system\":\"snes\",\"rom\":\"https://malo.com/a.sfc\",\"license\":\"x\"},{\"system\":\"neogeo\",\"rom\":\"nada.zip\",\"license\":\"x\"}],\"packs\":[{\"name\":\"Pack homebrew\",\"url\":\"https://github.com/x/y/releases/download/v/p.zip\",\"license\":\"CC0\",\"size\":9000000}]}";
         b.usarCatalogo(js, base); ok(b.catalogo.juegos.size() == 1 && b.catalogo.sinLicencia == 1 && b.catalogo.noValidos == 2, "catálogo filtra"); b.cargarCopia(base); ok(b.catalogo.packs.size() == 1, "copia sin conexión");
+        { String h = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+          Catalogo auto = Catalogo.leer("{\"games\":[{\"rom\":\"demo.sfc\",\"license\":\"CC0\"},{\"rom\":\"mslug.zip\",\"license\":\"test\"},{\"rom\":\"sf2ce.zip\",\"system\":\"snes\",\"license\":\"test\"},{\"rom\":\"unknown.zip\",\"license\":\"test\"}],\"bios\":{\"neogeo\":{\"url\":\"neogeo.zip\",\"size\":1234,\"sha256\":\""+h+"\",\"license\":\"test\"}}}", base);
+          ok(auto.juegos.size() == 3 && auto.juegos.get(0).sistema == Sistema.SNES && auto.juegos.get(1).sistema == Sistema.NEOGEO && auto.juegos.get(2).sistema == Sistema.ARCADE && auto.noValidos == 1, "deteccion remota automatica");
+          ok(auto.biosNeoGeo != null && auto.biosNeoGeo.sha256.equals(h), "BIOS autorizada validada en catalogo");
+          Catalogo invalida = Catalogo.leer("{\"games\":[],\"bios\":{\"neogeo\":{\"url\":\"neogeo.zip\",\"size\":1234}}}", base);
+          ok(invalida.biosNeoGeo == null, "BIOS sin licencia/hash rechazada"); }
         try { Catalogo.leer("{\"a\":1", base); ok(false, "json"); } catch (IllegalArgumentException e) { ok(true, ""); }
         ok(Json.write(Json.parse("{\"a\":[1,2.5,\"\\u00f1\\n\"],\"b\":{}}")).equals(Json.write(Json.parse(Json.write(Json.parse("{\"a\":[1,2.5,\"ñ\\n\"],\"b\":{}}"))))), "json ida y vuelta");
         ok(ArcadeDb.todos().size() > 440 && ArcadeDb.buscar("MSLUG").titulo().equals("Metal Slug - Super Vehicle-001") && ArcadeDb.buscar("dino").qsound && ArcadeDb.buscar("sf2ce").seisBotones && ArcadeDb.buscar("mercs").vertical, "base arcade");

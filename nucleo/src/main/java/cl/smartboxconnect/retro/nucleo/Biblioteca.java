@@ -61,6 +61,19 @@ public final class Biblioteca {
     }
     public File destino(Juego j) { return j.sistema.esArcade() ? new File(arcade, j.base() + ".zip") : new File(snes, Catalogo.nombreArchivo(j.url)); }
     public boolean tieneBios(String set) { return new File(arcade, set + ".zip").isFile(); }
+    /** Instala de forma segura solo la BIOS distribuida con autorización en el catálogo. */
+    public boolean sincronizarBiosNeoGeo(Red.Avance avance) throws IOException {
+        File destino = new File(arcade, "neogeo.zip"); Catalogo.Pack p = catalogo.biosNeoGeo;
+        if (destino.isFile() || p == null) return false;
+        File temporal = new File(arcade, "bios-" + p.sha256 + ".descarga");
+        try {
+            Red.archivo(p.url, temporal, p.bytes, p.sha256, (h,t) -> h <= p.bytes && (avance == null || avance.paso(h,t)));
+            if (temporal.length() != p.bytes) throw new IOException("Tamaño de BIOS incorrecto");
+            String error = Importador.errorBiosNeoGeo(temporal); if (error != null) throw new IOException(error);
+            if (!destino.exists()) Red.reemplazar(temporal, destino);
+            return true;
+        } finally { temporal.delete(); new File(temporal.getPath() + ".parcial").delete(); }
+    }
     /** BIOS que falta para jugar, o null. */
     public String biosFaltante(Juego j) {
         if (j.sistema == Sistema.NEOGEO && !tieneBios("neogeo")) return "neogeo";

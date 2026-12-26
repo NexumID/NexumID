@@ -8,6 +8,7 @@ public final class Catalogo {
     public static final class Pack { public String nombre, url, sha256, licencia; public long bytes; }
     public final List<Juego> juegos = new ArrayList<>();
     public final List<Pack> packs = new ArrayList<>();
+    public Pack biosNeoGeo;
     public int sinLicencia, noValidos;
 
     public static Catalogo leer(String json, String base) {
@@ -17,9 +18,11 @@ public final class Catalogo {
         for (Object o : Json.list(raiz.get("games"))) {
             Map<String, Object> m = Json.obj(o); Juego j = new Juego();
             try {
-                j.sistema = Sistema.de(Json.text(m, "system")); j.url = resolver(base, Json.text(m, "rom"));
+                j.url = resolver(base, Json.text(m, "rom"));
                 String arch = nombreArchivo(j.url); String b = sinExtension(arch);
-                boolean ok = j.sistema != null && (j.sistema.esArcade() ? arch.toLowerCase(Locale.ROOT).endsWith(".zip") && ArcadeDb.buscar(b) != null : esSnes(arch));
+                ArcadeDb.Set set = arch.toLowerCase(Locale.ROOT).endsWith(".zip") ? ArcadeDb.buscar(b) : null;
+                j.sistema = esSnes(arch) ? Sistema.SNES : set == null ? null : set.sistema;
+                boolean ok = j.sistema != null;
                 if (!ok) { c.noValidos++; continue; }
                 if (j.sistema.esArcade()) b = b.toLowerCase(Locale.ROOT);
                 j.id = Juego.id(j.sistema, b);
@@ -38,6 +41,15 @@ public final class Catalogo {
             try { p.url = resolver(base, Json.text(m, "url")); } catch (IllegalArgumentException e) { c.noValidos++; continue; }
             p.nombre = Json.text(m, "name"); if (p.nombre.isEmpty()) p.nombre = sinExtension(nombreArchivo(p.url));
             p.sha256 = Json.text(m, "sha256").toLowerCase(Locale.ROOT); p.bytes = Json.num(m, "size"); c.packs.add(p);
+        }
+        Map<String, Object> mBios = Json.obj(Json.obj(raiz.get("bios")).get("neogeo"));
+        if (!mBios.isEmpty()) {
+            try {
+                Pack p = new Pack(); p.nombre = "BIOS Neo Geo"; p.licencia = Json.text(mBios, "license");
+                p.url = resolver(base, Json.text(mBios, "url")); p.sha256 = Json.text(mBios, "sha256").toLowerCase(Locale.ROOT); p.bytes = Json.num(mBios, "size");
+                if (!p.licencia.isEmpty() && p.sha256.matches("[0-9a-f]{64}") && p.bytes > 0 && p.bytes <= (16L << 20) && nombreArchivo(p.url).equals("neogeo.zip")) c.biosNeoGeo = p;
+                else c.noValidos++;
+            } catch (IllegalArgumentException e) { c.noValidos++; }
         }
         return c;
     }
