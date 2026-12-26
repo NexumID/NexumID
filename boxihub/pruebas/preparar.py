@@ -84,6 +84,7 @@ if '15B3' not in sh("cat /proc/net/tcp /proc/net/tcp6 | grep ' 0A '"):
 print('puertos:', sh("cat /proc/net/tcp /proc/net/tcp6 | grep ' 0A ' | awk '{print $2}' | tr '\\n' ' '"))
 print('antes:', sh('getprop persist.sys.timezone'), '|', sh('am get-config').split('\n')[0][:60])
 adb('install', '-r', APK, seg=180)
+sh(f'pm grant {PAQ} android.permission.POST_NOTIFICATIONS')
 sh(f'am start -W -n {PAQ}/.Principal')
 ws = pagina()
 time.sleep(2)
@@ -123,10 +124,20 @@ print('Cerrar BoxiHub y apagar la pantalla')
 tarea = re.search(r'Task\{\S+ #(\d+)[^\n]*A=\d+:' + re.escape(PAQ), sh('dumpsys activity recents'))
 print('  tarea', tarea and tarea[1], sh(f'am stack remove {tarea[1]}') if tarea else '')
 sh('input keyevent 223'); time.sleep(1.5)
-vivas = sh(f"dumpsys activity activities | grep 'Hist ' | grep {PAQ}")
+for _ in range(12):
+    vivas = sh(f"dumpsys activity activities | grep 'Hist ' | grep {PAQ}")
+    if not vivas:
+        break
+    time.sleep(1)
 bien(not vivas, 'BoxiHub quedó cerrado ' + vivas)
 bien('CajaService' in sh(f'dumpsys activity services {PAQ}'), 'el servicio sigue trabajando')
 avisos = lambda: sh('dumpsys notification --noredact | grep -E "android.(title|text)="')
+for _ in range(6):
+    if 'Preparando una caja' in avisos():
+        break
+    time.sleep(.5)
+else:
+    print(avisos())
 bien('Preparando una caja' in avisos(), 'la notificación muestra el avance')
 visto, hora, fin = '', '', time.time() + 240
 while time.time() < fin:

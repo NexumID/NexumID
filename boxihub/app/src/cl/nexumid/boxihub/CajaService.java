@@ -207,7 +207,10 @@ public class CajaService extends Service {
     private void avisar(Notification n) { avisar(CURSO, n); }
     private void avisar(int id, Notification n) { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(id, n); }
     private Notification aviso(String t) {
-        return base("cajas").setContentTitle("Preparando una caja").setContentText(t).setProgress(0, 0, true).setOngoing(true).setOnlyAlertOnce(true).build();
+        Notification.Builder b = base("cajas").setContentTitle("Preparando una caja").setContentText(t).setProgress(0, 0, true).setOngoing(true).setOnlyAlertOnce(true);
+        // Android 12 en adelante la mostraría recién a los 10 segundos
+        if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        return b.build();
     }
     private Notification.Builder base(String canal) {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
