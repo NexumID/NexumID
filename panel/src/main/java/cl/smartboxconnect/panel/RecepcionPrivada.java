@@ -49,7 +49,8 @@ final class RecepcionPrivada {
         verifyPrivate(token);
         byte[] body=new JSONObject().put("message","Recepción privada para revisión").put("branch","main").put("content",Base64.encodeToString(bytes,Base64.NO_WRAP)).toString().getBytes(StandardCharsets.UTF_8);
         JSONObject reply=request("PUT","/contents/"+path,token,body,false);
-        if(!sha.equals(reply.getJSONObject("content").getString("sha")))throw new IOException("GitHub no confirmó la integridad.");
+        JSONObject confirmed=reply.optJSONObject("content");
+        if(confirmed==null||!sha.equals(confirmed.getString("sha")))throw new IOException("GitHub no confirmó la integridad.");
     }
     private static InputStream open(Context c,String uri)throws IOException{InputStream in=c.getContentResolver().openInputStream(Uri.parse(uri));if(in==null)throw new IOException("Archivo no accesible");return in;}
     static void receive(Context c,String token,ArrayList<String> uris,ArrayList<String> names,String evidence,Progress p)throws Exception{
