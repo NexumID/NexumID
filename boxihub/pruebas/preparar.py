@@ -120,6 +120,7 @@ for _ in range(20):
     if guardado():
         break
     time.sleep(.3)
+avisos = lambda: sh('dumpsys notification --noredact | grep -E "android.(title|text)="')
 print('Cerrar BoxiHub y apagar la pantalla')
 tarea = re.search(r'Task\{\S+ #(\d+)[^\n]*A=\d+:' + re.escape(PAQ), sh('dumpsys activity recents'))
 print('  tarea', tarea and tarea[1], sh(f'am stack remove {tarea[1]}') if tarea else '')
@@ -130,8 +131,10 @@ for _ in range(12):
         break
     time.sleep(1)
 bien(not vivas, 'BoxiHub quedó cerrado ' + vivas)
+if 'CajaService' not in sh(f'dumpsys activity services {PAQ}'):
+    print('  proceso:', sh('pidof ' + PAQ), '| guardado:', guardado(), '| avisos:', avisos()[:600])
+    print(sh(f"logcat -d | grep -E '{PAQ}|ForegroundService' | grep -vE 'chromium|InputDispatcher|SurfaceFlinger' | tail -30"))
 bien('CajaService' in sh(f'dumpsys activity services {PAQ}'), 'el servicio sigue trabajando')
-avisos = lambda: sh('dumpsys notification --noredact | grep -E "android.(title|text)="')
 for _ in range(6):
     if 'Preparando una caja' in avisos():
         break
