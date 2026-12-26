@@ -1,4 +1,10 @@
-# BoxiLink VPN 0.8.3 LAB
+# BoxiLink VPN 0.8.4 LAB
+
+## Cambios de la 0.8.4
+
+- Prueba primero hasta 3 servidores estables de Japón (public-vpn), después el resto de Japón y luego los otros países.
+- Trae 4 servidores estables dentro de la app (`boxilink-core/src/main/res/raw/boxilink_estables.csv`), para que una instalación nueva pueda conectar aunque la página de VPN Gate esté caída. En el diagnóstico aparece como USE_BUILT_IN. Hay que renovarlos en cada versión: es el mismo formato que publica VPN Gate.
+- La clave que traen esos perfiles es la pública que VPN Gate entrega a todos. No es un secreto.
 
 ## Cambios de la 0.8.3
 

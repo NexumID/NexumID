@@ -49,6 +49,8 @@ final class ServerProbe {
     private static final long BUDGET_MS = 2400;
     /** With this many answers there is enough to choose from: the first to answer are the fastest. */
     private static final int ENOUGH = 12;
+    /** Stable servers tried before the rest. */
+    private static final int STABLE_FIRST = 3;
     private static final long GRACE_MS = 400;
     /** A server that already connected on this device beats an unproven one this much faster. */
     private static final long LAST_GOOD_BONUS_MS = 150;
@@ -70,6 +72,11 @@ final class ServerProbe {
     static List<GateServer> rank(List<GateServer> servers, String lastGood, Set<String> failed,
                                  Prober prober) {
         List<GateServer> candidates = spread(servers);
+        // The stable ones are always measured, whatever the length of the list.
+        candidates.sort(Comparator.comparing(server -> !server.stable()));
+        int stable = 0;
+        for (GateServer server : candidates) if (server.stable()) stable++;
+        int stableWanted = Math.min(STABLE_FIRST, stable);
         List<GateServer> probed = new ArrayList<>(candidates.subList(0, Math.min(MAX_PROBED, candidates.size())));
         for (GateServer server : servers) server.rtt = -1;
         ExecutorService pool = Executors.newFixedThreadPool(Math.max(1, Math.min(THREADS, probed.size())));
@@ -80,7 +87,8 @@ final class ServerProbe {
                 tasks.put(results.submit(() -> prober.measure(server, TIMEOUT_MS)), server);
             }
             long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(BUDGET_MS);
-            int good = 0;
+            int good = 0, stableGood = 0;
+            boolean enough = false;
             for (int i = 0; i < tasks.size(); i++) {
                 Future<Long> done = results.poll(Math.max(1, deadline - System.nanoTime()),
                         TimeUnit.NANOSECONDS);
@@ -92,7 +100,12 @@ final class ServerProbe {
                 } catch (ExecutionException failedProbe) {
                     // A failed probe simply counts as no answer.
                 }
-                if (server.rtt >= 0 && !failed.contains(server.id()) && ++good == ENOUGH) {
+                if (server.rtt < 0 || failed.contains(server.id())) continue;
+                good++;
+                if (server.stable()) stableGood++;
+                // Three stable servers are enough by themselves: they are the first to be tried.
+                if (!enough && stableGood >= stableWanted && (stableGood >= STABLE_FIRST || good >= ENOUGH)) {
+                    enough = true;
                     deadline = Math.min(deadline,
                             System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(GRACE_MS));
                 }
@@ -106,9 +119,21 @@ final class ServerProbe {
         List<GateServer> silent = new ArrayList<>();
         for (GateServer server : candidates) (server.rtt >= 0 ? answered : silent).add(server);
         answered.sort(Comparator.comparing((GateServer server) -> failed.contains(server.id()))
+                .thenComparing(server -> !server.stable())
+                .thenComparing(server -> !"JP".equals(server.country))
                 .thenComparingLong(server -> cost(server, lastGood)));
+        // They share one network, so after a few of them the other servers get their turn.
+        List<GateServer> extra = new ArrayList<>();
+        for (int i = answered.size() - 1, kept = countStable(answered, failed); i >= 0; i--) {
+            GateServer server = answered.get(i);
+            if (server.stable() && !failed.contains(server.id()) && kept-- > STABLE_FIRST) {
+                extra.add(0, answered.remove(i));
+            }
+        }
+        answered.addAll(extra);
         // If this network blocks one transport, the second attempt already uses the other one.
-        for (int i = 2; i < answered.size() && answered.get(0).tcp == answered.get(1).tcp; i++) {
+        for (int i = 2; i < answered.size() && !answered.get(0).stable()
+                && answered.get(0).tcp == answered.get(1).tcp; i++) {
             GateServer other = answered.get(i);
             if (other.tcp != answered.get(0).tcp && !failed.contains(other.id())) {
                 answered.remove(i);
@@ -117,6 +142,12 @@ final class ServerProbe {
         }
         answered.addAll(silent);
         return answered;
+    }
+
+    private static int countStable(List<GateServer> servers, Set<String> failed) {
+        int count = 0;
+        for (GateServer server : servers) if (server.stable() && !failed.contains(server.id())) count++;
+        return count;
     }
 
     static long cost(GateServer server, String lastGood) {

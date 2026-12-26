@@ -18,21 +18,43 @@ public class ServerProbeTest {
         return new GateServer(country, ip, 1194, score, "x", null);
     }
 
-    @Test public void fastestAnsweringServerWinsOverJapaneseScore() {
+    @Test public void stableServersGoFirstThenJapanThenTheRest() {
         List<GateServer> list = new ArrayList<>();
-        for (int i = 1; i <= 20; i++) list.add(server("JP", "1.0.0." + i, 1_000_000 - i));
-        GateServer us = server("US", "2.0.0.1", 10);
-        GateServer kr = server("KR", "3.0.0.1", 20);
-        list.add(us);
-        list.add(kr);
         Map<String, Long> rtt = new HashMap<>();
-        for (GateServer s : list) rtt.put(s.ip, s.country.equals("JP") ? 280L : -1L);
-        rtt.put(us.ip, 90L);
-        rtt.put(kr.ip, 210L);
-        List<GateServer> ranked = ServerProbe.rank(list, "", (s, timeout) -> rtt.get(s.ip));
-        assertEquals("US", ranked.get(0).country);
-        assertEquals("KR", ranked.get(1).country);
-        assertEquals(22, ranked.size());
+        GateServer canada = server("CA", "2.0.0.1", 10), slowJapan = server("JP", "1.0.0.1", 5);
+        GateServer fastJapan = server("JP", "1.0.0.2", 5), silent = server("JP", "219.100.37.99", 99);
+        list.addAll(List.of(canada, slowJapan, fastJapan, silent));
+        rtt.put(canada.ip, 90L);
+        rtt.put(slowJapan.ip, 320L);
+        rtt.put(fastJapan.ip, 280L);
+        rtt.put(silent.ip, -1L);
+        for (int i = 1; i <= 5; i++) {
+            list.add(server("JP", "219.100.37." + i, 1));
+            rtt.put("219.100.37." + i, 300L + i);
+        }
+        List<String> order = new ArrayList<>();
+        for (GateServer s : ServerProbe.rank(list, "", (s, timeout) -> rtt.get(s.ip))) order.add(s.ip);
+        assertEquals(List.of("219.100.37.1", "219.100.37.2", "219.100.37.3", "1.0.0.2", "1.0.0.1",
+                "2.0.0.1", "219.100.37.4", "219.100.37.5", "219.100.37.99"), order);
+    }
+
+    @Test public void aStableServerThatFailedGoesToTheEnd() {
+        GateServer stable = server("JP", "219.100.37.1", 9), other = server("CA", "2.0.0.1", 1);
+        List<GateServer> ranked = ServerProbe.rank(List.of(stable, other), "",
+                java.util.Set.of(stable.id()), (s, timeout) -> 100L);
+        assertEquals(List.of(other, stable), ranked);
+    }
+
+    @Test public void builtInServersAreValidAndOnlyForJapan() throws Exception {
+        String csv = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(
+                "src/main/res/raw/boxilink_estables.csv")), java.nio.charset.StandardCharsets.UTF_8);
+        VpnGateFeed.Decoder decoder = text -> java.util.Base64.getMimeDecoder().decode(text);
+        List<GateServer> servers = StableServers.parse(csv, "AUTO", decoder);
+        assertEquals(4, servers.size());
+        for (GateServer s : servers) assertTrue(s.id(), s.stable() && s.tcp && s.port == 443);
+        assertEquals(4, StableServers.parse(csv, "JP", decoder).size());
+        assertEquals(0, StableServers.parse(csv, "CA", decoder).size());
+        assertEquals(4, StableServers.merge(servers, StableServers.parse(csv, "JP", decoder)).size());
     }
 
     @Test public void silentServersGoLastButAreKept() {

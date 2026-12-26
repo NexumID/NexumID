@@ -30,6 +30,11 @@ final class GateServer {
         return country + "/" + ip + ":" + port + (tcp ? "/tcp" : "");
     }
 
+    /** One of VPN Gate's own long-running servers. */
+    boolean stable() {
+        return StableServers.isStable(ip);
+    }
+
     String transport() {
         return tcp ? "TCP" : "UDP";
     }

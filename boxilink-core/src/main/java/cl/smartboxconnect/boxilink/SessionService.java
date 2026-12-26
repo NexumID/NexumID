@@ -143,11 +143,25 @@ public class SessionService extends Service {
             try {
                 VpnGateFeed feed = feed(underlay);
                 long savedAge = feed.savedAge();
-                boolean saved = !wantFresh && savedAge <= VpnGateFeed.MAX_CACHE_AGE_MS;
-                Diagnostic.stage(this, saved ? "USE_SAVED_LIST" : "FETCH_VPNGATE");
-                List<GateServer> found = saved ? feed.savedServers(country)
-                        : feed.servers(country, RECENT_MS);
-                if (!saved) Diagnostic.stage(this, feed.viaHttp ? "LIST_READY_HTTP" : "LIST_READY");
+                List<GateServer> builtIn = StableServers.builtIn(this, country);
+                boolean haveList = savedAge <= VpnGateFeed.MAX_CACHE_AGE_MS;
+                // Servers already on the device: the saved list, the built-in ones or both.
+                boolean saved = !wantFresh && (haveList || !builtIn.isEmpty());
+                Diagnostic.stage(this, !saved ? "FETCH_VPNGATE" : haveList ? "USE_SAVED_LIST" : "USE_BUILT_IN");
+                List<GateServer> found;
+                if (saved) {
+                    found = StableServers.merge(feed.savedServers(country), builtIn);
+                } else {
+                    try {
+                        found = StableServers.merge(feed.servers(country, RECENT_MS), builtIn);
+                        Diagnostic.stage(this, feed.viaHttp ? "LIST_READY_HTTP" : "LIST_READY");
+                    } catch (IOException e) {
+                        if (builtIn.isEmpty() || worker.isShutdown()) throw e;
+                        Diagnostic.stage(this, "REFRESH_FAILED");
+                        Diagnostic.failure(this, e);
+                        found = builtIn;
+                    }
+                }
                 List<GateServer> ranked = measure(found, lastGood, underlay);
                 int answered = answering(ranked);
                 if (worker.isShutdown()) return; // Cancelled by the user.
@@ -156,7 +170,7 @@ public class SessionService extends Service {
                     message("Actualizando la lista de servidores…");
                     Diagnostic.stage(this, "FETCH_VPNGATE");
                     try {
-                        List<GateServer> fresh = feed.servers(country, RECENT_MS);
+                        List<GateServer> fresh = StableServers.merge(feed.servers(country, RECENT_MS), builtIn);
                         Diagnostic.stage(this, feed.viaHttp ? "LIST_READY_HTTP" : "LIST_READY");
                         List<GateServer> measured = measure(fresh, lastGood, underlay);
                         if (!measured.isEmpty()) {
