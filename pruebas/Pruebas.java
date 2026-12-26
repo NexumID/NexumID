@@ -17,6 +17,11 @@ public class Pruebas {
         Importador.Resultado q = im.importar(new ByteArrayInputStream(pack), "Pack 1.zip"); ok(q.juegos.size() == 5, "5 juegos " + q.juegos); ok(q.omitidos.size() == 1, "omitido raro.zip " + q.omitidos);
         ok(new File(b.snes, "mal.sfc").isFile() && !new File("/tmp/mal.sfc").exists(), "ruta con .. queda dentro"); ok(new File(b.caratulas, "mslug.img").isFile(), "carátula del pack");
         q = im.importar(new ByteArrayInputStream(pack), "p.zip"); ok(q.juegos.isEmpty() && q.repetidos == 5, "no duplica");
+        byte[] legada = new byte[65536]; legada[0x7fd5] = 0x20; legada[0x7fdc] = (byte) 0xed; legada[0x7fdd] = (byte) 0xcb; legada[0x7fde] = 0x12; legada[0x7fdf] = 0x34;
+        q = im.importar(new ByteArrayInputStream(zip("caratulas/grande.png", new byte[5 << 20], "juegos/Clasico.fig", legada, "Otro sin extension", legada, "Formato.swc", legada, "archivo", new byte[100], "Despues.sfc", rom)), "legados.zip");
+        ok(q.juegos.size() == 4 && q.omitidos.size() == 2, "carátula excesiva no aborta, formatos locales " + q.resumen());
+        ok(new File(b.snes, "Clasico.smc").isFile() && new File(b.snes, "Otro sin extension.smc").isFile() && new File(b.snes, "Formato.smc").isFile(), "formatos locales normalizados");
+        ok(!new File(b.caratulas, "grande.img.tmp").exists(), "carátula grande no deja temporal");
         q = im.importar(new ByteArrayInputStream(z), "kof98 (1).zip"); ok(new File(b.arcade, "kof98.zip").isFile(), "ROMset suelto con (1)");
         try { im.importar(new ByteArrayInputStream(z), "neogeo.zip"); ok(false, "BIOS mala aceptada"); } catch (IOException e) { ok(!b.tieneBios("neogeo"), "BIOS mala rechazada"); }
         try { im.importar(new ByteArrayInputStream(zip("a.txt", new byte[2])), "nada.zip"); ok(false, "vacío"); } catch (IOException e) { ok(true, ""); }
