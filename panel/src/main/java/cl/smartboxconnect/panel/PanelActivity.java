@@ -30,10 +30,10 @@ public final class PanelActivity extends Activity {
 
     @Override protected void onCreate(Bundle s) {
         super.onCreate(s); prefs = getSharedPreferences("panel", MODE_PRIVATE); ScrollView sc = new ScrollView(this); sc.setBackgroundColor(FONDO); sc.setFitsSystemWindows(true); LinearLayout p = new LinearLayout(this); p.setOrientation(LinearLayout.VERTICAL); p.setPadding(dp(18), dp(18), dp(18), dp(28)); sc.addView(p); setContentView(sc);
-        texto(p, "Panel Smart Box Retro", 24, TEXTO, 0); texto(p, "Publica homebrew y juegos con licencia. La app los muestra sin actualizar la APK.", 15, SUAVE, 4);
+        texto(p, "Panel Smart Box Retro", 24, TEXTO, 0); texto(p, "Los packs se publican automáticamente en GitHub. Carga solo juegos que puedas distribuir.", 15, SUAVE, 4);
         repo = campo(p, "Repositorio (usuario/nombre)", prefs.getString("repo", "NexumID/retro-juegos"), false); token = campo(p, "Token de GitHub, solo con permiso Contents de ese repositorio", prefs.getString("token", ""), true);
         texto(p, "Publicar", 19, TEXTO, 26); elegido = texto(p, "Ningún archivo elegido", 15, SUAVE, 4); boton(p, "Cargar pack ZIP o RAR", true, new View.OnClickListener() { @Override public void onClick(View v) { if (listoParaPack()) elegir(PACK, "*/*"); } }); boton(p, "Elegir ROM individual", false, new View.OnClickListener() { @Override public void onClick(View v) { if (colaLibre()) elegir(JUEGO, "*/*"); } });
-        titulo = campo(p, "Nombre visible (opcional en packs)", "", false); texto(p, "Licencia (se guarda para los próximos packs)", 14, SUAVE, 12); licencia = new Spinner(this); List<String> l = new ArrayList<>(); l.add("Elegir licencia"); l.addAll(Arrays.asList(Publicador.LICENCIAS)); licencia.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, l) { @Override public View getView(int i, View c, ViewGroup g) { View v = super.getView(i, c, g); ((TextView) v).setTextColor(TEXTO); return v; } }); licencia.setBackground(caja(0xFF0A1732, 0xFF2A4A86)); licencia.setPopupBackgroundDrawable(caja(PANEL, NEON)); LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, dp(50)); sl.topMargin = dp(4); p.addView(licencia, sl); int guardada = l.indexOf(prefs.getString("licencia_pack", "")); if (guardada > 0) licencia.setSelection(guardada); texto(p, "Al cargar un ZIP o RAR se publican automáticamente los juegos compatibles. Elige solo una licencia que te permita distribuirlos.", 14, SUAVE, 8);
+        titulo = campo(p, "Nombre visible (solo ROM individual)", "", false);  licencia = new Spinner(this); List<String> l = new ArrayList<>(); l.add("Elegir licencia"); l.addAll(Arrays.asList(Publicador.LICENCIAS)); licencia.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, l) { @Override public View getView(int i, View c, ViewGroup g) { View v = super.getView(i, c, g); ((TextView) v).setTextColor(TEXTO); return v; } }); licencia.setBackground(caja(0xFF0A1732, 0xFF2A4A86)); licencia.setPopupBackgroundDrawable(caja(PANEL, NEON)); LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, dp(50)); sl.topMargin = dp(4); p.addView(licencia, sl); licencia.setVisibility(View.GONE);
         boton(p, "Elegir carátula (opcional)", false, new View.OnClickListener() { @Override public void onClick(View v) { elegir(CARATULA, "image/*"); } }); publicar = boton(p, "Publicar en GitHub", true, new View.OnClickListener() { @Override public void onClick(View v) { publicar(); } }); estado = texto(p, "", 15, 0xFF7FD4FF, 12);
         continuar = boton(p, "", false, new View.OnClickListener() { @Override public void onClick(View v) { if (ocupado) return; if (SubidaService.activo) startService(new Intent(PanelActivity.this, SubidaService.class).setAction(SubidaService.CANCELAR)); else { try { publicador(); } catch (IllegalArgumentException e) { estado.setText(e.getMessage()); return; } SubidaService.iniciar(PanelActivity.this); } } });
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 9);
@@ -67,7 +67,7 @@ public final class PanelActivity extends Activity {
         trabajar("Leyendo " + nombre + "…", new Trabajo() { @Override public String hacer() throws Exception {
             File base = new File(getCacheDir(), "subir"); base.mkdirs(); File[] v = base.listFiles(); if (v != null) for (File x : v) x.delete();
             try (InputStream i = getContentResolver().openInputStream(u)) { if (i == null) throw new IOException("No se pudo abrir la ROM"); l.add(nuevo(base, i, nombre)); }
-            return "1 juego listo para publicar"; } }, new Runnable() { @Override public void run() { pendientes.clear(); pendientes.addAll(l); caratula = null; elegido.setText(nombre); } });
+            return "1 juego listo para publicar"; } }, new Runnable() { @Override public void run() { pendientes.clear(); pendientes.addAll(l); caratula = null; licencia.setVisibility(View.VISIBLE); elegido.setText(nombre); } });
     }
     private boolean colaLibre() {
         if (ocupado) return false;
@@ -76,14 +76,12 @@ public final class PanelActivity extends Activity {
     }
     private boolean listoParaPack() {
         if (!colaLibre()) return false;
-        if (licencia.getSelectedItemPosition() == 0) { estado.setText("Elige una vez la licencia de los juegos que puedes distribuir"); return false; }
         try { publicador(); } catch (IllegalArgumentException e) { estado.setText(e.getMessage()); return false; }
-        prefs.edit().putString("licencia_pack", licencia.getSelectedItem().toString()).apply();
         return true;
     }
     private void cargarPack(final Uri u, final String nombre) {
         if (!listoParaPack()) return;
-        final String lic = licencia.getSelectedItem().toString();
+        final String lic = Publicador.PACK;
         rechazados = "";
         trabajar("Extrayendo y revisando " + nombre + "…", new Trabajo() { @Override public String hacer() throws Exception {
             try (Paquetes pack = new Paquetes(new File(getCacheDir(), "packs"))) {
@@ -104,7 +102,7 @@ public final class PanelActivity extends Activity {
                 return bien + " juegos preparados. Subiendo automáticamente…";
             }
         } }, new Runnable() { @Override public void run() {
-            pendientes.clear(); caratula = null; elegido.setText(nombre); SubidaService.iniciar(PanelActivity.this);
+            pendientes.clear(); caratula = null; licencia.setVisibility(View.GONE); elegido.setText(nombre); SubidaService.iniciar(PanelActivity.this);
         } });
     }
     private Pendiente nuevo(File base, InputStream i, String nombre) throws IOException { Pendiente p = new Pendiente(); p.nombre = nombre; p.archivo = File.createTempFile("rom", null, base); copiar(i, p.archivo); return p; }

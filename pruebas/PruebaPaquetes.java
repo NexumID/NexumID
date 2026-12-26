@@ -1,5 +1,6 @@
 package cl.smartboxconnect.panel;
 import java.io.*;
+import cl.smartboxconnect.retro.nucleo.Publicador;
 import java.nio.file.Files;
 import java.util.zip.*;
 
@@ -22,6 +23,10 @@ public final class PruebaPaquetes {
             try (Paquetes p = new Paquetes(dir)) {
                 File f = p.preparar(new ByteArrayInputStream(datos.toByteArray())); p.zip(f,0);
                 exige(p.roms.size()==2);
+                File rom = p.roms.get(0).archivo;
+                exige(Publicador.impedimento("propio.sfc", Publicador.PACK, rom)==null);
+                exige(Publicador.impedimento("neogeo.zip", Publicador.PACK, rom)!=null);
+                exige(Publicador.impedimento("propio.sfc", "", rom)!=null);
                 exige(p.roms.get(0).nombre.equals("propio.sfc"));
                 exige(p.roms.get(1).nombre.equals("demo.SMC"));
                 exige(Files.readAllBytes(p.roms.get(0).archivo.toPath())[0]==1);

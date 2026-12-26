@@ -60,6 +60,7 @@ Piezas clave: `ui/Interfaz.java` (biblioteca), `ui/MandoTactil.java` (controles 
 - Pendiente: código fuente de motores y puente para distribuir, NES y Mega Drive, BIOS libre de Neo Geo.
 - Panel 2.1.0: sube en segundo plano (`SubidaService` + `Cola`), con reanudación y un cambio de catálogo cada 20 juegos.
 - Panel 2.1.1: carga packs ZIP/RAR4/RAR5 de forma automática con licencia guardada; extrae SFC/SMC y ZIP anidados, conserva las revisiones de licencia y la cola. Máximo 300 ROMs por pack. Falta confirmar la extracción RAR en un Android real.
+- Panel 2.1.2: los packs no solicitan licencia. Se registra como no indicada, sin presumir derechos. Se mantienen filtros comerciales, BIOS y licencia manual para ROM individual.
 - Descartado por el dueño: envío de juegos por WiFi.
 
 Al terminar, actualiza esta sección para el siguiente que trabaje.
