@@ -23,7 +23,7 @@ final class RecepcionPrivada {
         HttpURLConnection c=(HttpURLConnection)new URL(BASE+path).openConnection();
         try{
             c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(60000);
-            c.setRequestMethod(method);c.setRequestProperty("Accept","application/vnd.github.object+json");
+            c.setRequestMethod(method);c.setRequestProperty("Accept",method.equals("GET")&&path.startsWith("/contents/")?"application/vnd.github.object+json":"application/vnd.github+json");
             c.setRequestProperty("Authorization","Bearer "+token);c.setRequestProperty("User-Agent","PanelSBCRetro/5.1");
             if(body!=null){c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");c.setFixedLengthStreamingMode(body.length);try(OutputStream out=c.getOutputStream()){out.write(body);}}
             int status=c.getResponseCode();
