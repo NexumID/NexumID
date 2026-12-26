@@ -105,6 +105,15 @@ print('  ofrece:', apps)
 bien(not any(x in a for a in apps for x in ('settings', 'gms', 'vending', 'webview', LAUNCHER)), 'no ofrece nada delicado')
 elegida = next(a for a in apps if a and a != PAQ)
 js(f"document.querySelector('[data-q=\"{elegida}\"]').click();document.getElementById('xt').value='adb shell settings put global sbc_prueba 7'")
+for _ in range(40):
+    if js("!!document.querySelector('[data-i=\"com.nexumid.iptv.sbc\"]')"):
+        break
+    js("document.getElementById('rc')?.click()")
+    time.sleep(1)
+print('  tienda:', js("[...document.querySelectorAll('[data-i] b')].map(b=>b.textContent).join()"))
+bien(js("!document.querySelector('#ca').textContent.includes('para celular')"), 'muestra solo las de TV')
+js("document.querySelector('[data-i=\"com.nexumid.iptv.sbc\"]').click();document.getElementById('ca').scrollIntoView()")
+bien('Apps a instalar: 1' in js("document.getElementById('ci').textContent"), 'elige una app de la tienda')
 time.sleep(1); foto('1-lista')
 js("document.getElementById('pp').click()")
 
@@ -142,7 +151,7 @@ for _ in range(6):
 else:
     print(avisos())
 bien('Preparando una caja' in avisos(), 'la notificación muestra el avance')
-visto, hora, fin = '', '', time.time() + 240
+visto, hora, fin = '', '', time.time() + 300
 while time.time() < fin:
     g = guardado()
     if g:
@@ -168,6 +177,7 @@ sh('input keyevent 82; input keyevent 3'); time.sleep(6); foto('3-reiniciada')
 print('después:', sh('getprop persist.sys.timezone'), '|', sh('am get-config').split('\n')[0][:60])
 puestas = sh('pm list packages --user 0').split()
 bien(f'package:{LAUNCHER}' in puestas and f'package:{TIENDA}' in puestas, 'launcher y tienda instalados')
+bien('package:com.nexumid.iptv.sbc' in puestas, 'la app elegida de la tienda quedó instalada')
 bien(LAUNCHER in sh('cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME'), 'el launcher manda después de reiniciar')
 bien(LAUNCHER in sh('dumpsys activity activities | grep -iE "ResumedActivity"'), 'el launcher está en pantalla')
 bien(f'package:{elegida}' not in sh('pm list packages -e --user 0').split(), f'se fue {elegida}')

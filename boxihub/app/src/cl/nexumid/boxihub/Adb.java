@@ -80,7 +80,9 @@ final class Adb implements Closeable {
 
     /** Instala enviando el APK directo al instalador, sin dejar copias en la caja (Android 7 en adelante). */
     String instalar(File apk, Avance v) throws IOException {
-        return pedir("exec:cmd package install -r -S " + apk.length(), apk, v);
+        socket.setSoTimeout(400000); // una app grande en una caja lenta
+        try { return pedir("exec:cmd package install -r -S " + apk.length(), apk, v); }
+        finally { socket.setSoTimeout(120000); }
     }
 
     private String pedir(String servicio, File archivo, Avance v) throws IOException {

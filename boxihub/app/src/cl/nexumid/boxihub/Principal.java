@@ -437,6 +437,20 @@ public class Principal extends Activity {
             });
         }
 
+        /** Apps de la tienda que se pueden instalar en la caja. */
+        @JavascriptInterface public void catalogo(String id) {
+            en(id, () -> {
+                JSONArray l = new Cajas(Principal.this, datos, null).catalogo(), r = new JSONArray();
+                for (int i = 0; i < l.length(); i++) {
+                    JSONObject o = l.getJSONObject(i);
+                    String p = o.getString("paquete");
+                    if (!p.equals(Preparador.LAUNCHER) && !p.equals(Preparador.TIENDA)) r.put(new JSONObject().put("p", p).put("n", o.optString("nombre", p)).put("v", o.optString("version"))
+                        .put("t", o.optString("tamano")).put("movil", "movil".equals(o.optString("plataforma"))).put("oculta", o.optBoolean("oculta")));
+                }
+                responde(id, 200, r.toString());
+            });
+        }
+
         /* El trabajo lo hace CajaService en segundo plano; aquí solo se pide y se mira */
         @JavascriptInterface public String trabajo() { return CajaService.estado(Principal.this); }
         @JavascriptInterface public void olvidarCaja() { CajaService.olvidar(Principal.this); }

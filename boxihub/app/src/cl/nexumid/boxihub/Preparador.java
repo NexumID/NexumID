@@ -46,7 +46,17 @@ final class Preparador {
     /** estado: va, ok, mal, aviso */
     interface Aviso { void paso(String clave, String texto, String estado, String detalle); }
 
+    static final class App {
+        final String paquete, nombre;
+        final long version;
+        App(String paquete, String nombre, long version) { this.paquete = paquete; this.nombre = nombre; this.version = version; }
+    }
+    interface Bajador { File bajar(String paquete, Adb.Avance v) throws Exception; }
+
     static final class Pedido {
+        /** Apps de la tienda elegidas. Si una falla, se anota y se sigue con la próxima. */
+        final List<App> apps = new ArrayList<>();
+        Bajador bajador;
         final List<String> borrar = new ArrayList<>(), extras = new ArrayList<>();
         File launcher, tienda;
         boolean permisos = true;
@@ -197,6 +207,8 @@ final class Preparador {
             }
             if (!si.isEmpty()) v.paso("borrar", "Apps borradas", no.isEmpty() ? "ok" : "aviso", bien + " de " + si.size() + (no.isEmpty() ? "" : ". No se pudo: " + unir(no)));
 
+            for (App x : p.apps) app(a, x, p.bajador, v);
+
             v.paso("hora", "Hora de Santiago", "va", "");
             boolean hora = zona(a);
             v.paso("hora", "Hora de Santiago", hora ? "ok" : "mal", hora ? "" : "Esta caja no deja cambiarla por ADB. Ponla en Ajustes.");
@@ -218,6 +230,23 @@ final class Preparador {
         } finally {
             try { a.shell("settings put global stay_on_while_plugged_in " + (reposo.matches("\\d+") ? reposo : "0")); } catch (IOException e) { }
         }
+    }
+
+    private static void app(Adb a, App x, Bajador b, Aviso v) throws IOException {
+        String k = "app:" + x.paquete, error;
+        v.paso(k, x.nombre, "va", "");
+        Matcher m = Pattern.compile("versionCode=(\\d+)").matcher(a.shell("dumpsys package " + x.paquete + " | grep -m1 versionCode="));
+        if (x.version > 0 && paquetes(a, x.paquete).contains(x.paquete) && m.find() && Long.parseLong(m.group(1)) >= x.version) { v.paso(k, x.nombre, "ok", "Ya estaba al día"); return; }
+        File f;
+        try { f = b.bajar(x.paquete, n -> v.paso(k, x.nombre, "va", "Bajando, " + n + " %")); }
+        catch (Exception e) { v.paso(k, x.nombre, "mal", e.getMessage() == null ? "No se pudo bajar" : e.getMessage()); return; }
+        String r = a.instalar(f, n -> v.paso(k, x.nombre, "va", n < 100 ? "Instalando, " + n + " %" : "Instalando")).trim();
+        if (r.contains("Success") && paquetes(a, x.paquete).contains(x.paquete)) { v.paso(k, x.nombre, "ok", "Instalada"); return; }
+        m = Pattern.compile("INSTALL_[A-Z_]+").matcher(r);
+        error = m.find() ? m.group() : "";
+        v.paso(k, x.nombre, "mal", error.contains("UPDATE_INCOMPATIBLE") ? "La caja trae otra copia con distinta firma. Bórrala primero"
+            : error.contains("ABI") ? "No es compatible con el procesador de esta caja" : error.contains("OLDER_SDK") ? "Necesita un Android más nuevo"
+            : error.contains("STORAGE") ? "La caja no tiene espacio" : error.contains("DOWNGRADE") ? "La caja tiene una versión más nueva" : "No se instaló " + error);
     }
 
     private static void instalar(Adb a, File apk, String paquete, String k, String nombre, Aviso v) throws IOException {

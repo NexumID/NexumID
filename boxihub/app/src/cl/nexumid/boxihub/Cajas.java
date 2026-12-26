@@ -3,13 +3,7 @@ package cl.nexumid.boxihub;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
 import java.util.Collections;
-import java.util.Locale;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -58,45 +52,43 @@ final class Cajas {
         }
     }
 
-    /** Baja el APK publicado en la tienda y comprueba que sea exactamente ese. */
-    File bajar(String paquete) throws Exception {
-        String nombre = paquete.equals(Preparador.TIENDA) ? "la tienda" : "el launcher";
-        try {
-            Red.Respuesta r = Red.pedir("GET", "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/apps.json", null, null, 15000);
-            if (r.estado != 200) throw new Exception("No pude leer tu tienda (error " + r.estado + ").");
-            JSONArray l = new JSONObject(r.texto()).getJSONArray("apps");
-            for (int i = 0; i < l.length(); i++) {
-                JSONObject o = l.getJSONObject(i);
-                if (!paquete.equals(o.optString("paquete"))) continue;
-                String url = o.getString("url"), sha = o.getString("sha256").toLowerCase(Locale.ROOT);
-                if (!url.startsWith("https://raw.githubusercontent.com/NexumID/")) throw new Exception("El enlace de " + nombre + " no es de tu tienda.");
-                File f = new File(c.getCacheDir(), "prep-" + paquete + ".apk");
-                if (f.exists() && sha.equals(sha256(f))) return f;
-                HttpURLConnection h = Red.abrir("GET", url, null, 60000);
-                try {
-                    if (h.getResponseCode() != 200) throw new Exception("No pude bajar " + nombre + " (error " + h.getResponseCode() + ").");
-                    try (InputStream e = h.getInputStream(); OutputStream s = new FileOutputStream(f)) {
-                        byte[] b = new byte[1 << 16];
-                        int n;
-                        while ((n = e.read(b)) > 0) s.write(b, 0, n);
-                    }
-                } finally { h.disconnect(); }
-                if (!sha.equals(sha256(f))) { f.delete(); throw new Exception("La descarga de " + nombre + " llegó dañada. Intenta otra vez."); }
-                return f;
-            }
-        } catch (java.io.IOException e) { throw new Exception("Sin internet para bajar " + nombre + ". No se tocó la caja."); }
-        throw new Exception("No encontré " + nombre + " en tu tienda.");
+    private JSONArray catalogo;
+
+    /** Lo que está publicado ahora mismo en la tienda. */
+    JSONArray catalogo() throws Exception {
+        if (catalogo != null) return catalogo;
+        Red.Respuesta r;
+        try { r = Red.pedir("GET", "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/apps.json", null, null, 15000); }
+        catch (java.io.IOException e) { throw new Exception("Sin internet para leer tu tienda."); }
+        if (r.estado != 200) throw new Exception("No pude leer tu tienda (error " + r.estado + ").");
+        JSONArray l = new JSONObject(r.texto()).getJSONArray("apps"), si = new JSONArray();
+        for (int i = 0; i < l.length(); i++) {
+            JSONObject o = l.getJSONObject(i);
+            // Sin huella o sin paquete no hay cómo saber si se instaló lo correcto
+            if (o.optString("paquete").matches("[A-Za-z]\\w*(\\.\\w+)+") && o.optString("sha256").matches("[0-9a-fA-F]{64}") && Bajada.permitida(o.optString("url"))) si.put(o);
+        }
+        return catalogo = si;
     }
 
-    static String sha256(File f) throws Exception {
-        java.security.MessageDigest m = java.security.MessageDigest.getInstance("SHA-256");
-        try (InputStream i = new FileInputStream(f)) {
-            byte[] b = new byte[1 << 16];
-            int n;
-            while ((n = i.read(b)) > 0) m.update(b, 0, n);
+    JSONObject app(String paquete) throws Exception {
+        JSONArray l = catalogo();
+        for (int i = 0; i < l.length(); i++) if (paquete.equals(l.getJSONObject(i).getString("paquete"))) return l.getJSONObject(i);
+        return null;
+    }
+
+    File bajar(String paquete, Adb.Avance v) throws Exception {
+        JSONObject o = app(paquete);
+        if (o == null) throw new Exception("Ya no está en tu tienda");
+        try { return Bajada.bajar(o.getString("url"), o.getString("sha256"), new File(c.getCacheDir(), "prep-" + paquete + ".apk"), v); }
+        catch (java.io.IOException e) { throw new Exception("Se cortó internet al bajarla"); }
+    }
+
+    /** Lo bajado queda para la próxima caja; se borra lo que ya no se usa. */
+    void limpiar(java.util.Set<String> usados) {
+        File[] l = c.getCacheDir().listFiles();
+        if (l != null) for (File f : l) {
+            String n = f.getName();
+            if (n.startsWith("prep-") && !(n.endsWith(".apk") && usados.contains(n.substring(5, n.length() - 4)))) f.delete();
         }
-        StringBuilder s = new StringBuilder();
-        for (byte x : m.digest()) s.append(String.format("%02x", x));
-        return s.toString();
     }
 }

@@ -107,8 +107,18 @@ public class CajaService extends Service {
         Cajas c = cajas();
         // Se bajan antes de tocar la caja: sin internet no queda nada a medias
         paso("bajar", "Bajando lo último de tu tienda", "va", "");
-        p.launcher = c.bajar(Preparador.LAUNCHER);
-        p.tienda = c.bajar(Preparador.TIENDA);
+        java.util.Set<String> usados = new java.util.HashSet<>(java.util.Arrays.asList(Preparador.LAUNCHER, Preparador.TIENDA));
+        JSONArray m = d.optJSONArray("instalar");
+        for (int i = 0; m != null && i < m.length(); i++) {
+            JSONObject o = c.app(m.getString(i));
+            if (o != null && usados.add(m.getString(i))) p.apps.add(new Preparador.App(m.getString(i), o.optString("nombre"), o.optLong("versionCode")));
+        }
+        c.limpiar(usados);
+        p.bajador = c::bajar;
+        try {
+            p.launcher = c.bajar(Preparador.LAUNCHER, null);
+            p.tienda = c.bajar(Preparador.TIENDA, null);
+        } catch (Exception e) { throw new Exception("Launcher y tienda: " + e.getMessage() + ". No se tocó la caja."); }
         paso("bajar", "Últimas versiones listas", "ok", "");
         try (Adb a = c.conectar(ip)) {
             Preparador.preparar(a, p, this::paso);
@@ -224,7 +234,7 @@ public class CajaService extends Service {
     /** Sin esto, con la pantalla apagada el teléfono puede dormir el procesador o el Wi-Fi. */
     private void sujetar() {
         cpu = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BoxiHub:caja");
-        cpu.acquire(30 * 60 * 1000L);
+        cpu.acquire(2 * 60 * 60 * 1000L);
         try {
             wifi = ((WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE)).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "BoxiHub:caja");
             wifi.acquire();
