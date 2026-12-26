@@ -1,0 +1,362 @@
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -132,7 +132,7 @@
+ def preferencesKey = System.getenv("DEPRECATED_PREF_KEY") ?: "Key"
+ def serviceAccountCredentialsPath = project.hasProperty('serviceAccountFilePath') ? serviceAccountFilePath : "service_account.json"
+ def testAccountPassword = System.getenv("TEST_ACCOUNT_PASS") ?: project.hasProperty('testAccountPassword') ? testAccountPassword : "Pass"
+-def appId = project.hasProperty('appId') ? appId : "ch.protonvpn.android"
++def appId = project.hasProperty('appId') ? appId : "cl.smartboxconnect.boxilink.protonlab"
+ def supportedLocales = ['ar', 'b+es+419', 'be', 'ca', 'cs', 'da', 'de', 'el', 'en', 'es-rES', 'es-rMX', 'fa', 'fi', 'fil', 'fr', 'hi', 'hu', 'in', 'it', 'ja', 'ka', 'ko', 'ms', 'nb-rNO', 'nl', 'pl', 'pt-rBR', 'pt-rPT', 'ro', 'ru', 'sk', 'sl', 'sv-rSE', 'sw', 'th', 'tr', 'uk', 'ur', 'vi', 'yo', 'zh-rCN', 'zh-rTW']
+ def helpers = new Helpers(rootDir, providers)
+ def debugKeystorePath = System.getenv("DEBUG_KEYSTORE_FILE")
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -42,10 +42,10 @@
+     <application
+         android:name=".ProtonApplicationHilt"
+         android:allowBackup="false"
+-        android:banner="@drawable/tv_banner"
+-        android:icon="@mipmap/ic_launcher"
++        android:banner="@drawable/boxilink_mark"
++        android:icon="@drawable/boxilink_mark"
+         android:label="@string/app_name"
+-        android:roundIcon="@mipmap/ic_launcher_round"
++        android:roundIcon="@drawable/boxilink_mark"
+         android:supportsRtl="true"
+         android:theme="@style/ProtonTheme.Vpn.Mobile"
+         android:requestLegacyExternalStorage="true"
+@@ -96,10 +96,7 @@
+             android:launchMode="singleTop"
+             android:exported="true"
+             android:theme="@style/AppTheme.TV.Browse">
+-            <intent-filter>
+-                <action android:name="android.intent.action.MAIN" />
+-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+-            </intent-filter>
++
+         </activity>
+ 
+         <!-- adjustResize seems to behave different for different TV versions.-->
+@@ -191,8 +188,12 @@
+         <activity-alias android:name="ch.protonvpn.android.RoutingActivity"
+             android:targetActivity=".redesign.app.ui.MainActivity"
+             android:label="@string/app_name"
+-            android:icon="@mipmap/ic_launcher"
+-            android:exported="true">
++            android:icon="@drawable/boxilink_mark"
++            android:exported="true">
++            <intent-filter>
++                <action android:name="android.intent.action.MAIN" />
++                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
++            </intent-filter>
+             <intent-filter>
+                 <action android:name="android.intent.action.MAIN" />
+                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+--- a/app/src/main/java/com/protonvpn/android/redesign/app/ui/MainActivity.kt
++++ b/app/src/main/java/com/protonvpn/android/redesign/app/ui/MainActivity.kt
+@@ -138,12 +138,6 @@
+     override fun onCreate(savedInstanceState: Bundle?) {
+         super.onCreate(savedInstanceState)
+ 
+-        val isBaselineProfileRun = BuildConfig.BUILD_TYPE == "nonMinifiedRelease"
+-        if (!isBaselineProfileRun && isTv()) {
+-            startActivity(Intent(this, TvMainActivity::class.java))
+-            finish()
+-            return
+-        }
+ 
+         currentConfiguration = resources.configuration
+         val splashScreen = installSplashScreen()
+--- a/app/src/main/java/com/protonvpn/android/redesign/home_screen/ui/nav/HomeNav.kt
++++ b/app/src/main/java/com/protonvpn/android/redesign/home_screen/ui/nav/HomeNav.kt
+@@ -25,7 +25,7 @@
+ import com.protonvpn.android.base.ui.nav.addToGraph
+ import com.protonvpn.android.base.ui.nav.addToGraphWithSlideAnim
+ import com.protonvpn.android.redesign.home_screen.ui.ConnectionDetailsRoute
+-import com.protonvpn.android.redesign.home_screen.ui.HomeRoute
++import com.protonvpn.android.redesign.boxilink.BoxiLinkRoute
+ import com.protonvpn.android.redesign.main_screen.ui.MainScreenViewModel
+ import com.protonvpn.android.redesign.main_screen.ui.nav.MainNav
+ import com.protonvpn.android.redesign.settings.ui.nav.SubSettingsScreen
+@@ -36,12 +36,9 @@
+         mainScreenViewModel: MainScreenViewModel,
+         onConnectionCardClick: () -> Unit,
+         onNavigateToSubSetting: (SubSettingsScreen.Type) -> Unit,
++        onAccount: () -> Unit,
+     ) = addToGraph(this) {
+-        HomeRoute(
+-            mainScreenViewModel = mainScreenViewModel,
+-            onConnectionCardClick = onConnectionCardClick,
+-            onNavigateToSubSetting = onNavigateToSubSetting,
+-        )
++        BoxiLinkRoute(onAccount = onAccount)
+     }
+ 
+ }
+--- a/app/src/main/java/com/protonvpn/android/redesign/main_screen/ui/nav/MainNav.kt
++++ b/app/src/main/java/com/protonvpn/android/redesign/main_screen/ui/nav/MainNav.kt
+@@ -30,6 +30,8 @@
+ import androidx.compose.foundation.layout.systemBars
+ import androidx.compose.material3.NavigationBarDefaults
+ import androidx.compose.material3.Scaffold
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.remember
+@@ -105,9 +107,9 @@
+         // Don't record whole history of bottom bar navigation
+         val screen = when (target) {
+             MainTarget.Home -> HomeScreen
+-            MainTarget.Profiles -> ProfilesScreen
+-            MainTarget.Gateways -> GatewaysScreen
+-            MainTarget.Countries -> CountryListScreen
++            MainTarget.Profiles -> HomeScreen
++            MainTarget.Gateways -> HomeScreen
++            MainTarget.Countries -> HomeScreen
+             MainTarget.Settings -> SettingsScreen
+         }
+         navigateToTopLevel(screen)
+@@ -139,6 +141,7 @@
+                     MainTarget.Home -> home(
+                         mainScreenViewModel = mainScreenViewModel,
+                         onConnectionCardClick = { rootNav.navigate(ConnectionDetailsScreen) },
++                        onAccount = { navigate(MainTarget.Settings) },
+                         onNavigateToSubSetting = { subSettingsType ->
+                             rootNav.navigate(screen = SubSettingsScreen, arg = subSettingsType)
+                         },
+@@ -199,14 +202,11 @@
+         }
+         Scaffold(
+             bottomBar = {
+-                BottomBarView(
+-                    selectedTarget = bottomTarget,
+-                    showCountries = showCountries,
+-                    showGateways = showGateways,
+-                    notificationDots = notificationDots,
+-                    navigateTo = mainNav::navigate,
+-                    modifier = Modifier.testTag("mainBottomBar")
+-                )
++                if (bottomTarget == MainTarget.Settings) {
++                    TextButton(onClick = { mainNav.navigate(MainTarget.Home) }) {
++                        Text("Volver a BoxiLink")
++                    }
++                }
+             },
+             modifier = modifier,
+             contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal)
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -18,7 +18,7 @@
+  along with ProtonVPN.  If not, see <https://www.gnu.org/licenses/>.
+ -->
+ <resources>
+-    <string name="app_name" translatable="false">Proton VPN</string>
++    <string name="app_name" translatable="false">BoxiLink VPN</string>
+     <string name="app_icon_name_classic">Classic</string>
+     <string name="app_icon_name_dark">Dark</string>
+     <string name="app_icon_name_retro">Retro</string>
+--- /dev/null
++++ b/app/src/main/java/com/protonvpn/android/redesign/boxilink/BoxiLinkRoute.kt
+@@ -0,0 +1,174 @@
++/*
++ * BoxiLink user interface adaptation of Proton VPN Android.
++ * Distributed under GNU GPL v3 or later; see LICENSE in project root.
++ */
++package com.protonvpn.android.redesign.boxilink
++
++import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.verticalScroll
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.Button
++import androidx.compose.material3.ButtonDefaults
++import androidx.compose.material3.OutlinedButton
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.saveable.rememberSaveable
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import androidx.hilt.navigation.compose.hiltViewModel
++import androidx.lifecycle.ViewModel
++import androidx.lifecycle.compose.collectAsStateWithLifecycle
++import com.protonvpn.android.redesign.countries.ui.CountriesViewModel
++import com.protonvpn.android.redesign.countries.ui.ServerFilterType
++import com.protonvpn.android.redesign.countries.ui.ServerGroupUiItem
++import com.protonvpn.android.vpn.DisconnectTrigger
++import com.protonvpn.android.vpn.VpnConnectionManager
++import com.protonvpn.android.vpn.VpnState
++import com.protonvpn.android.vpn.VpnStatusProviderUI
++import com.protonvpn.android.vpn.ui.LocalVpnUiDelegate
++import dagger.hilt.android.lifecycle.HiltViewModel
++import java.util.Locale
++import javax.inject.Inject
++
++internal data class BoxiCountry(val code: String, val title: String)
++internal val boxiCountries = listOf(
++    BoxiCountry("MX", "México"),
++    BoxiCountry("CA", "Canadá"),
++    BoxiCountry("JP", "Japón"),
++    BoxiCountry("SG", "Singapur"),
++)
++
++@HiltViewModel
++class BoxiLinkStatusViewModel @Inject constructor(
++    provider: VpnStatusProviderUI,
++    private val manager: VpnConnectionManager,
++) : ViewModel() {
++    val status = provider.uiStatus
++    fun disconnect() = manager.disconnect(DisconnectTrigger.ConnectionCard)
++}
++
++@Composable
++fun BoxiLinkRoute(onAccount: () -> Unit) {
++    val countries: CountriesViewModel = hiltViewModel()
++    val connection: BoxiLinkStatusViewModel = hiltViewModel()
++    val state = countries.stateFlow.collectAsStateWithLifecycle().value
++    val vpn = connection.status.collectAsStateWithLifecycle().value
++    val delegate = LocalVpnUiDelegate.current
++    LaunchedEffect(Unit) { countries.localeFlow.value = Locale.getDefault() }
++
++    var selected by rememberSaveable { mutableStateOf("MX") }
++    var notice by rememberSaveable { mutableStateOf("") }
++    val data = state?.items?.filterIsInstance<ServerGroupUiItem.ServerGroup>().orEmpty()
++    val item = data.firstOrNull { it.data.countryId?.countryCode == selected }
++    val observedCountry = vpn.server?.exitCountry
++    val connected = vpn.state == VpnState.Connected
++    val connecting = vpn.state.isEstablishingConnection
++    val active = connected || connecting
++    // Display actual backend state. Do not claim that the selected server connected when
++    // an upstream fallback chooses an unexpected country or there is no confirmed session.
++    val unexpected = connected && observedCountry !in boxiCountries.map { it.code }
++    LaunchedEffect(unexpected) {
++        if (unexpected) {
++            notice = "El proveedor cambió a una ubicación no solicitada. Se desconectó."
++            connection.disconnect()
++        }
++    }
++
++    val dark = Color(0xFF0C1723)
++    val panel = Color(0xFF172E43)
++    val accent = Color(0xFF57DDE8)
++    val muted = Color(0xFFB9CDD9)
++    val status = when {
++        unexpected -> "Ubicación fuera de la selección"
++        connected -> "Conectado · ${boxiCountries.firstOrNull { it.code == observedCountry }?.title ?: observedCountry.orEmpty()}"
++        connecting -> "Conectando…"
++        vpn.state == VpnState.Disconnecting -> "Desconectando…"
++        vpn.state is VpnState.Error -> "No se pudo conectar"
++        else -> "Desconectado"
++    }
++    val canConnect = item != null && item.available && !item.data.inMaintenance &&
++        vpn.state != VpnState.Disconnecting
++    Column(
++        Modifier.fillMaxSize().background(dark).verticalScroll(rememberScrollState()).padding(24.dp),
++        verticalArrangement = Arrangement.spacedBy(16.dp),
++    ) {
++        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
++            verticalAlignment = Alignment.CenterVertically) {
++            Column {
++                Text("SMART BOX CONNECT", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
++                Text("BoxiLink VPN", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
++            }
++            OutlinedButton(onClick = onAccount) { Text("Cuenta", color = accent) }
++        }
++        Column(
++            Modifier.fillMaxWidth().background(panel, RoundedCornerShape(18.dp)).padding(20.dp),
++            verticalArrangement = Arrangement.spacedBy(8.dp),
++        ) {
++            Text(status, color = if (connected && !unexpected) accent else Color.White, fontSize = 25.sp)
++            Text("Conexión mediante el motor oficial de Proton", color = muted, fontSize = 13.sp)
++        }
++        Text("Selecciona un país", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
++        boxiCountries.chunked(2).forEach { row ->
++            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
++                row.forEach { country ->
++                    val countryItem = data.firstOrNull { it.data.countryId?.countryCode == country.code }
++                    val available = countryItem?.available == true && !countryItem.data.inMaintenance
++                    Button(
++                        modifier = Modifier.weight(1f),
++                        onClick = { selected = country.code; notice = "" },
++                        enabled = !active,
++                        shape = RoundedCornerShape(14.dp),
++                        colors = ButtonDefaults.buttonColors(
++                            containerColor = if (selected == country.code) accent else panel,
++                            contentColor = if (selected == country.code) dark else Color.White,
++                        ),
++                    ) {
++                        Column(Modifier.padding(vertical = 8.dp)) {
++                            Text(country.title, fontSize = 17.sp, fontWeight = FontWeight.Bold)
++                            Text(if (state == null) "Consultando" else if (available) "Disponible" else "No habilitado", fontSize = 11.sp)
++                        }
++                    }
++                }
++            }
++        }
++        if (state != null && !canConnect && !active)
++            Text("La selección directa depende de la autorización del proveedor para esta cuenta.", color = muted, fontSize = 14.sp)
++        Button(
++            onClick = {
++                notice = ""
++                if (active) connection.disconnect()
++                else item?.let { chosen ->
++                    if (chosen.available && !chosen.data.inMaintenance &&
++                        chosen.data.countryId?.countryCode in boxiCountries.map { it.code }) {
++                        countries.onItemConnect(delegate, chosen, ServerFilterType.All, {}, {
++                            notice = "El proveedor no permite seleccionar este país con la cuenta actual."
++                        })
++                    }
++                }
++            },
++            enabled = active || canConnect,
++            modifier = Modifier.fillMaxWidth(),
++            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = dark),
++            shape = RoundedCornerShape(16.dp),
++        ) {
++            Text(if (active) "Desconectar" else "Conectar", fontSize = 20.sp, fontWeight = FontWeight.Bold,
++                modifier = Modifier.padding(vertical = 10.dp))
++        }
++        if (notice.isNotEmpty()) Text(notice, color = muted)
++    }
++}
+--- /dev/null
++++ b/app/src/main/res/drawable/boxilink_mark.xml
+@@ -0,0 +1,6 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
++    <path android:fillColor="#0C1723" android:pathData="M0,0H108V108H0Z"/>
++    <path android:fillColor="#57DDE8" android:pathData="M54,12L88,25V54Q88,80 54,96Q20,80 20,54V25Z"/>
++    <path android:fillColor="#0C1723" android:pathData="M54,25L76,34V54Q76,72 54,82Q32,72 32,54V34Z"/>
++    <path android:strokeColor="#57DDE8" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M41,54L50,63L67,44"/>
++</vector>
+--- /dev/null
++++ b/BOXILINK-LAB.md
+@@ -0,0 +1,15 @@
++# BoxiLink · integración del motor oficial Proton VPN
++Base: ProtonVPN/android-app, commit c27fe28ca9218b251dd3940a3cafaf58bc9b0ab8.
++GPL v3 o posterior: se conserva LICENSE, fuentes y avisos de Proton AG. Esta adaptación no es una distribución oficial de Proton.
++
++El nuevo inicio muestra exclusivamente MX, CA, JP y SG, usando CountriesViewModel.onItemConnect y VpnStatusProviderUI. No modifica VpnConnectionManager, GuestHole, autenticación, lista de servidores del servicio, credenciales, certificados, ni permisos del plan. La pantalla muestra el estado real y bloquea un inicio manual si el país no es seleccionable. Si detecta una conexión fuera de la selección mientras la pantalla está visible, solicita la desconexión. No es un filtro del motor en segundo plano. La cuenta y sus controles siguen a cargo del proveedor.
++
++**Gratis:** el código oficial excluye servidores gratuitos en la selección manual de países y evalúa el nivel de la cuenta; esta versión conserva esa política. No promete la selección directa gratuita. No requiere importar archivos de WireGuard, porque mantiene el flujo oficial de sesión (puede requerir iniciar sesión). No se prueba ni garantiza que el servicio acepte el nuevo ID de aplicación. El launcher TV dirige al diseño compartido; el flujo completo de TV debe validarse.
++
++## Compilar
++Requiere JDK completo, SDK 36, NDK 28.1.13356709, CMake, SWIG y las dependencias externas de Proton indicadas en README.md.
++`./gradlew assembleProductionVanillaOpenSourceDebug -PappId=cl.smartboxconnect.boxilink.protonlab`
++No se ha producido APK ni ejecutado Gradle correctamente en este laboratorio. Pruebas obligatorias: login, permisos, conexión autorizada a cada ubicación, estado real, reconexión, fugas DNS/IPv6, bloqueo de países no autorizados, sesión TV y navegación D-pad. No distribuir hasta pasar estas pruebas.
++
++## Verificación del laboratorio
++Se revisó la lista exacta de cuatro códigos y se comparó la fuente con el archivo upstream; el motor, la autenticación y el control de plan permanecen intactos. Se intentó la tarea Gradle oficial, pero Gradle 9.6.0 no pudo descargarse desde el wrapper (Network is unreachable); además este laboratorio no tiene la cadena NDK/JDK completa. Esta entrega es fuente modificada, no instalador compilado.

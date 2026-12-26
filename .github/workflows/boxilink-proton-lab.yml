@@ -1,0 +1,53 @@
+name: BoxiLink Proton LAB (APK)
+on:
+  push:
+    branches: [lab/boxilink-proton-20261226]
+    paths:
+      - 'boxilink-proton.patch'
+      - '.github/workflows/boxilink-proton-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android toolchain
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.1.13356709"
+          sudo apt-get update
+          sudo apt-get install -y cmake swig
+      - name: Get and adapt the public upstream source
+        run: |
+          git clone --filter=blob:none --no-checkout https://github.com/ProtonVPN/android-app.git proton
+          git -C proton checkout c27fe28ca9218b251dd3940a3cafaf58bc9b0ab8
+          cd proton
+          patch --batch -p1 < ../boxilink-proton.patch
+          chmod +x gradlew
+      - name: Compile the open-source debug variant
+        working-directory: proton
+        run: |
+          env -u CI ./gradlew :app:assembleProductionVanillaOpenSourceDebug -PnoLeakCanary --stacktrace --console=plain
+      - name: Verify and collect APKs
+        run: |
+          mkdir -p artifacts
+          find proton/app/build/outputs/apk -type f -name '*.apk' -exec cp {} artifacts/ \;
+          test -n "$(find artifacts -type f -name '*.apk' -print -quit)"
+          for apk in artifacts/*.apk; do "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$apk"; done
+          cp proton/LICENSE artifacts/LICENSE-Proton.txt
+          cp boxilink-proton.patch artifacts/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BoxiLink-Proton-4-LAB
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
