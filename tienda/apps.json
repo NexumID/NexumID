@@ -394,23 +394,6 @@
       "tamano": "34.1 MB",
       "sha256": "28501b48f66d065fea9383bdb148630a53a1593c8f059fe860ac69678cefc5ef",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/animeav1-sbc.png?v=1797964780008"
-    },
-    {
-      "id": "chiletv-sbc-actualizacion",
-      "nombre": "ChileTV SBC Actualización",
-      "version": "20.10.03",
-      "descripcion": "Debes eliminar la versión anterior para instalar la última actualización",
-      "categoria": "Otras",
-      "plataforma": "todas",
-      "paquete": "com.fralegon.chiletv",
-      "destacada": true,
-      "actualizado": "2026-12-26",
-      "versionCode": 201013,
-      "archivo": "ChileTV-SBC-Actualizacion.apk",
-      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/ChileTV-SBC-Actualizacion.apk?v=a03a8e134d05",
-      "tamano": "26.9 MB",
-      "sha256": "a03a8e134d05b3081bd9dcdc04915ad9d19e05ce0a7c5109c9359e36af3a0dbf",
-      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/chiletv-sbc-actualizacion.png?v=1798295836737"
     }
   ],
   "soporte": {
