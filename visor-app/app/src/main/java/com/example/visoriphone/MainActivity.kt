@@ -42,7 +42,7 @@ private const val IOS_HOME_SCREEN_BRIDGE = """
 
     var originalMatchMedia = window.matchMedia.bind(window);
     window.matchMedia = function (query) {
-      if (/display-mode\\s*:\\s*standalone/i.test(String(query))) {
+      if (/display-mode\s*:\s*standalone/i.test(String(query))) {
         return {
           matches: true,
           media: String(query),
