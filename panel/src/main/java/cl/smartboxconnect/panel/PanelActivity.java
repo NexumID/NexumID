@@ -24,7 +24,7 @@ public final class PanelActivity extends Activity {
     private final ArrayList<RetroApi.Asset> approved=new ArrayList<>();
     private final LinkedHashMap<String,RetroApi.Asset> selected=new LinkedHashMap<>();
     private JSONObject catalog=new JSONObject();private EditText token;private Spinner choices;private CheckBox rights;
-    private TextView status, selection, list, totals;private Button add, scan, submit, refresh, clear, release;private Button privatePick,privateSend;private EditText evidence;private TextView privateState,privateSelection;private final ArrayList<String> privateUris=new ArrayList<>(),privateNames=new ArrayList<>();private boolean busy;private SharedPreferences prefs;
+    private TextView status, selection, list, totals;private Button add, scan, submit, refresh, clear, release;private Button privatePick,privateSend,reviewRefresh,reviewStart,reviewRead;private Spinner reviewChoices;private TextView reviewState;private final ArrayList<RevisionApi.Receipt> receipts=new ArrayList<>();private EditText evidence;private TextView privateState,privateSelection;private final ArrayList<String> privateUris=new ArrayList<>(),privateNames=new ArrayList<>();private boolean busy;private SharedPreferences prefs;
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private GradientDrawable bg(int color){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(10));return d;}
     private TextView text(LinearLayout p,String value,int size,int color){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);t.setPadding(0,dp(6),0,dp(6));p.addView(t,new LinearLayout.LayoutParams(-1,-2));return t;}
@@ -35,7 +35,7 @@ public final class PanelActivity extends Activity {
         getSharedPreferences("panel",MODE_PRIVATE).edit().remove("token").apply();
         ScrollView sc=new ScrollView(this);sc.setFillViewport(true);sc.setBackgroundColor(BG);sc.setFitsSystemWindows(true);
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(16),dp(18),dp(16),dp(28));sc.addView(root);setContentView(sc);
-        text(root,"SMART BOX RETRO",25,TEXT);text(root,"Panel de administración · v5.1",14,BLUE);
+        text(root,"SMART BOX RETRO",25,TEXT);text(root,"Panel de administración · v5.2",14,BLUE);
         LinearLayout login=card(root);text(login,"NexumID/retro-juegos",19,TEXT);
         text(login,"Token GitHub · Contents lectura/escritura en ambos repositorios. No se guarda.",14,MUTED);
         token=new EditText(this);token.setSingleLine(true);token.setTextColor(TEXT);token.setHintTextColor(MUTED);token.setHint("Token de acceso");
@@ -49,6 +49,14 @@ public final class PanelActivity extends Activity {
         privateSend=button(privateCard,"Enviar a recepción privada",true,()->receivePrivate());
         privateState=text(privateCard,getSharedPreferences(RecepcionService.PREF,MODE_PRIVATE).getString(RecepcionService.STATE,"Sin recepciones"),14,BLUE);
         button(privateCard,"Ver recepción privada en GitHub",false,()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/NexumID/retro-recepcion-privada")));}catch(ActivityNotFoundException e){privateState.setText("No hay navegador disponible.");}});
+        LinearLayout reviewCard=card(root);text(reviewCard,"Revisar recepciones privadas",19,TEXT);
+        text(reviewCard,"Selecciona un archivo recibido. GitHub prepara un inventario privado de formatos y hashes. Solo las coincidencias con el registro autorizado pueden pasar a publicación.",13,MUTED);
+        reviewRefresh=button(reviewCard,"Cargar recepciones",false,()->loadReceipts());
+        reviewChoices=new Spinner(this);reviewCard.addView(reviewChoices,new LinearLayout.LayoutParams(-1,dp(50)));
+        reviewStart=button(reviewCard,"Revisar ZIP / ROM en segundo plano",true,()->startReview());
+        reviewRead=button(reviewCard,"Consultar informe y preparar autorizados",false,()->readReview());
+        reviewState=text(reviewCard,"Sin informe seleccionado.",14,BLUE);
+        button(reviewCard,"Historial de revisión",false,()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/NexumID/retro-recepcion-privada/actions/workflows/retro-revisar.yml")));}catch(ActivityNotFoundException e){reviewState.setText("No hay navegador disponible.");}});
         LinearLayout imports=card(root);text(imports,"Publicar archivos registrados",18,TEXT);
         choices=new Spinner(this);imports.addView(choices,new LinearLayout.LayoutParams(-1,dp(50)));
         add=button(imports,"Añadir registro",false,()->addApproved());
@@ -71,6 +79,7 @@ public final class PanelActivity extends Activity {
     private void controls(){
         boolean free=!busy&&!SubidaService.activo&&!RecepcionService.activo;
         privatePick.setEnabled(free);privateSend.setEnabled(free&&!privateUris.isEmpty());
+        reviewRefresh.setEnabled(free);reviewStart.setEnabled(free&&!receipts.isEmpty());reviewRead.setEnabled(free&&!receipts.isEmpty());
         refresh.setEnabled(!busy);add.setEnabled(free&&!approved.isEmpty());scan.setEnabled(free&&!approved.isEmpty());
         clear.setEnabled(free);rights.setEnabled(free);
         submit.setEnabled(free&&!hasPending()&&rights.isChecked()&&!selected.isEmpty());release.setVisibility(hasPending()&&!SubidaService.activo?View.VISIBLE:View.GONE);release.setEnabled(free);
@@ -115,6 +124,47 @@ public final class PanelActivity extends Activity {
         if(selected.size()>=20&&!selected.containsKey(a.id)){status.setText("Máximo 20 registros por solicitud.");return;}
         selected.put(a.id,a);renderSelection();}
     private void choose(){try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);startActivityForResult(i,PICK);}catch(ActivityNotFoundException e){status.setText("No hay selector de archivos.");}}
+    private void reviewFail(Exception e){runOnUiThread(()->{if(isDestroyed())return;setBusy(false);reviewState.setText(e.getMessage()==null?"Error de revisión":e.getMessage());});}
+    private RevisionApi.Receipt receipt(){Object o=reviewChoices.getSelectedItem();return o instanceof RevisionApi.Receipt?(RevisionApi.Receipt)o:null;}
+    private void loadReceipts(){
+        String t=credential();if(t.isEmpty()){reviewState.setText("Ingresa el token arriba para acceder a la recepción privada.");return;}
+        if(busy)return;setBusy(true);reviewState.setText("Cargando recepciones…");
+        executor.execute(()->{try{ArrayList<RevisionApi.Receipt> files=RevisionApi.list(t);runOnUiThread(()->{if(isDestroyed())return;receipts.clear();receipts.addAll(files);
+            ArrayAdapter<RevisionApi.Receipt> adapter=new ArrayAdapter<RevisionApi.Receipt>(this,android.R.layout.simple_spinner_dropdown_item,receipts){@Override public View getView(int p,View v,ViewGroup g){TextView x=(TextView)super.getView(p,v,g);x.setTextColor(TEXT);return x;}};
+            reviewChoices.setAdapter(adapter);reviewState.setText(receipts.isEmpty()?"No hay recepciones completas.":receipts.size()+" archivo(s) recibidos. Selecciona uno para revisar.");setBusy(false);
+        });}catch(Exception e){reviewFail(e);}});
+    }
+    private void startReview(){
+        final RevisionApi.Receipt r=receipt();final String t=credential();if(r==null||busy)return;
+        if(t.isEmpty()){reviewState.setText("Ingresa el token arriba.");return;}
+        setBusy(true);reviewState.setText("Solicitando revisión privada…");
+        executor.execute(()->{try{RevisionApi.dispatch(t,r);runOnUiThread(()->{if(isDestroyed())return;setBusy(false);reviewState.setText("Solicitud aceptada. GitHub revisa en segundo plano. Puedes cerrar el panel; vuelve a consultar el informe.");});}catch(Exception e){reviewFail(e);}});
+    }
+    private void readReview(){
+        final RevisionApi.Receipt r=receipt();final String t=credential();if(r==null||busy)return;
+        if(t.isEmpty()){reviewState.setText("Ingresa el token arriba.");return;}
+        setBusy(true);reviewState.setText("Consultando informe privado…");
+        executor.execute(()->{try{
+            JSONObject report=RevisionApi.report(t,r);if(report==null){runOnUiThread(()->{if(isDestroyed())return;setBusy(false);reviewState.setText("Informe aún no disponible. Inicia la revisión o consulta el historial.");});return;}
+            if(!"reviewed_metadata_only".equals(report.optString("status")))throw new IOException("Revisión sin completar: "+report.optString("message"));
+            ArrayList<RetroApi.Asset> registry=RetroApi.approved(t);JSONObject latest=RetroApi.catalog(t);JSONArray rows=report.getJSONArray("entries");
+            int pending=0,matched=0,publishedCount=0,skipped=0;Map<String,RetroApi.Asset> addable=new LinkedHashMap<>();StringBuilder details=new StringBuilder();
+            for(int i=0;i<rows.length();i++){
+                JSONObject x=rows.getJSONObject(i);String sha=x.optString("sha256"),kind=x.optString("kind"),label=x.optString("name")+" · "+x.optString("system_hint");long size=x.getLong("size");
+                if("skipped".equals(kind)){skipped++;label+=" · No analizado";}
+                else{
+                    RetroApi.Asset hit=null;
+                    for(RetroApi.Asset v:registry)if(v.size==size&&v.sha.equals(sha)){hit=v;break;}
+                    if(hit==null){pending++;label+=" · Sin registro autorizado";}
+                    else{matched++;if(RetroApi.published(hit,latest)){publishedCount++;label+=" · Ya publicado";}else{addable.put(hit.id,hit);label+=" · Autorizado";}}
+                }
+                if(i<200)details.append(label).append("\n");
+            }
+            final String summary=rows.length()+" elementos (incluye archivo original) · "+matched+" coincidencias · "+publishedCount+" ya publicados · "+pending+" sin registro · "+skipped+" no analizados.\n"+details+(rows.length()>200?"… informe completo disponible en GitHub.":"");
+            runOnUiThread(()->{if(isDestroyed())return;int added=0;for(RetroApi.Asset item:addable.values())if(selected.size()<20&&!selected.containsKey(item.id)){selected.put(item.id,item);added++;}
+                setBusy(false);renderSelection();reviewState.setText(summary+"\n"+added+" registro(s) preparado(s) para publicación. Los demás permanecen privados.");});
+        }catch(Exception e){reviewFail(e);}});
+    }
     private void choosePrivate(){try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,PICK_PRIVATE);}catch(ActivityNotFoundException e){privateState.setText("No hay selector de archivos.");}}
     private void receivePrivate(){
         String t=credential(),origin=evidence.getText().toString().trim();if(t.isEmpty()||origin.isEmpty()){privateState.setText("Ingresa token y origen/autorización del material.");return;}
