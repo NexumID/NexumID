@@ -1,0 +1,47 @@
+name: Retro - prueba de publicacion
+on:
+  push:
+    branches: [retro-publicacion-lab]
+    paths:
+      - '.github/workflows/retro-publicacion-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preparar archivo de diagnostico propio
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/retro-lab/original" "$RUNNER_TEMP/retro-lab/descarga"
+          cp app/src/main/assets/sbc-diagnostic.sfc "$RUNNER_TEMP/retro-lab/original/"
+          cd "$RUNNER_TEMP/retro-lab/original"
+          sha256sum sbc-diagnostic.sfc > SHA256SUMS
+          test -s sbc-diagnostic.sfc
+      - name: Subir y verificar un borrador temporal
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="retro-diagnostico-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          cleanup() {
+            if ! gh release delete "$tag" --yes; then
+              echo "::warning::No se pudo eliminar el borrador temporal $tag"
+            fi
+          }
+          cd "$RUNNER_TEMP/retro-lab"
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Prueba interna temporal Retro" --notes "Archivo de diagnostico propio; no es un catalogo de juegos."
+          trap cleanup EXIT
+          gh release upload "$tag" original/sbc-diagnostic.sfc original/SHA256SUMS
+          gh release view "$tag" --json isDraft,assets --jq '{isDraft, assets: [.assets[] | {name, size}]}'
+          gh release download "$tag" --dir descarga --pattern 'sbc-diagnostic.sfc' --pattern 'SHA256SUMS'
+          cd descarga
+          sha256sum -c ../original/SHA256SUMS
+          cmp sbc-diagnostic.sfc ../original/sbc-diagnostic.sfc
+          cmp SHA256SUMS ../original/SHA256SUMS
+          echo "SUBIDA Y DESCARGA VERIFICADAS: mismo archivo, mismo SHA-256"
