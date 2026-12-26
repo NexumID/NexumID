@@ -21,11 +21,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: android-actions/setup-android@v3
       - name: Install Android toolchain
         run: |
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.1.13356709"
-          sudo apt-get update
-          sudo apt-get install -y cmake swig
+          if ! command -v cmake >/dev/null || ! command -v swig >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y cmake swig
+          fi
       - name: Get and adapt the public upstream source
         run: |
           git clone --filter=blob:none --no-checkout https://github.com/ProtonVPN/android-app.git proton
