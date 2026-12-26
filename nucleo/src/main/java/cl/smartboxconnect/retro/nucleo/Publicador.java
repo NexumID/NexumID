@@ -10,6 +10,7 @@ public final class Publicador {
     static String API = "https://api.github.com", SUBIDAS = "https://uploads.github.com";
     private final String repo, token; private final String etiqueta = "juegos-v4";
     public static final String ARCHIVO = "catalogo.json", TITULAR = "Licencia escrita del titular";
+    public static final String PACK = "Licencia no indicada en el pack";
     public static final String[] LICENCIAS = {"Homebrew libre", "Obra propia", "Dominio público", TITULAR};
 
     public Publicador(String repo, String token) {
@@ -21,7 +22,7 @@ public final class Publicador {
     public static String impedimento(String archivo, String licencia, File rom) throws IOException {
         String b = Catalogo.sinExtension(archivo.toLowerCase(Locale.ROOT));
         if (ArcadeDb.esBios(b)) return "Las BIOS no se publican: cada usuario carga la suya";
-        if (!Arrays.asList(LICENCIAS).contains(licencia)) return "Elige la licencia del juego";
+        if (!PACK.equals(licencia) && !Arrays.asList(LICENCIAS).contains(licencia)) return "Elige la licencia del juego";
         ArcadeDb.Set a = archivo.toLowerCase(Locale.ROOT).endsWith(".zip") ? ArcadeDb.buscar(b) : null;
         if (a != null) return a.titulo() + " es un juego comercial de " + a.fabricante;
         if (!Catalogo.esSnes(archivo)) return "Archivo no compatible: usa SFC o SMC";

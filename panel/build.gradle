@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'cl.smartboxconnect.panel'; compileSdk 35
-    defaultConfig { applicationId 'cl.smartboxconnect.retropanel'; minSdk 24; targetSdk 35; versionCode 211; versionName '2.1.1' }
+    defaultConfig { applicationId 'cl.smartboxconnect.retropanel'; minSdk 24; targetSdk 35; versionCode 212; versionName '2.1.2' }
 }
 apply from: '../firma.gradle'
 dependencies {
