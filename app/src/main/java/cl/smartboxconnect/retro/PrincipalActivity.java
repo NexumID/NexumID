@@ -32,7 +32,7 @@ public final class PrincipalActivity extends Activity implements Interfaz.Anfitr
         tv = esTv(a.get("modo")); ui = new Interfaz(this, bib, a, tv); ui.version = nombreVersion(); ui.animar = ui.ajuste("animar", "Sí").equals("Sí"); orientar();
         vista = new Vista(this); caratulas = new Caratulador(bib, new Runnable() { @Override public void run() { vista.postInvalidate(); } }); caratulas.publica = ui.ajuste("caratulas", "Sí").equals("Sí");
         mandos = new Mandos(this, new Runnable() { @Override public void run() { ui.mandos = mandos.cantidad(); ui.armar(); vista.invalidate(); } }); ui.mandos = mandos.cantidad(); setContentView(vista); vista.requestFocus(); Equipo.inmersivo(getWindow());
-        if (System.currentTimeMillis() - prefs.getLong("catalogo", 0) > 6L * 3600000 || (!bib.tieneBios("neogeo") && bib.catalogo.biosNeoGeo != null)) catalogo(false);
+        if (System.currentTimeMillis() - prefs.getLong("catalogo", 0) > 15L * 60000) catalogo(false);
         ppal.postDelayed(new Runnable() { @Override public void run() { if (!isDestroyed()) version(false); } }, 1500);
     }
 
@@ -49,10 +49,11 @@ public final class PrincipalActivity extends Activity implements Interfaz.Anfitr
 
     // ---------- tareas ----------
     private interface Trabajo { String hacer() throws Exception; }
-    private void trabajar(String texto, final Trabajo t) {
+    private void trabajar(String texto, final Trabajo t) { trabajar(texto, t, null); }
+    private void trabajar(String texto, final Trabajo t, final Runnable listo) {
         if (trabajando) { avisar("Espera a que termine la tarea actual"); return; } trabajando = true; cancelar = false; ui.ocupado = texto; vista.invalidate();
-        tareas.execute(new Runnable() { @Override public void run() { String r; try { r = t.hacer(); } catch (Exception e) { r = e instanceof java.net.UnknownHostException || e instanceof java.net.SocketTimeoutException || e instanceof java.net.ConnectException ? "Sin conexión a internet" : e.getMessage() == null ? "No se pudo completar" : e.getMessage(); } final String m = r;
-            ppal.post(new Runnable() { @Override public void run() { trabajando = false; if (isDestroyed()) return; ui.ocupado = ""; ui.progreso("", "", 0); bib.refrescar(); caratulas.reiniciar(); ui.cambioBiblioteca(); if (m != null) avisar(m); vista.invalidate(); } }); } });
+        tareas.execute(new Runnable() { @Override public void run() { String r; boolean exito = false; try { r = t.hacer(); exito = true; } catch (Exception e) { r = e instanceof java.net.UnknownHostException || e instanceof java.net.SocketTimeoutException || e instanceof java.net.ConnectException ? "Sin conexión a internet" : e.getMessage() == null ? "No se pudo completar" : e.getMessage(); } final String m = r; final boolean ok = exito;
+            ppal.post(new Runnable() { @Override public void run() { trabajando = false; if (isDestroyed()) return; ui.ocupado = ""; ui.progreso("", "", 0); bib.refrescar(); caratulas.reiniciar(); ui.cambioBiblioteca(); if (m != null) avisar(m); vista.invalidate(); if (ok && !cancelar && listo != null && alFrente) listo.run(); } }); } });
     }
     private void avisar(String t) { ui.avisar(t, System.currentTimeMillis()); vista.invalidate(); vista.postInvalidateDelayed(4300); }
     private void estado(final String t) { ppal.post(new Runnable() { @Override public void run() { if (trabajando) { ui.ocupado = t; vista.invalidate(); } } }); }
@@ -61,11 +62,25 @@ public final class PrincipalActivity extends Activity implements Interfaz.Anfitr
         if (trabajando) return;
         trabajar(visible ? "Actualizando catálogo…" : "", new Trabajo() { @Override public String hacer() throws Exception {
             try { bib.usarCatalogo(new String(Red.bytes(CATALOGO, 8 << 20), StandardCharsets.UTF_8), BASE); prefs.edit().putLong("catalogo", System.currentTimeMillis()).apply(); } catch (FileNotFoundException e) { return visible ? "Todavía no hay catálogo publicado" : null; } catch (IllegalArgumentException e) { return visible ? "El catálogo tiene un error: " + e.getMessage() : null; } catch (IOException e) { if (visible) throw e; return null; }
-            if (!bib.tieneBios("neogeo") && bib.catalogo.biosNeoGeo != null) try { bib.sincronizarBiosNeoGeo(avance(null)); } catch (IOException e) { if (visible) return "Catálogo actualizado; BIOS: " + e.getMessage(); }
             Catalogo c = bib.catalogo; int n = c.juegos.size() + c.packs.size(); return !visible ? null : (n == 1 ? "1 publicación" : n + " publicaciones") + (c.sinLicencia > 0 ? " · " + c.sinLicencia + " sin licencia" : "") + (c.noValidos > 0 ? " · " + c.noValidos + " no válidas" : ""); } });
     }
     @Override public void descargar(final Juego j) {
-        trabajar("", new Trabajo() { @Override public String hacer() throws Exception { File f = bib.destino(j); Red.archivo(j.url, f, j.bytes, j.sha256, avance(j.id)); if (j.sistema == Sistema.NEOGEO && !bib.tieneBios("neogeo") && bib.catalogo.biosNeoGeo != null) try { bib.sincronizarBiosNeoGeo(avance(null)); } catch (IOException e) { return j.titulo + " descargado; BIOS: " + e.getMessage(); } return j.titulo + " está listo"; } }); ui.progreso(trabajando ? j.id : "", "Conectando…", 0); ui.armar(); vista.invalidate();
+        prepararYJugar(j, bib.partida(j).isFile());
+    }
+    /** Seleccionar Jugar prepara únicamente el archivo elegido y los requisitos de ese juego. */
+    private void prepararYJugar(final Juego j, final boolean continuar) {
+        if (trabajando) { avisar("Espera a que termine la tarea actual"); return; }
+        trabajar("Preparando " + j.titulo + "…", new Trabajo() { @Override public String hacer() throws Exception {
+            if (j.sistema == Sistema.NEOGEO && !bib.tieneBios("neogeo") && bib.catalogo.biosNeoGeo == null) {
+                try { bib.usarCatalogo(new String(Red.bytes(CATALOGO, 8 << 20), StandardCharsets.UTF_8), BASE); } catch (IOException e) { throw new IOException("No se pudo comprobar la BIOS de Neo Geo. Intenta nuevamente."); }
+            }
+            bib.prepararJuego(j, avance(j.id), avance(null));
+            return null;
+        } }, new Runnable() { @Override public void run() {
+            for (Juego actual : bib.todos()) if (actual.id.equals(j.id) && actual.instalado()) { jugar(actual, continuar); return; }
+            avisar("El juego no está listo. Intenta nuevamente.");
+        }});
+        ui.progreso(j.id, "Preparando…", 0); ui.armar(); vista.invalidate();
     }
     private Red.Avance avance(final String id) {
         return new Red.Avance() { private long antes; @Override public boolean paso(final long h, final long t) {
@@ -134,6 +149,7 @@ public final class PrincipalActivity extends Activity implements Interfaz.Anfitr
 
     // ---------- resto ----------
     @Override public void jugar(Juego j, boolean continuar) {
+        if (!j.instalado() || !j.archivo.isFile() || bib.biosFaltante(j) != null) { prepararYJugar(j, continuar); return; }
         if (trabajando && !ui.ocupado.isEmpty()) { avisar("Espera a que termine la tarea actual"); return; } bib.jugado(j, System.currentTimeMillis()); String t = ui.ajuste("tactil", "Media"), m = prefs.getString("mapa", ""); int[] mapa = null; if (!m.isEmpty()) { String[] p = m.split(","); mapa = new int[p.length]; for (int i = 0; i < p.length; i++) mapa[i] = Integer.parseInt(p[i]); }
         startActivityForResult(new Intent(this, JuegoActivity.class).putExtra("id", j.id).putExtra("titulo", j.titulo).putExtra("sistema", j.sistema.id).putExtra("ruta", j.archivo.getPath()).putExtra("partida", bib.partida(j).getPath()).putExtra("continuar", continuar).putExtra("tv", tv).putExtra("imagen", ui.ajuste("imagen", "Original")).putExtra("lineas", ui.ajuste("lineas", "No")).putExtra("vibrar", ui.ajuste("vibrar", "Sí").equals("Sí")).putExtra("opacidad", t.equals("Baja") ? .8f : t.equals("Alta") ? .3f : .55f).putExtra("velocidad", ui.ajuste("velocidad", "No").equals("Sí")).putExtra("mapa", mapa), JUGAR);
     }
