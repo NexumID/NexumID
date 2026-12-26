@@ -42,6 +42,12 @@ public class Pruebas {
         { String h = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", u1 = "https://raw.githubusercontent.com/NexumID/NexumID/x/a.apk"; String f1 = "{\"versionCode\":421,\"version\":\"4.2.1\",\"url\":\"%s\",\"sha256\":\"%s\"}";
           ok(Actualizacion.leer(String.format(f1, u1, h), 420).version.equals("4.2.1"), "detecta versión nueva"); ok(Actualizacion.leer(String.format(f1, u1, h), 421) == null, "misma versión no avisa"); ok(Actualizacion.leer(String.format(f1, u1, h), 500) == null, "nunca baja de versión");
           for (String[] mala : new String[][]{{"https://otro.cl/a.apk", h}, {"http://github.com/a.apk", h}, {u1, ""}}) try { Actualizacion.leer(String.format(f1, mala[0], mala[1]), 1); ok(false, "aceptó aviso malo"); } catch (IllegalArgumentException e) { ok(true, ""); } }
+        { Juego local = new Juego(); local.sistema = Sistema.SNES; local.archivo = new File("app/src/main/assets/sbc-diagnostic.sfc");
+          b.prepararJuego(local, null, null); ok(local.archivo.isFile(), "juego instalado se prepara sin red");
+          Juego neoSinBios = new Juego(); neoSinBios.sistema = Sistema.NEOGEO;
+          try { b.prepararJuego(neoSinBios, null, null); ok(false, "BIOS ausente no rechazada"); } catch (IOException e) { ok(e.getMessage().contains("BIOS"), "BIOS no publicada se informa sin pedir archivo al cliente"); }
+          Juego sinDatos = new Juego(); sinDatos.sistema = Sistema.SNES;
+          try { b.prepararJuego(sinDatos, null, null); ok(false, "archivo sin datos de integridad"); } catch (IOException e) { ok(e.getMessage().contains("verificados"), "exige datos verificados antes de descargar"); } }
         Red2.probar();
         // --- navegación
         for (String s : "mslug2 mslug3 mslugx kof2002 garou samsho2 sf2ce ffight knights captcomm punisher mercs wjammers pulstar blazstar magdrop3 lastblad shocktro turfmast neobombe unsquad strider ghouls willow".split(" ")) Files.write(new File(b.arcade, s + ".zip").toPath(), z);
@@ -50,7 +56,7 @@ public class Pruebas {
         for (int i = 0; i < 5; i++) u.tecla(Tecla.ARRIBA); ok(u.seccion == Interfaz.Seccion.INICIO, "sube a inicio"); u.tecla(Tecla.ABAJO); u.tecla(Tecla.DER); ok(u.foco.startsWith("j:"), "entra a la lista " + u.foco);
         Set<String> vistos = new HashSet<>(); for (int f = 0; f < 6; f++) { for (int i = 0; i < 9; i++) { vistos.add(u.foco); u.tecla(Tecla.DER); } vistos.add(u.foco); for (int i = 0; i < 9; i++) { if (u.foco.startsWith("s:")) break; u.tecla(Tecla.IZQ); } ok(u.foco.startsWith("s:"), "vuelve al menú"); u.tecla(Tecla.DER); u.tecla(Tecla.ABAJO); vistos.add(u.foco); }
         long neo = b.de(Sistema.NEOGEO).size(); vistos.removeIf(v -> !v.startsWith("j:")); ok(vistos.size() == neo, "con control se llega a todos: " + vistos.size() + "/" + neo);
-        u.tecla(Tecla.OK); ok(u.hoja != null, "abre hoja"); u.tecla(Tecla.OK); ok(ult.equals("importar"), "sin BIOS pide cargarla: " + ult); u.tecla(Tecla.ATRAS); ok(u.hoja == null && u.foco.startsWith("j:"), "vuelve al juego");
+        u.tecla(Tecla.OK); ok(u.hoja != null, "abre hoja"); u.tecla(Tecla.OK); ok(ult.startsWith("jugar arcade/"), "sin BIOS solicita preparar juego automáticamente: " + ult); u.tecla(Tecla.ATRAS); ok(u.hoja == null && u.foco.startsWith("j:"), "vuelve al juego");
         Files.write(new File(b.arcade, "neogeo.zip").toPath(), z); u.tecla(Tecla.OK); u.tecla(Tecla.OK); ok(ult.startsWith("jugar arcade/"), "juega: " + ult); u.tecla(Tecla.ATRAS); u.tecla(Tecla.ATRAS); u.tecla(Tecla.ATRAS); ok(!u.tecla(Tecla.ATRAS), "atrás en inicio sale");
         u.mandos = 1; // mapeo
         { int antes = b.todos().size(); Interfaz x = new Interfaz(anf, b, new HashMap<>(), true); x.medida(960, 540); x.buscar("willow"); Juego w = b.buscar("willow").get(0); x.tecla(Tecla.DER); x.foco = "j:b" + w.id; x.tecla(Tecla.OK); ok(x.hoja == w, "abre willow"); x.foco = "h2"; x.tecla(Tecla.OK); ok(w.archivo.isFile(), "el primer toque no borra"); x.tecla(Tecla.OK); ok(b.todos().size() == antes - 1, "el segundo borra"); }
