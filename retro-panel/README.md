@@ -18,3 +18,8 @@ Límites: 512 MiB por lote, 64 MiB por ROM arcade y 16 MiB por ROM SNES, 1000 en
 El esquema observado es {version, games:[{name,system,rom,size,sha256,license}]}; se conserva version y cualquier campo existente. El catálogo original no se altera al instalar el panel.
 
 Validación local: ZIP almacenado, DEFLATE, ZIP anidado de Arcade, ZIP inválido, rechazo por límite y detección de duplicados. Prueba real de autenticación y subida queda pendiente, requiere token del propietario y un archivo de prueba autorizado.
+
+## BIOS Neo Geo
+La versión 4.2.2 admite la propiedad opcional `bios.neogeo` del catálogo (url, size, sha256 y license). El modo automático identifica neogeo.zip, comprueba tamaño y CRC declarados requeridos por el motor y publica la BIOS separada del listado de juegos. La APK verifica hash, tamaño e integridad antes de instalarla; conserva BIOS local existente. Se requiere una copia cuya distribución pública esté autorizada: el panel no incluye el firmware ni descarga copias de terceros.
+
+El panel también admite .fig y .swc con cabecera SNES válida (publica con extensión .smc). No incorpora emuladores nuevos; los sistemas ajenos a SNES y al motor Arcade no pueden ejecutarse.
