@@ -18,13 +18,13 @@ import java.util.concurrent.*;
 import java.util.zip.*;
 
 public final class PanelActivity extends Activity {
-    private static final int PICK=11, BG=0xFF0B111B, CARD=0xFF151E2C, BLUE=0xFF90D0FB, TEXT=0xFFEBF1FA, MUTED=0xFF9DAEC2;
+    private static final int PICK=11, PICK_PRIVATE=12, BG=0xFF0B111B, CARD=0xFF151E2C, BLUE=0xFF90D0FB, TEXT=0xFFEBF1FA, MUTED=0xFF9DAEC2;
     private static final long MAX=512L*1024*1024, GAME_MAX=64L*1024*1024;
     private final ExecutorService executor=Executors.newSingleThreadExecutor();
     private final ArrayList<RetroApi.Asset> approved=new ArrayList<>();
     private final LinkedHashMap<String,RetroApi.Asset> selected=new LinkedHashMap<>();
     private JSONObject catalog=new JSONObject();private EditText token;private Spinner choices;private CheckBox rights;
-    private TextView status, selection, list, totals;private Button add, scan, submit, refresh, clear, release;private boolean busy;private SharedPreferences prefs;
+    private TextView status, selection, list, totals;private Button add, scan, submit, refresh, clear, release;private Button privatePick,privateSend;private EditText evidence;private TextView privateState,privateSelection;private final ArrayList<String> privateUris=new ArrayList<>(),privateNames=new ArrayList<>();private boolean busy;private SharedPreferences prefs;
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private GradientDrawable bg(int color){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(10));return d;}
     private TextView text(LinearLayout p,String value,int size,int color){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);t.setPadding(0,dp(6),0,dp(6));p.addView(t,new LinearLayout.LayoutParams(-1,-2));return t;}
@@ -35,12 +35,20 @@ public final class PanelActivity extends Activity {
         getSharedPreferences("panel",MODE_PRIVATE).edit().remove("token").apply();
         ScrollView sc=new ScrollView(this);sc.setFillViewport(true);sc.setBackgroundColor(BG);sc.setFitsSystemWindows(true);
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(16),dp(18),dp(16),dp(28));sc.addView(root);setContentView(sc);
-        text(root,"SMART BOX RETRO",25,TEXT);text(root,"Panel de administración · v5.0",14,BLUE);
+        text(root,"SMART BOX RETRO",25,TEXT);text(root,"Panel de administración · v5.1",14,BLUE);
         LinearLayout login=card(root);text(login,"NexumID/retro-juegos",19,TEXT);
-        text(login,"Token GitHub · Contents: lectura y escritura. No se guarda en el dispositivo.",14,MUTED);
+        text(login,"Token GitHub · Contents lectura/escritura en ambos repositorios. No se guarda.",14,MUTED);
         token=new EditText(this);token.setSingleLine(true);token.setTextColor(TEXT);token.setHintTextColor(MUTED);token.setHint("Token de acceso");
         token.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);token.setSaveEnabled(false);if(Build.VERSION.SDK_INT>=26)token.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         login.addView(token,new LinearLayout.LayoutParams(-1,-2));refresh=button(login,"Conectar / actualizar",true,()->refreshCatalog());totals=text(login,"Catálogo sin cargar",14,MUTED);
+        LinearLayout privateCard=card(root);text(privateCard,"Recepción privada",19,TEXT);
+        text(privateCard,"Recibe ROMs o ZIP propios o autorizados sin registro previo. No se publican ni aparecen en la APK de jugadores. Máximo 512 MiB por lote.",13,MUTED);
+        privatePick=button(privateCard,"Elegir ROMs / ZIP",false,()->choosePrivate());
+        privateSelection=text(privateCard,"Sin archivos",14,TEXT);
+        evidence=new EditText(this);evidence.setTextColor(TEXT);evidence.setHintTextColor(MUTED);evidence.setHint("Origen y autorización del material");evidence.setSaveEnabled(false);privateCard.addView(evidence);
+        privateSend=button(privateCard,"Enviar a recepción privada",true,()->receivePrivate());
+        privateState=text(privateCard,getSharedPreferences(RecepcionService.PREF,MODE_PRIVATE).getString(RecepcionService.STATE,"Sin recepciones"),14,BLUE);
+        button(privateCard,"Ver recepción privada en GitHub",false,()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/NexumID/retro-recepcion-privada")));}catch(ActivityNotFoundException e){privateState.setText("No hay navegador disponible.");}});
         LinearLayout imports=card(root);text(imports,"Publicar archivos registrados",18,TEXT);
         choices=new Spinner(this);imports.addView(choices,new LinearLayout.LayoutParams(-1,dp(50)));
         add=button(imports,"Añadir registro",false,()->addApproved());
@@ -61,7 +69,8 @@ public final class PanelActivity extends Activity {
     private String credential(){return token.getText().toString().trim();}
     private boolean hasPending(){return prefs.contains(SubidaService.KEY_IDS);}
     private void controls(){
-        boolean free=!busy&&!SubidaService.activo;
+        boolean free=!busy&&!SubidaService.activo&&!RecepcionService.activo;
+        privatePick.setEnabled(free);privateSend.setEnabled(free&&!privateUris.isEmpty());
         refresh.setEnabled(!busy);add.setEnabled(free&&!approved.isEmpty());scan.setEnabled(free&&!approved.isEmpty());
         clear.setEnabled(free);rights.setEnabled(free);
         submit.setEnabled(free&&!hasPending()&&rights.isChecked()&&!selected.isEmpty());release.setVisibility(hasPending()&&!SubidaService.activo?View.VISIBLE:View.GONE);release.setEnabled(free);
@@ -106,8 +115,21 @@ public final class PanelActivity extends Activity {
         if(selected.size()>=20&&!selected.containsKey(a.id)){status.setText("Máximo 20 registros por solicitud.");return;}
         selected.put(a.id,a);renderSelection();}
     private void choose(){try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);startActivityForResult(i,PICK);}catch(ActivityNotFoundException e){status.setText("No hay selector de archivos.");}}
+    private void choosePrivate(){try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,PICK_PRIVATE);}catch(ActivityNotFoundException e){privateState.setText("No hay selector de archivos.");}}
+    private void receivePrivate(){
+        String t=credential(),origin=evidence.getText().toString().trim();if(t.isEmpty()||origin.isEmpty()){privateState.setText("Ingresa token y origen/autorización del material.");return;}
+        if(privateUris.isEmpty()||RecepcionService.activo||SubidaService.activo)return;
+        new AlertDialog.Builder(this).setTitle("Recepción privada").setMessage("Se enviarán "+privateUris.size()+" archivo(s) a NexumID/retro-recepcion-privada. No se publicarán. Confirma que son propios o tienes autorización para almacenarlos.").setNegativeButton("Cancelar",null).setPositiveButton("Enviar",(d,w)->{
+            try{if(RecepcionService.iniciar(this,t,new ArrayList<>(privateUris),new ArrayList<>(privateNames),origin)){privateState.setText("Preparando recepción…");token.setText("");controls();}}
+            catch(Exception e){privateState.setText("No se pudo iniciar la recepción.");controls();}
+        }).show();
+    }
     @Override protected void onActivityResult(int code,int result,Intent d){
-        super.onActivityResult(code,result,d);if(code!=PICK||result!=RESULT_OK||d==null||busy)return;
+        super.onActivityResult(code,result,d);if(code==PICK_PRIVATE&&result==RESULT_OK&&d!=null){
+            privateUris.clear();privateNames.clear();ArrayList<Uri> picked=new ArrayList<>();if(d.getClipData()!=null)for(int i=0;i<d.getClipData().getItemCount();i++)picked.add(d.getClipData().getItemAt(i).getUri());else if(d.getData()!=null)picked.add(d.getData());
+            if(picked.size()>100){privateState.setText("Máximo 100 archivos por lote.");privateSelection.setText("Sin selección");controls();return;}
+            for(Uri u:picked){try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}privateUris.add(u.toString());privateNames.add(fileName(u));}privateSelection.setText(privateNames.size()+" archivo(s): "+privateNames.toString());controls();return;}
+        if(code!=PICK||result!=RESULT_OK||d==null||busy)return;
         ArrayList<Uri> uris=new ArrayList<>();if(d.getClipData()!=null)for(int i=0;i<d.getClipData().getItemCount();i++)uris.add(d.getClipData().getItemAt(i).getUri());else if(d.getData()!=null)uris.add(d.getData());
         if(uris.size()>100){status.setText("Máximo 100 archivos por análisis.");return;}
         ArrayList<RetroApi.Asset> registry=new ArrayList<>(approved);setBusy(true);status.setText("Analizando archivos localmente…");
@@ -146,7 +168,7 @@ public final class PanelActivity extends Activity {
         }).show();
     }
     private void fail(Exception e){runOnUiThread(()->{if(isDestroyed())return;setBusy(false);status.setText(e.getMessage()==null?"No se pudo completar":e.getMessage());});}
-    @Override protected void onResume(){super.onResume();SubidaService.oyente=()->runOnUiThread(()->{if(!isDestroyed()){status.setText(prefs.getString(SubidaService.KEY_STATE,""));controls();if(!SubidaService.activo&&!busy)refreshCatalog();}});if(status!=null){if(hasPending()||SubidaService.activo)status.setText(prefs.getString(SubidaService.KEY_STATE,"Solicitud pendiente"));controls();if(!busy&&!SubidaService.activo)refreshCatalog();}}
-    @Override protected void onPause(){SubidaService.oyente=null;super.onPause();}
+    @Override protected void onResume(){super.onResume();RecepcionService.oyente=()->runOnUiThread(()->{if(!isDestroyed()&&privateState!=null){privateState.setText(getSharedPreferences(RecepcionService.PREF,MODE_PRIVATE).getString(RecepcionService.STATE,"Sin recepciones"));controls();}});if(privateState!=null)privateState.setText(getSharedPreferences(RecepcionService.PREF,MODE_PRIVATE).getString(RecepcionService.STATE,"Sin recepciones"));SubidaService.oyente=()->runOnUiThread(()->{if(!isDestroyed()){status.setText(prefs.getString(SubidaService.KEY_STATE,""));controls();if(!SubidaService.activo&&!busy)refreshCatalog();}});if(status!=null){if(hasPending()||SubidaService.activo)status.setText(prefs.getString(SubidaService.KEY_STATE,"Solicitud pendiente"));controls();if(!busy&&!SubidaService.activo)refreshCatalog();}}
+    @Override protected void onPause(){SubidaService.oyente=null;RecepcionService.oyente=null;super.onPause();}
     @Override protected void onDestroy(){executor.shutdownNow();super.onDestroy();}
 }
