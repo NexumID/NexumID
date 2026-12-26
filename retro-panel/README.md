@@ -11,9 +11,9 @@ Entrar al panel por HTTPS. Crear un token fine-grained de GitHub limitado al rep
 4. Publicar: se crea release borrador, se suben archivos individuales, se publica release y se agrega al catálogo con el SHA vigente. Una falla previa al cambio del catálogo intenta retirar el release. Una respuesta incierta del commit conserva el release para evitar romper enlaces ya escritos.
 5. Quitar: retira la entrada del catálogo sin borrar activos, releases ni datos del usuario.
 
-Los ZIP individuales de Neo Geo/Arcade mantienen nombres internos y estructura. Para estos sistemas seleccionar archivos ZIP individuales o un ZIP exterior que los contenga. No se proporcionan BIOS, ROMs ni licencias. Las claves no SNES son propuestas y requieren compatibilidad confirmada en la APK antes de utilizarlas con usuarios reales.
+Los ZIP individuales de Neo Geo/Arcade mantienen nombres internos y estructura. Para estos sistemas seleccionar archivos ZIP individuales o un ZIP exterior que los contenga. No se proporcionan BIOS, ROMs ni licencias. La rama smart-box-retro-4 confirma las tres claves SNES / neogeo / arcade y el catálogo remoto. La lista de ROMsets proviene de arcade.tsv del motor. Se comprueba el nombre del set, pero no el contenido completo ni la compatibilidad exacta de cada ROM.
 
-Límites: 512 MiB por lote, 64 MiB por ROM, 1000 entradas por ZIP. No soporta ZIP64, cifrado ni múltiples volúmenes. Se requiere navegador moderno con DecompressionStream('deflate-raw').
+Límites: 512 MiB por lote, 64 MiB por ROM arcade y 16 MiB por ROM SNES, 1000 entradas por ZIP. No soporta ZIP64, cifrado ni múltiples volúmenes. Se requiere navegador moderno con DecompressionStream('deflate-raw').
 
 El esquema observado es {version, games:[{name,system,rom,size,sha256,license}]}; se conserva version y cualquier campo existente. El catálogo original no se altera al instalar el panel.
 
