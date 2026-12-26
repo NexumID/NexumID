@@ -1,5 +1,5 @@
 """Prepara de verdad un Android emulado desde BoxiHub: el mismo equipo hace de teléfono y de caja."""
-import json, os, re, subprocess, sys, time, urllib.request
+import html, json, os, re, subprocess, sys, time, urllib.request
 import websocket
 
 APK, PAQ = sys.argv[1], 'cl.nexumid.boxihub'
@@ -106,23 +106,43 @@ elegida = next(a for a in apps if a and a != PAQ)
 js(f"document.querySelector('[data-q=\"{elegida}\"]').click();document.getElementById('xt').value='adb shell settings put global sbc_prueba 7'")
 time.sleep(1); foto('1-lista')
 js("document.getElementById('pp').click()")
+
+
+def guardado():
+    """El avance lo guarda el servicio: se lee sin abrir la app."""
+    x = sh(f'run-as {PAQ} cat shared_prefs/boxihub.xml')
+    m = re.search(r'name="a\.caja">([^<]*)<', x)
+    return json.loads(html.unescape(m[1])) if m and m[1] else None
+
+
+for _ in range(20):
+    if guardado():
+        break
+    time.sleep(.3)
+print('Cerrar BoxiHub y apagar la pantalla')
+tarea = re.search(r'#(\d+)[^\n]*' + re.escape(PAQ), sh('dumpsys activity recents'))
+print('  ', sh(f'am stack remove {tarea[1]}') if tarea else 'sin tarea')
+sh('input keyevent 223'); time.sleep(1.5)
+bien(not re.search(r'webview_devtools_remote', sh('cat /proc/net/unix')) or PAQ not in sh('dumpsys activity activities | grep Hist'), 'BoxiHub ya no está en pantalla')
+bien('CajaService' in sh(f'dumpsys activity services {PAQ}'), 'el servicio sigue trabajando')
+avisos = lambda: sh('dumpsys notification --noredact | grep -E "android.(title|text)="')
+bien('Preparando una caja' in avisos(), 'la notificación muestra el avance')
 visto, hora, fin = '', '', time.time() + 240
 while time.time() < fin:
-    try:
-        visto = js("document.getElementById('v').innerText", 0 if 'Reiniciando' in visto else 3) or visto
-    except Exception:
-        break  # la caja (y con ella BoxiHub) se está reiniciando
-    if 'Intentar otra vez' in visto:
-        break
+    g = guardado()
+    if g:
+        visto = ' | '.join(f"{x['t']}: {x['e']}" for x in g['p']) + ' ' + g['error']
+        if g['error']:
+            break
     if 'Guardando' in visto and not hora:
         hora = sh('getprop persist.sys.timezone')
-    if 'Reiniciando' not in visto and int(time.time()) % 4 == 0:
-        foto('2-avance')
-    time.sleep(.3)
-print('  ' + visto.replace('\n', ' | '))
-bien('Reiniciando' in visto, 'llega hasta el reinicio')
-bien('Falló' not in visto, 'ningún paso falla')
-time.sleep(10)
+    if 'Reiniciando' in visto:
+        break
+    time.sleep(.5)
+print('  ' + visto)
+bien('Reiniciando' in visto, 'llega hasta el reinicio con BoxiHub cerrado')
+bien(': mal' not in visto and ': aviso' not in visto, 'ningún paso falla')
+time.sleep(15)
 adb('wait-for-device', seg=180)
 for _ in range(90):
     if sh('getprop sys.boot_completed') == '1':
@@ -152,6 +172,9 @@ sh('input keyevent 224; wm dismiss-keyguard')
 sh(f'am start -W -n {PAQ}/.Principal')
 ws = pagina(); time.sleep(3)
 js("document.querySelector('[data-ab=preparar]').click()")
+time.sleep(1); foto('5-retoma')
+bien('No terminó' in js("document.getElementById('v').innerText") and js("!!document.getElementById('r1')"), 'recuerda el trabajo cortado y deja repetir')
+js("document.getElementById('r2').click()")
 js("document.getElementById('ip').value='127.0.0.1';document.querySelector('#fi button').click()")
 for _ in range(30):
     if js("!!document.getElementById('vu')"):

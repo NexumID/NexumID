@@ -38,7 +38,6 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URLEncoder;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -53,6 +52,8 @@ public class Principal extends Activity {
     final ExecutorService hilos = Executors.newFixedThreadPool(6);
     WebView web;
     Datos datos;
+    Cajas cajas;
+    String irA;
     TextToSpeech habla;
     boolean hablaLista, paginaLista;
     volatile boolean subiendo;
@@ -63,6 +64,8 @@ public class Principal extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         datos = new Datos(this);
+        cajas = new Cajas(this, datos, () -> js("_permiso()"));
+        CajaService.pantalla = this;
         pendiente = new File(getCacheDir(), "subida.apk");
         boolean pruebas = depurable();
         WebView.setWebContentsDebuggingEnabled(pruebas);
@@ -92,6 +95,7 @@ public class Principal extends Activity {
             }
             @Override public void onPageFinished(WebView v, String u) {
                 paginaLista = true;
+                if (irA != null) { js("verCajas()"); irA = null; }
                 if (compartido != null) { leerApk(compartido); compartido = null; }
             }
         });
@@ -113,6 +117,7 @@ public class Principal extends Activity {
     }
 
     void recibir(Intent i) {
+        if (i != null && "preparar".equals(i.getStringExtra("ir"))) { if (paginaLista) js("verCajas()"); else irA = "preparar"; }
         if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return;
         Uri u = i.getParcelableExtra(Intent.EXTRA_STREAM);
         // Solo content://: un file:// ajeno podría apuntar a archivos internos de BoxiHub
@@ -131,6 +136,7 @@ public class Principal extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (CajaService.pantalla == this) CajaService.pantalla = null;
         if (habla != null) habla.shutdown();
         if (subiendo) SubidaService.fin(this, false, "Se cerró BoxiHub antes de terminar");
         hilos.shutdownNow();
@@ -399,7 +405,7 @@ public class Principal extends Activity {
             en(id, () -> {
                 List<String> red = Preparador.red();
                 if (red.isEmpty()) throw new Exception("Conecta este teléfono al mismo Wi-Fi de la caja.");
-                Adb.Llave k = llaveAdb();
+                Adb.Llave k = cajas.llave();
                 JSONArray r = new JSONArray();
                 for (String ip : Preparador.buscar(red, 5555)) {
                     JSONObject o = new JSONObject().put("ip", ip);
@@ -414,75 +420,34 @@ public class Principal extends Activity {
 
         @JavascriptInterface public void verCaja(String id, String ip) {
             en(id, () -> {
-                try (Adb a = conectar(ip)) {
+                try (Adb a = cajas.conectar(ip)) {
                     Preparador.Caja c = Preparador.leer(a);
                     if (c.sdk < 24) throw new Exception("Esta caja tiene Android " + c.android + ". Se necesita Android 7 o superior.");
                     JSONArray l = new JSONArray();
                     for (Map.Entry<String, Boolean> x : c.apps.entrySet()) l.put(new JSONObject().put("p", x.getKey()).put("f", x.getValue()));
                     responde(id, 200, new JSONObject().put("ip", ip).put("modelo", c.modelo).put("android", c.android).put("apps", l).put("inicios", new JSONArray(c.inicios)).put("dudosas", new JSONArray(c.dudosas)).put("preparada", c.preparada).toString());
-                } catch (java.io.IOException e) { throw new Exception(falla(e)); }
+                } catch (java.io.IOException e) { throw new Exception(Cajas.falla(e)); }
             });
         }
 
         @JavascriptInterface public void deshacerCaja(String id, String ip) {
             en(id, () -> {
-                try (Adb a = conectar(ip)) { Preparador.deshacer(a); responde(id, 200, "true"); }
-                catch (java.io.IOException e) { throw new Exception(falla(e)); }
+                try (Adb a = cajas.conectar(ip)) { Preparador.deshacer(a); responde(id, 200, "true"); }
+                catch (java.io.IOException e) { throw new Exception(Cajas.falla(e)); }
             });
         }
 
-        /** Responde "cerrado", "abierto" o "duda" después de reiniciar la caja. */
-        @JavascriptInterface public void cerrarAdb(String id, String ip) {
-            en(id, () -> {
-                try (Adb a = conectar(ip)) { Preparador.cerrarAdb(a); }
-                catch (java.io.IOException e) { throw new Exception(falla(e)); }
-                Thread.sleep(25000);
-                int cerrado = 0;
-                String r = "duda";
-                // Al encender rechaza un rato aunque después abra: tiene que rechazar 40 segundos seguidos
-                for (int i = 0; i < 40 && cerrado < 8; i++) {
-                    try (java.net.Socket s = new java.net.Socket()) { s.connect(new java.net.InetSocketAddress(ip, 5555), 3000); r = "abierto"; break; }
-                    catch (java.net.ConnectException e) { cerrado = String.valueOf(e.getMessage()).contains("ECONNREFUSED") ? cerrado + 1 : 0; }
-                    catch (java.io.IOException e) { cerrado = 0; }
-                    Thread.sleep(5000);
-                }
-                responde(id, 200, JSONObject.quote(cerrado >= 8 ? "cerrado" : r));
+        /* El trabajo lo hace CajaService en segundo plano; aquí solo se pide y se mira */
+        @JavascriptInterface public String trabajo() { return CajaService.estado(Principal.this); }
+        @JavascriptInterface public void olvidarCaja() { CajaService.olvidar(Principal.this); }
+        @JavascriptInterface public String preparar(String ip, String modelo, String json) {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 8);
             });
+            return CajaService.partir(Principal.this, ip, modelo, json);
         }
-
-        @JavascriptInterface public void preparar(String id, String ip, String json) {
-            if (preparando) { responde(id, 409, msj("Ya hay una caja preparándose.")); return; }
-            preparando = true;
-            pantalla(true);
-            en(id, () -> {
-                try {
-                    JSONObject d = new JSONObject(json);
-                    Preparador.Pedido p = new Preparador.Pedido();
-                    JSONArray l = d.getJSONArray("borrar");
-                    for (int i = 0; i < l.length(); i++) p.borrar.add(l.getString(i));
-                    p.extras.addAll(Preparador.comandos(d.getString("extras")));
-                    p.permisos = d.getBoolean("permisos");
-                    // Se bajan antes de tocar la caja: sin internet no queda nada a medias
-                    paso("bajar", "Bajando lo último de tu tienda", "va", "");
-                    p.launcher = bajarDeTienda(Preparador.LAUNCHER);
-                    p.tienda = bajarDeTienda(Preparador.TIENDA);
-                    paso("bajar", "Últimas versiones listas", "ok", "");
-                    try (Adb a = conectar(ip)) {
-                        Preparador.preparar(a, p, Principal.this::paso);
-                        // Android guarda en el disco qué apps se quitaron recién unos 10 segundos después:
-                        // reiniciar antes, o de golpe, las trae de vuelta
-                        paso("reinicio", "Guardando los cambios", "va", "");
-                        a.shell("sleep 13; sync");
-                        paso("reinicio", "Reiniciando la caja", "va", "");
-                        a.espera(50000);
-                        try { a.shell("svc power reboot; sleep 30; reboot"); } catch (java.io.IOException e) { }
-                    }
-                    revisar(ip);
-                    responde(id, 200, "true");
-                } catch (java.io.IOException e) { throw new Exception(falla(e)); }
-                finally { preparando = false; pantalla(false); }
-            });
-        }
+        @JavascriptInterface public String cerrarAdb() { return CajaService.partir(Principal.this, null, null, null); }
 
         @JavascriptInterface public void escuchar() {
             runOnUiThread(() -> {
@@ -503,108 +468,6 @@ public class Principal extends Activity {
             });
         }
         @JavascriptInterface public void callar() { runOnUiThread(() -> { if (habla != null) habla.stop(); }); }
-    }
-
-    volatile boolean preparando;
-
-    void paso(String k, String t, String e, String d) {
-        try { js("_paso(" + new JSONObject().put("k", k).put("t", t).put("e", e).put("d", d) + ")"); } catch (org.json.JSONException x) { }
-    }
-
-    void pantalla(boolean fija) {
-        runOnUiThread(() -> { int f = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON; if (fija) getWindow().addFlags(f); else getWindow().clearFlags(f); });
-    }
-
-    static String falla(java.io.IOException e) {
-        if (e instanceof java.net.ConnectException || e instanceof java.net.NoRouteToHostException) return "La caja no tiene la depuración por red abierta.";
-        if (e instanceof java.net.SocketTimeoutException) return "La caja no contestó. Si apareció el aviso, acéptalo con el control e intenta otra vez.";
-        if (e instanceof java.io.EOFException || e instanceof java.net.SocketException) return "Se cortó la conexión con la caja. Puedes repetir: no se pierde nada.";
-        return e.getMessage() == null ? "No pude hablar con la caja." : e.getMessage();
-    }
-
-    Adb conectar(String ip) throws Exception {
-        // 127.0.0.1 sería este mismo teléfono: solo se permite en la versión de pruebas
-        if (!ip.matches("(192\\.168|10\\.\\d{1,3}|172\\.(1[6-9]|2\\d|3[01]))(\\.\\d{1,3}){2}") && !(depurable() && ip.equals("127.0.0.1"))) throw new Exception("Escribe la IP de la caja, por ejemplo 192.168.1.50.");
-        for (java.net.NetworkInterface i : Collections.list(java.net.NetworkInterface.getNetworkInterfaces()))
-            for (java.net.InetAddress d : Collections.list(i.getInetAddresses()))
-                if (ip.equals(d.getHostAddress()) && !depurable()) throw new Exception("Esa IP es de este teléfono, no de la caja.");
-        return Adb.abrir(ip, 5555, llaveAdb(), 5000, () -> js("window._permiso&&_permiso()"));
-    }
-
-    /** La misma llave siempre, para que cada caja la autorice una sola vez. */
-    synchronized Adb.Llave llaveAdb() throws Exception {
-        String s = datos.secreto("adb");
-        if (s.isEmpty()) {
-            java.security.KeyPairGenerator g = java.security.KeyPairGenerator.getInstance("RSA");
-            g.initialize(2048);
-            java.security.KeyPair k = g.generateKeyPair();
-            java.security.interfaces.RSAPublicKey u = (java.security.interfaces.RSAPublicKey) k.getPublic();
-            s = u.getModulus().toString(16) + " " + u.getPublicExponent().toString(16) + " " + ((java.security.interfaces.RSAPrivateKey) k.getPrivate()).getPrivateExponent().toString(16);
-            if (!datos.guardarSecreto("adb", s)) throw new Exception("El teléfono no pudo guardar su llave.");
-        }
-        String[] p = s.split(" ");
-        return new Adb.Llave(new java.math.BigInteger(p[0], 16), new java.math.BigInteger(p[1], 16), new java.math.BigInteger(p[2], 16));
-    }
-
-    /** Baja el APK publicado en la tienda y comprueba que sea exactamente ese. */
-    File bajarDeTienda(String paquete) throws Exception {
-        String nombre = paquete.equals(Preparador.TIENDA) ? "la tienda" : "el launcher";
-        try {
-            Red.Respuesta r = Red.pedir("GET", "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/apps.json", null, null, 15000);
-            if (r.estado != 200) throw new Exception("No pude leer tu tienda (error " + r.estado + ").");
-            JSONArray l = new JSONObject(r.texto()).getJSONArray("apps");
-            for (int i = 0; i < l.length(); i++) {
-                JSONObject o = l.getJSONObject(i);
-                if (!paquete.equals(o.optString("paquete"))) continue;
-                String url = o.getString("url"), sha = o.getString("sha256").toLowerCase(Locale.ROOT);
-                if (!url.startsWith("https://raw.githubusercontent.com/NexumID/")) throw new Exception("El enlace de " + nombre + " no es de tu tienda.");
-                File f = new File(getCacheDir(), "prep-" + paquete + ".apk");
-                if (f.exists() && sha.equals(sha256(f))) return f;
-                HttpURLConnection c = Red.abrir("GET", url, null, 60000);
-                try {
-                    if (c.getResponseCode() != 200) throw new Exception("No pude bajar " + nombre + " (error " + c.getResponseCode() + ").");
-                    try (InputStream e = c.getInputStream(); OutputStream s = new FileOutputStream(f)) {
-                        byte[] b = new byte[1 << 16];
-                        int n;
-                        while ((n = e.read(b)) > 0) s.write(b, 0, n);
-                    }
-                } finally { c.disconnect(); }
-                if (!sha.equals(sha256(f))) { f.delete(); throw new Exception("La descarga de " + nombre + " llegó dañada. Intenta otra vez."); }
-                return f;
-            }
-        } catch (java.io.IOException e) { throw new Exception("Sin internet para bajar " + nombre + ". No se tocó la caja."); }
-        throw new Exception("No encontré " + nombre + " en tu tienda.");
-    }
-
-    static String sha256(File f) throws Exception {
-        java.security.MessageDigest m = java.security.MessageDigest.getInstance("SHA-256");
-        try (InputStream i = new FileInputStream(f)) {
-            byte[] b = new byte[1 << 16];
-            int n;
-            while ((n = i.read(b)) > 0) m.update(b, 0, n);
-        }
-        StringBuilder s = new StringBuilder();
-        for (byte x : m.digest()) s.append(String.format("%02x", x));
-        return s.toString();
-    }
-
-    /** Espera que la caja vuelva y confirma que los cambios quedaron. */
-    void revisar(String ip) throws Exception {
-        long fin = System.currentTimeMillis() + 150000;
-        Thread.sleep(15000);
-        while (System.currentTimeMillis() < fin) {
-            try (Adb a = Adb.abrir(ip, 5555, llaveAdb(), 2000, null)) {
-                if (a.shell("getprop sys.boot_completed").trim().equals("1")) {
-                    Thread.sleep(4000);
-                    String mal = Preparador.revisar(a);
-                    paso("reinicio", mal == null ? "Reiniciada y revisada" : "Reiniciada, pero no quedó: " + mal, mal == null ? "ok" : "aviso", mal == null ? "" : "Cámbialo en los ajustes de la caja");
-                    return;
-                }
-            } catch (Adb.SinPermiso e) { break; }
-            catch (java.io.IOException e) { }
-            Thread.sleep(3000);
-        }
-        paso("reinicio", "Reiniciada, sin poder revisarla", "aviso", "La caja no volvió a abrir su conexión. Mírala en la tele.");
     }
 
     void enviar(String url, String nombre) throws Exception {

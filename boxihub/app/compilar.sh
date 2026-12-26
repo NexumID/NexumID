@@ -13,9 +13,9 @@ cp -r assets/. "$T/assets/"
 # Panel de clientes de NexumID IPTV: siempre el mismo que está en el repositorio
 cp ../../nexumid-iptv/panel/index.html "$T/assets/iptv.html"
 "$BT/aapt2" compile --dir res -o "$T/res.zip"
-"$BT/aapt2" link -o "$T/a.apk" -I "$PLAT" --manifest AndroidManifest.xml "$T/res.zip" -A "$T/assets" \
+"$BT/aapt2" link --java "$T/gen" -o "$T/a.apk" -I "$PLAT" --manifest AndroidManifest.xml "$T/res.zip" -A "$T/assets" \
   --min-sdk-version 26 --target-sdk-version 35 --version-code "${VERSION_CODE:-1}" --version-name "${VERSION_NAME:-1.0.0}" ${MODO:+--debug-mode}
-javac -encoding UTF-8 -Xlint:-options -source 8 -target 8 -cp "$PLAT:$BT/core-lambda-stubs.jar" -d "$T/clases" $(find src -name '*.java')
+javac -encoding UTF-8 -Xlint:-options -source 8 -target 8 -cp "$PLAT:$BT/core-lambda-stubs.jar" -d "$T/clases" $(find src "$T/gen" -name '*.java')
 "$BT/d8" --min-api 26 --lib "$PLAT" --output "$T/dex" $(find "$T/clases" -name '*.class')
 (cd "$T/dex" && zip -q ../a.apk classes.dex)
 "$BT/zipalign" -f -p 4 "$T/a.apk" "$T/b.apk"

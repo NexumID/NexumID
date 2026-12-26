@@ -22,7 +22,7 @@ Notebook, en PowerShell como administrador:
 irm https://raw.githubusercontent.com/NexumID/nexumid/boxihub/boxihub/notebook/instalar-cerebro.ps1 | iex
 ```
 
-**Preparar equipo** (`Adb.java`, `Preparador.java`): busca TV Box con ADB por red (puerto 5555) y, desde el celular, instala el
+**Preparar equipo** (`Adb.java`, `Preparador.java`, y `CajaService.java`, que lo hace en segundo plano): busca TV Box con ADB por red (puerto 5555) y, desde el celular, instala el
 launcher y la tienda publicados, borra las apps elegidas, desactiva el inicio original, deja la hora de Santiago y español de Chile,
 corre los comandos extra, reinicia y revisa. Al final permite cerrar ADB, y también volver al inicio original. Android 7 en adelante. `pruebas/preparar.py` lo hace de verdad en un emulador.
 
