@@ -1,0 +1,3 @@
+<!DOCTYPE html><meta charset=utf-8><style>body{margin:0;background:#000}canvas{width:100vw;height:100vh;display:block}</style><canvas id=c></canvas><div id=load></div>
+<script src=js/math.js></script><script src=js/models.js></script><script src=js/textures.js></script><script src=js/geo.js></script><script src=js/render.js></script><script src=js/world.js></script>
+<script>(async()=>{const t=performance.now();BX.World.build();await BX.R.init(BX.World.signCanvas);BX.R.size();window.shot=(e,a,f=.9,d=.42)=>{BX.R.day=d;BX.R.cave=e[2]>300?1:0;BX.R.size();BX.R.frame(e,a,f,[e[0],0,e[2]]);return[BX.R.stats,BX.R.gl.getError()]};console.log('listo',performance.now()-t|0,BX.World.tris);window.ready=1})()</script>

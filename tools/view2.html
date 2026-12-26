@@ -1,0 +1,4 @@
+<!DOCTYPE html><meta charset=utf-8><style>body{margin:0;background:#000}canvas{width:100vw;height:100vh;display:block}</style><canvas id=c></canvas><div id=load></div>
+<script src=js/math.js></script><script src=js/models.js></script><script src=js/textures.js></script><script src=js/geo.js></script><script src=js/render.js></script><script src=js/world.js></script><script src=js/character.js></script>
+<script>(async()=>{BX.World.build();await BX.R.init(BX.World.signCanvas);BX.R.size();window.ch=['boxi','nora','tano','mika'].map((k,i)=>{const c=new BX.Char(k);c.pos=[i*1.5-2.2,0,-20];c.yaw=Math.PI-.35;return c});
+window.shot=(e,a,f=.7,d=.42)=>{BX.R.day=d;BX.R.size();BX.R.frame(e,a,f,[0,0,-20]);return[BX.R.stats,BX.R.gl.getError()]};window.step=(n,f)=>{for(let i=0;i<n;i++)ch.forEach(c=>{f&&f(c);c.update(1/60)})};window.ready=1})()</script>

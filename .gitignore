@@ -1,0 +1,6 @@
+shots/
+__pycache__/
+android/**/build/
+.gradle/
+*.keystore
+*.jks

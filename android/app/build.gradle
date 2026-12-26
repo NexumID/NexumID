@@ -1,0 +1,15 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'cl.smartboxconnect.boxicronicas'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'cl.smartboxconnect.boxicronicas'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '0.1.0'
+    }
+    // El juego vive en www/ y se copia tal cual dentro del APK
+    sourceSets { main { assets.srcDirs = ['../../www'] } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
