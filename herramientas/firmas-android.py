@@ -21,8 +21,8 @@ android.content.IntentFilter|class|new(String a)|
 android.content.ActivityNotFoundException|class extends RuntimeException||
 android.content.SharedPreferences|interface|String getString(String k,String d);boolean getBoolean(String k,boolean d);long getLong(String k,long d);boolean contains(String k);Editor edit()|@public interface Editor{Editor putString(String k,String v);Editor putBoolean(String k,boolean v);Editor putLong(String k,long v);Editor remove(String k);boolean commit();void apply();}
 android.content.ClipData|class|int getItemCount();Item getItemAt(int i)|@public static class Item{public android.net.Uri getUri(){return null;}}
-android.content.ContentResolver|class|java.io.InputStream openInputStream(android.net.Uri u) throws java.io.FileNotFoundException;android.database.Cursor query(android.net.Uri u,String[] p,String s,String[] a,String o)|
-android.content.Intent|class|new();new(String a);new(Context c,Class<?> k);new(String a,android.net.Uri u);Intent addFlags(int f);Intent setAction(String a);String getAction();int getIntExtra(String k,int d);<T> T getParcelableExtra(String k);Intent addCategory(String c);Intent setType(String t);Intent putExtra(String k,String v);Intent putExtra(String k,boolean v);Intent putExtra(String k,float v);Intent putExtra(String k,int[] v);String getStringExtra(String k);Intent putStringArrayListExtra(String k,java.util.ArrayList<String> v);java.util.ArrayList<String> getStringArrayListExtra(String k);void removeExtra(String k);boolean getBooleanExtra(String k,boolean d);float getFloatExtra(String k,float d);int[] getIntArrayExtra(String k);ClipData getClipData();android.net.Uri getData()|ACTION_BATTERY_CHANGED:String;ACTION_VIEW:String;ACTION_OPEN_DOCUMENT:String;CATEGORY_OPENABLE:String;EXTRA_ALLOW_MULTIPLE:String;EXTRA_INTENT:String;FLAG_ACTIVITY_NEW_TASK:int
+android.content.ContentResolver|class|void takePersistableUriPermission(android.net.Uri u,int f);java.io.InputStream openInputStream(android.net.Uri u) throws java.io.FileNotFoundException;android.database.Cursor query(android.net.Uri u,String[] p,String s,String[] a,String o)|
+android.content.Intent|class|new();new(String a);new(Context c,Class<?> k);new(String a,android.net.Uri u);Intent addFlags(int f);Intent setAction(String a);String getAction();int getIntExtra(String k,int d);<T> T getParcelableExtra(String k);Intent addCategory(String c);Intent setType(String t);Intent putExtra(String k,String v);Intent putExtra(String k,boolean v);Intent putExtra(String k,float v);Intent putExtra(String k,int[] v);String getStringExtra(String k);Intent putStringArrayListExtra(String k,java.util.ArrayList<String> v);java.util.ArrayList<String> getStringArrayListExtra(String k);void removeExtra(String k);boolean getBooleanExtra(String k,boolean d);float getFloatExtra(String k,float d);int[] getIntArrayExtra(String k);ClipData getClipData();android.net.Uri getData()|ACTION_BATTERY_CHANGED:String;ACTION_VIEW:String;ACTION_OPEN_DOCUMENT:String;CATEGORY_OPENABLE:String;EXTRA_ALLOW_MULTIPLE:String;EXTRA_INTENT:String;FLAG_ACTIVITY_NEW_TASK:int;FLAG_GRANT_READ_URI_PERMISSION:int;FLAG_GRANT_PERSISTABLE_URI_PERMISSION:int
 android.content.pm.PackageManager|class|boolean hasSystemFeature(String s);PackageInfo getPackageInfo(String p,int f) throws NameNotFoundException;PackageInfo getPackageArchiveInfo(String p,int f);PackageInstaller getPackageInstaller();boolean canRequestPackageInstalls()|PERMISSION_GRANTED:int;@public static class NameNotFoundException extends Exception{}
 android.content.pm.ApplicationInfo|class||@public String nativeLibraryDir;
 android.content.pm.ActivityInfo|class||SCREEN_ORIENTATION_SENSOR_LANDSCAPE:int;SCREEN_ORIENTATION_LOCKED:int;SCREEN_ORIENTATION_FULL_USER:int;SCREEN_ORIENTATION_SENSOR_PORTRAIT:int
@@ -75,7 +75,7 @@ android.text.Editable|interface extends CharSequence||
 android.widget.Button|class extends TextView|new(android.content.Context c)|
 android.widget.CompoundButton|class extends Button|new(android.content.Context c);void setChecked(boolean v);boolean isChecked();void setOnCheckedChangeListener(OnCheckedChangeListener l)|@public interface OnCheckedChangeListener{void onCheckedChanged(CompoundButton b,boolean c);}
 android.widget.CheckBox|class extends CompoundButton|new(android.content.Context c)|
-android.util.Base64|class|static byte[] decode(String s,int f)|DEFAULT:int
+android.util.Base64|class|static byte[] decode(String s,int f);static String encodeToString(byte[] b,int f)|DEFAULT:int;NO_WRAP:int
 android.widget.ArrayAdapter|class<T>|new(android.content.Context c,int r,java.util.List<T> l);android.view.View getView(int i,android.view.View v,android.view.ViewGroup g)|
 android.widget.Spinner|class extends android.view.ViewGroup|new(android.content.Context c);void setAdapter(ArrayAdapter a);void setSelection(int i);void setPopupBackgroundDrawable(android.graphics.drawable.Drawable d);int getSelectedItemPosition();Object getSelectedItem()|
 android.graphics.drawable.Drawable|class||
@@ -149,6 +149,7 @@ public class JSONObject {
  public long getLong(String k) throws JSONException{return 0;}
  public JSONArray getJSONArray(String k) throws JSONException{return null;}
  public JSONObject put(String k,Object v) throws JSONException{return this;}
+ public boolean getBoolean(String k) throws JSONException{return false;}
  public JSONObject optJSONObject(String k){return null;}
  public JSONArray optJSONArray(String k){return null;}
  public String optString(String k){return "";}
