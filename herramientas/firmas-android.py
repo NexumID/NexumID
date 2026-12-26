@@ -74,7 +74,7 @@ android.widget.EditText|class extends TextView|new(android.content.Context c);an
 android.text.Editable|interface extends CharSequence||
 android.widget.Button|class extends TextView|new(android.content.Context c)|
 android.widget.ArrayAdapter|class<T>|new(android.content.Context c,int r,java.util.List<T> l);android.view.View getView(int i,android.view.View v,android.view.ViewGroup g)|
-android.widget.Spinner|class extends android.view.ViewGroup|new(android.content.Context c);void setAdapter(ArrayAdapter a);void setPopupBackgroundDrawable(android.graphics.drawable.Drawable d);int getSelectedItemPosition();Object getSelectedItem()|
+android.widget.Spinner|class extends android.view.ViewGroup|new(android.content.Context c);void setAdapter(ArrayAdapter a);void setSelection(int i);void setPopupBackgroundDrawable(android.graphics.drawable.Drawable d);int getSelectedItemPosition();Object getSelectedItem()|
 android.graphics.drawable.Drawable|class||
 android.graphics.drawable.GradientDrawable|class extends Drawable|void setColor(int c);void setCornerRadius(float r);void setStroke(int w,int c)|
 android.graphics.Color|class||BLACK:int
@@ -110,3 +110,27 @@ for l in S.strip().split('\n'):
         if x=='KEYS': o+=''.join(f' public static final int KEYCODE_{z}={10+t};\n' for t,z in enumerate(K)); continue
         z,t=x.split(':'); t=t.split('=')[0]; o+=f' public static final {t} {z}={j if t=="int" else chr(34)*2};\n'
     o+=resto+'\n}\n'; d=f'{R}/{p.replace(".","/")}'; os.makedirs(d,exist_ok=True); open(f'{d}/{n}.java','w').write(o)
+
+# Firmas de libarchive 1.1.6; solo para javac sin SDK. La lectura real se prueba en Android.
+d=f'{R}/me/zhanghai/android/libarchive'; os.makedirs(d,exist_ok=True)
+open(f'{d}/Archive.java','w').write('''package me.zhanghai.android.libarchive;
+public class Archive {
+ public static long readNew() throws java.io.IOException {return 0;}
+ public static void readSupportFilterNone(long a) throws java.io.IOException {}
+ public static void readSupportFormatRar(long a) throws java.io.IOException {}
+ public static void readSupportFormatRar5(long a) throws java.io.IOException {}
+ public static void readOpenFileName(long a,byte[] n,long b) throws java.io.IOException {}
+ public static long readNextHeader(long a) throws java.io.IOException {return 0;}
+ public static void readData(long a,java.nio.ByteBuffer b) throws java.io.IOException {}
+ public static void readFree(long a) throws java.io.IOException {}
+}
+''')
+open(f'{d}/ArchiveEntry.java','w').write('''package me.zhanghai.android.libarchive;
+public class ArchiveEntry {
+ public static final int AE_IFREG=0100000;
+ public static int filetype(long e) {return 0;}
+ public static long size(long e) {return 0;}
+ public static String pathnameUtf8(long e) {return null;}
+ public static byte[] pathname(long e) {return null;}
+}
+''')
