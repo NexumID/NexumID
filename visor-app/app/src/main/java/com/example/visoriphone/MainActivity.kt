@@ -107,8 +107,49 @@ private const val TV_LIVE_BRIDGE = """
         s.display !== "none" && s.visibility !== "hidden";
     }
 
+    function hideInstallGuide() {
+      if (!document.body) return;
+      var nodes = Array.from(document.body.querySelectorAll("*"));
+      nodes.forEach(function (el) {
+        var text = (el.innerText || el.textContent || "").trim();
+        if (text.indexOf("Guárdala como app") < 0 &&
+            text.indexOf("Mira cómo se hace") < 0) return;
+        if (text.length > 500) return;
+        var target = el;
+        for (var i = 0; i < 6 && target.parentElement; i++) {
+          var position = getComputedStyle(target).position;
+          if (position === "fixed" || position === "absolute") break;
+          target = target.parentElement;
+        }
+        if (target && target !== document.body) {
+          target.style.setProperty("display", "none", "important");
+          target.style.setProperty("visibility", "hidden", "important");
+        }
+      });
+    }
+
+    function forceHorizontalTV() {
+      if (!document.documentElement) return;
+      document.documentElement.style.setProperty("writing-mode", "horizontal-tb", "important");
+      if (document.body) document.body.style.setProperty("writing-mode", "horizontal-tb", "important");
+      document.documentElement.style.setProperty("transform", "none", "important");
+      if (document.body) document.body.style.setProperty("transform", "none", "important");
+      document.querySelectorAll("*").forEach(function (el) {
+        var style = getComputedStyle(el);
+        if (style.writingMode && style.writingMode !== "horizontal-tb") {
+          el.style.setProperty("writing-mode", "horizontal-tb", "important");
+        }
+        if (style.transform && style.transform !== "none" &&
+            style.transform.indexOf("matrix(0") === 0) {
+          el.style.setProperty("transform", "none", "important");
+        }
+      });
+    }
+
     function hideMobileSections() {
       applySbcBrand();
+      hideInstallGuide();
+      forceHorizontalTV();
       document.querySelectorAll("button,a,[role='button']").forEach(function (el) {
         var text = (el.innerText || el.textContent || "").trim();
         if (hiddenSections.test(text)) {
