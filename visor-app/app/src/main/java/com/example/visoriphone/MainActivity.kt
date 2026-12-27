@@ -28,6 +28,8 @@ private const val UA_IPHONE =
 private const val TV_LIVE_BRIDGE = """
 (function () {
   try {
+    if (window.__SBC_LIVE_TV_PATCH_STARTED__) return;
+    window.__SBC_LIVE_TV_PATCH_STARTED__ = true;
     function expose(object, property, value) {
       try {
         Object.defineProperty(object, property, {
@@ -230,12 +232,14 @@ private const val TV_LIVE_BRIDGE = """
       "box-shadow:0 0 18px #b8ff27 !important;}";
     document.documentElement.appendChild(style);
 
-    var observer = new MutationObserver(function () {
-      hideMobileSections();
-    });
-    observer.observe(document.documentElement, {childList:true, subtree:true});
     window.__SBC_LIVE_TV__ = true;
-    setTimeout(function () { focusItem(items()[0]); }, 700);
+    [0, 700, 1500, 3000].forEach(function (delay) {
+      setTimeout(function () {
+        hideMobileSections();
+        var list = items();
+        if (list.length && !document.activeElement) focusItem(list[0]);
+      }, delay);
+    });
   } catch (_) {}
 })();
 """
