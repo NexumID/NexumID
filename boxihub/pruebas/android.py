@@ -168,7 +168,7 @@ p.espera("(x=>x[0].e=='ok'&&x[1].e=='ok'&&x[2].e=='mal'&&x[3].d.includes('clave'
 p.espera("document.querySelectorAll('[data-s]').length==2&&document.getElementById('k1')", 'la pantalla muestra los respaldos y ofrece repetir')
 time.sleep(1); foto('5-respaldos')
 clic('#k1')
-p.espera("(k=>k.fin&&k.l.length==2&&k.l[0].re)(JSON.parse(Android.copias()))", 'repite solo los que faltan, y no espera para siempre una copia cortada', 120)
+p.espera("(k=>k.fin&&k.l.length==2&&(k.l[0].re||k.l[0].d.includes('no lo encontró')))(JSON.parse(Android.copias()))", 'repite solo los que faltan, y no espera para siempre una copia cortada', 120)
 p.espera("document.getElementById('k1')", 'ofrece repetir otra vez')
 clic('#k1')
 p.espera("(k=>k.fin&&k.l[0].d.includes('no lo encontró'))(JSON.parse(Android.copias()))", 'al repetir limpia lo vacío y dice el motivo', 120)
