@@ -412,6 +412,23 @@
       "tamano": "76.0 MB",
       "sha256": "fa47662e1002586d29a4431ba4a59a9ad93efab950881fa3805d8aceb0eb02a2",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/reel-short-desbloqueado.jpg?v=1798374561172"
+    },
+    {
+      "id": "chiletv-sin-anuncios-sbc-tv",
+      "nombre": "ChileTV Sin Anuncios sbc tv",
+      "version": "20.10.03",
+      "descripcion": "Se removieron anuncios",
+      "categoria": "Otras",
+      "plataforma": "tv",
+      "paquete": "com.smartboxconnect.chiletv.lab7",
+      "destacada": true,
+      "actualizado": "2026-12-27",
+      "versionCode": 201003,
+      "archivo": "ChileTV-Sin-Anuncios-sbc-tv.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/ChileTV-Sin-Anuncios-sbc-tv.apk?v=2b48189493f2",
+      "tamano": "30.6 MB",
+      "sha256": "2b48189493f275f4c7c3252986b074eea5fa6647b59ece0af29ca272d6477dd7",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/chiletv-sin-anuncios-sbc-tv.png?v=1798395816822"
     }
   ],
   "soporte": {
