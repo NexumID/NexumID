@@ -79,7 +79,7 @@ private const val TV_LIVE_BRIDGE = """
       if (sbcBrandingBusy || !document.body) return;
       sbcBrandingBusy = true;
       try {
-        var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        var walker = document.createTreeWalker(document.body, 4);
         var nodes = [];
         while (walker.nextNode()) nodes.push(walker.currentNode);
         nodes.forEach(function (node) {
@@ -89,7 +89,10 @@ private const val TV_LIVE_BRIDGE = """
         document.querySelectorAll("[alt],[title],[aria-label]").forEach(function (el) {
           ["alt", "title", "aria-label"].forEach(function (attr) {
             var value = el.getAttribute(attr);
-            if (value) {\n              var branded = sbcBrand(value);\n              if (branded !== value) el.setAttribute(attr, branded);\n            }
+            if (value) {
+              var branded = sbcBrand(value);
+              if (branded !== value) el.setAttribute(attr, branded);
+            }
           });
         });
         document.title = "SBC TV";
@@ -116,7 +119,7 @@ private const val TV_LIVE_BRIDGE = """
             text.indexOf("Mira cómo se hace") < 0) return;
         if (text.length > 500) return;
         var target = el;
-        for (var i = 0; i < 6 && target.parentElement; i++) {
+        for (var i = 0; i < 12 && target.parentElement; i++) {
           var position = getComputedStyle(target).position;
           if (position === "fixed" || position === "absolute") break;
           target = target.parentElement;
@@ -280,6 +283,8 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView, url: String?) {
                 // En TV Box antiguos document-start no existe: aquí el DOM ya está listo.
                 view.evaluateJavascript(TV_LIVE_BRIDGE, null)
+                view.postDelayed({ view.evaluateJavascript(TV_LIVE_BRIDGE, null) }, 1000)
+                view.postDelayed({ view.evaluateJavascript(TV_LIVE_BRIDGE, null) }, 2500)
             }
         }
 
