@@ -1,7 +1,9 @@
 package com.example.visoriphone
 
 import android.app.Activity
+import android.content.pm.ActivityInfo
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
@@ -18,11 +20,12 @@ private const val UA_IPHONE =
     "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
 
 /**
- * Epic puede comprobar si Safari está funcionando como una PWA agregada
- * a la pantalla de inicio. Este puente expone las señales web habituales
- * de ese modo antes de que se ejecute el JavaScript de la página.
+ * Módulo Epic+ En Vivo para TV:
+ * - Mantiene la compatibilidad que Epic exige para la vista iPhone/PWA.
+ * - Oculta las secciones que no corresponden a deportes en TV.
+ * - Convierte la vista en navegable con flechas y OK.
  */
-private const val IOS_HOME_SCREEN_BRIDGE = """
+private const val TV_LIVE_BRIDGE = """
 (function () {
   try {
     function expose(object, property, value) {
@@ -57,7 +60,99 @@ private const val IOS_HOME_SCREEN_BRIDGE = """
       return originalMatchMedia(query);
     };
 
-    window.__SBC_IOS_HOME_SCREEN__ = true;
+    var hiddenSections = /^(Canales|Buscar|Pelis|Perfil)$/i;
+
+    function visible(el) {
+      var r = el.getBoundingClientRect();
+      var s = getComputedStyle(el);
+      return r.width > 0 && r.height > 0 &&
+        s.display !== "none" && s.visibility !== "hidden";
+    }
+
+    function hideMobileSections() {
+      document.querySelectorAll("button,a,[role='button']").forEach(function (el) {
+        var text = (el.innerText || el.textContent || "").trim();
+        if (hiddenSections.test(text)) {
+          el.style.setProperty("display", "none", "important");
+        }
+      });
+    }
+
+    function items() {
+      hideMobileSections();
+      return Array.from(document.querySelectorAll(
+        "button,a,[role='button'],[tabindex],[onclick]"
+      )).filter(function (el) {
+        return visible(el) && !hiddenSections.test(
+          (el.innerText || el.textContent || "").trim()
+        );
+      });
+    }
+
+    function focusItem(el) {
+      if (!el) return;
+      el.setAttribute("tabindex", "0");
+      el.focus({preventScroll: true});
+      el.scrollIntoView({block: "nearest", inline: "nearest"});
+    }
+
+    function move(dx, dy) {
+      var all = items();
+      var current = document.activeElement;
+      if (!all.length) return;
+      if (!all.includes(current)) return focusItem(all[0]);
+
+      var a = current.getBoundingClientRect();
+      var ax = a.left + a.width / 2;
+      var ay = a.top + a.height / 2;
+      var best = null;
+      var bestScore = Infinity;
+
+      all.forEach(function (el) {
+        if (el === current) return;
+        var r = el.getBoundingClientRect();
+        var x = r.left + r.width / 2 - ax;
+        var y = r.top + r.height / 2 - ay;
+        if ((dx && Math.sign(x) !== dx) || (dy && Math.sign(y) !== dy)) return;
+        var primary = dx ? Math.abs(x) : Math.abs(y);
+        var secondary = dx ? Math.abs(y) : Math.abs(x);
+        var score = primary * 1.5 + secondary * 0.7;
+        if (score < bestScore) {
+          bestScore = score;
+          best = el;
+        }
+      });
+      if (best) focusItem(best);
+    }
+
+    document.addEventListener("keydown", function (event) {
+      var key = event.key;
+      if (key === "ArrowLeft") { event.preventDefault(); move(-1, 0); }
+      else if (key === "ArrowRight") { event.preventDefault(); move(1, 0); }
+      else if (key === "ArrowUp") { event.preventDefault(); move(0, -1); }
+      else if (key === "ArrowDown") { event.preventDefault(); move(0, 1); }
+      else if (key === "Enter" || key === " ") {
+        var active = document.activeElement;
+        if (active && active !== document.body) {
+          event.preventDefault();
+          active.click();
+        }
+      }
+    }, true);
+
+    var style = document.createElement("style");
+    style.textContent =
+      "button:focus,a:focus,[role='button']:focus,[tabindex]:focus {" +
+      "outline:4px solid #b8ff27 !important; outline-offset:5px !important;" +
+      "box-shadow:0 0 18px #b8ff27 !important;}";
+    document.documentElement.appendChild(style);
+
+    var observer = new MutationObserver(function () {
+      hideMobileSections();
+    });
+    observer.observe(document.documentElement, {childList:true, subtree:true});
+    window.__SBC_EPIC_LIVE_TV__ = true;
+    setTimeout(function () { focusItem(items()[0]); }, 700);
   } catch (_) {}
 })();
 """
@@ -69,9 +164,16 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
 
         val raiz = FrameLayout(this)
-        raiz.fitsSystemWindows = true
         web = WebView(this)
         raiz.addView(web)
         setContentView(raiz)
@@ -79,16 +181,20 @@ class MainActivity : Activity() {
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.userAgentString = UA_IPHONE
+        web.settings.useWideViewPort = true
+        web.settings.loadWithOverviewMode = true
+        web.settings.mediaPlaybackRequiresUserGesture = true
+        web.isFocusable = true
+        web.isFocusableInTouchMode = true
+        web.requestFocus()
 
-        // Se ejecuta en el inicio del documento, antes del JavaScript de Epic.
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(web, IOS_HOME_SCREEN_BRIDGE, setOf("*"))
+            WebViewCompat.addDocumentStartJavaScript(web, TV_LIVE_BRIDGE, setOf("*"))
         }
 
         web.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
-                // Respaldo para WebView antiguos que no soporten document-start.
-                view.evaluateJavascript(IOS_HOME_SCREEN_BRIDGE, null)
+                view.evaluateJavascript(TV_LIVE_BRIDGE, null)
             }
         }
 
@@ -113,6 +219,20 @@ class MainActivity : Activity() {
         }
 
         web.loadUrl(URL_INICIO)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_UP && event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (vistaVideo != null) {
+                web.webChromeClient?.onHideCustomView()
+                return true
+            }
+            if (web.canGoBack()) {
+                web.goBack()
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     @Deprecated("Deprecated in Java")
