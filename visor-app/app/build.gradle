@@ -11,8 +11,8 @@ android {
         applicationId 'com.example.visoriphone'
         minSdk 24
         targetSdk 34
-        versionCode 4
-        versionName '2.1-sbc-tv'
+        versionCode 5
+        versionName '2.2-sbc-tv'
     }
 
     compileOptions {
