@@ -60,6 +60,44 @@ private const val TV_LIVE_BRIDGE = """
       return originalMatchMedia(query);
     };
 
+    var sbcBrandingBusy = false;
+    var sbcBrandTerms = [
+      ["EPIC+ TV", "SBC TV"], ["Epic+ TV", "SBC TV"],
+      ["EPIC+", "SBC"], ["Epic+", "SBC"],
+      ["EPIC", "SBC"], ["Epic", "SBC"], ["epic", "SBC"]
+    ];
+
+    function sbcBrand(value) {
+      var result = String(value || "");
+      sbcBrandTerms.forEach(function (pair) {
+        result = result.split(pair[0]).join(pair[1]);
+      });
+      return result;
+    }
+
+    function applySbcBrand() {
+      if (sbcBrandingBusy || !document.body) return;
+      sbcBrandingBusy = true;
+      try {
+        var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        var nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        nodes.forEach(function (node) {
+          var next = sbcBrand(node.nodeValue);
+          if (next !== node.nodeValue) node.nodeValue = next;
+        });
+        document.querySelectorAll("[alt],[title],[aria-label]").forEach(function (el) {
+          ["alt", "title", "aria-label"].forEach(function (attr) {
+            var value = el.getAttribute(attr);
+            if (value) el.setAttribute(attr, sbcBrand(value));
+          });
+        });
+        document.title = "SBC TV";
+      } finally {
+        sbcBrandingBusy = false;
+      }
+    }
+
     var hiddenSections = /^(Canales|Buscar|Pelis|Perfil)$/i;
 
     function visible(el) {
@@ -70,6 +108,7 @@ private const val TV_LIVE_BRIDGE = """
     }
 
     function hideMobileSections() {
+      applySbcBrand();
       document.querySelectorAll("button,a,[role='button']").forEach(function (el) {
         var text = (el.innerText || el.textContent || "").trim();
         if (hiddenSections.test(text)) {
@@ -151,7 +190,7 @@ private const val TV_LIVE_BRIDGE = """
       hideMobileSections();
     });
     observer.observe(document.documentElement, {childList:true, subtree:true});
-    window.__SBC_EPIC_LIVE_TV__ = true;
+    window.__SBC_LIVE_TV__ = true;
     setTimeout(function () { focusItem(items()[0]); }, 700);
   } catch (_) {}
 })();
