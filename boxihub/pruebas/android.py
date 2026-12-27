@@ -149,7 +149,7 @@ print('Respaldo de GitHub')
 clic('[data-ir=nube]'); clic('[data-ir=respaldos]')
 p.espera("document.getElementById('cg')", 'pantalla de respaldos')
 G = 'https://github.com/octocat/'
-lista = json.dumps([{'n': 'Spoon-Knife', 'url': G + 'Spoon-Knife', 'kb': 2}, {'n': 'Hello-World', 'url': G + 'Hello-World', 'kb': 1},
+lista = json.dumps([{'n': 'git-consortium', 'url': G + 'git-consortium', 'kb': 2}, {'n': 'Hello-World', 'url': G + 'Hello-World', 'kb': 1},
                     {'n': 'no-existe', 'url': G + 'no-existe-7391', 'kb': 3}, {'n': 'privado', 'url': G + 'privado', 'kb': 4, 'p': True}])
 assert p.js("Android.copiar(JSON.stringify([{n:'x',url:'https://example.com/a/b',kb:1}]),'')"), 'Aceptó un sitio que no es GitHub'
 assert p.js(f"Android.copiar({json.dumps(lista)},'')") == '', 'No partió la copia'
@@ -157,12 +157,12 @@ adb('shell', 'input', 'keyevent', '3')  # con BoxiHub en segundo plano
 print('  con la app en segundo plano:', 'CopiaService' in adb('shell', 'dumpsys', 'activity', 'services', PAQ))
 for _ in range(90):
     c = {r['name'] for r in json.loads(forgejo('/user/repos')) if r['mirror'] and not r['empty']}
-    if c >= {'Hello-World', 'Spoon-Knife'}: break
+    if c >= {'Hello-World', 'git-consortium'}: break
     time.sleep(1)
-assert c >= {'Hello-World', 'Spoon-Knife'}, f'Solo se copió {c}'
+assert c >= {'Hello-World', 'git-consortium'}, f'Solo se copió {c}'
 print('  bien: copia automática de dos proyectos de GitHub, de fondo')
 p.espera("JSON.parse(Android.copias()).fin", 'la copia termina sola', 120)
-print('  ', p.js('Android.copias()'))
+print('  ', p.js('Android.copias()'), flush=True)
 adb('shell', 'am', 'start', '-W', '-n', f'{PAQ}/.Principal')
 p.espera("(x=>x[0].e=='ok'&&x[1].e=='ok'&&x[2].e=='mal'&&x[3].d.includes('clave'))(JSON.parse(Android.copias()).l)", 'cuenta bien lo copiado y lo que falló')
 p.espera("document.querySelectorAll('[data-s]').length==2&&document.getElementById('k1')", 'la pantalla muestra los respaldos y ofrece repetir')
