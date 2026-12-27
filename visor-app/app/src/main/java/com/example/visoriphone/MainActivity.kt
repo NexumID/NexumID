@@ -139,6 +139,15 @@ private const val TV_LIVE_BRIDGE = """
       if (document.body) document.body.style.setProperty("writing-mode", "horizontal-tb", "important");
       document.documentElement.style.setProperty("transform", "none", "important");
       if (document.body) document.body.style.setProperty("transform", "none", "important");
+      var rootStyle = document.getElementById("sbc-tv-root-style");
+      if (!rootStyle) {
+        rootStyle = document.createElement("style");
+        rootStyle.id = "sbc-tv-root-style";
+        rootStyle.textContent =
+          "html,body { writing-mode:horizontal-tb !important; transform:none !important; rotate:none !important; }" +
+          "body > * { writing-mode:horizontal-tb !important; transform:none !important; rotate:none !important; }";
+        (document.head || document.documentElement).appendChild(rootStyle);
+      }
       document.querySelectorAll("*").forEach(function (el) {
         var style = getComputedStyle(el);
         if (style.writingMode && style.writingMode !== "horizontal-tb") {
@@ -155,10 +164,17 @@ private const val TV_LIVE_BRIDGE = """
       applySbcBrand();
       hideInstallGuide();
       forceHorizontalTV();
-      document.querySelectorAll("button,a,[role='button']").forEach(function (el) {
-        var text = (el.innerText || el.textContent || "").trim();
-        if (hiddenSections.test(text)) {
-          el.style.setProperty("display", "none", "important");
+      document.querySelectorAll("button,a,[role='button'],[tabindex]").forEach(function (el) {
+        var text = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+        var hide = /^(Buscar|Pelis|Perfil|Inicio|Agenda|Próximos|Pasados)$/i.test(text);
+        if (hide) {
+          var target = el;
+          for (var i = 0; i < 4 && target.parentElement; i++) {
+            var parentText = (target.parentElement.innerText || "").replace(/\s+/g, " ").trim();
+            if (parentText.length > 80) break;
+            target = target.parentElement;
+          }
+          target.style.setProperty("display", "none", "important");
         }
       });
     }
@@ -233,7 +249,7 @@ private const val TV_LIVE_BRIDGE = """
     document.documentElement.appendChild(style);
 
     window.__SBC_LIVE_TV__ = true;
-    [0, 700, 1500, 3000].forEach(function (delay) {
+    [0, 700, 1500, 3000, 5000].forEach(function (delay) {
       setTimeout(function () {
         hideMobileSections();
         var list = items();
