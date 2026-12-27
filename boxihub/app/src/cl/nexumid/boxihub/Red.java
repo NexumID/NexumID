@@ -9,7 +9,7 @@ import java.net.URL;
 
 final class Red {
     static final class Respuesta {
-        int estado; byte[] cuerpo; String tipo;
+        int estado; byte[] cuerpo; String tipo, vence;
         String texto() { try { return new String(cuerpo, "UTF-8"); } catch (Exception e) { return ""; } }
     }
 
@@ -46,6 +46,7 @@ final class Red {
         Respuesta r = new Respuesta();
         r.estado = c.getResponseCode();
         r.tipo = c.getContentType();
+        r.vence = c.getHeaderField("github-authentication-token-expiration"); // solo la manda GitHub
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         InputStream i = r.estado >= 400 ? c.getErrorStream() : c.getInputStream();
         if (i != null) try (InputStream x = i) {

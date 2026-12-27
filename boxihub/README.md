@@ -22,6 +22,9 @@ Notebook, en PowerShell como administrador:
 irm https://raw.githubusercontent.com/NexumID/nexumid/boxihub/boxihub/notebook/instalar-cerebro.ps1 | iex
 ```
 
+**Respaldos** (`CopiaService.java`): copia proyectos de GitHub a Forgejo en segundo plano, de a uno y del más liviano al más pesado. La descarga la hace el servidor. Los públicos van
+sin clave; los privados usan la guardada en Ajustes, y Forgejo la conserva para la copia diaria: si vence, hay que volver a copiarlos.
+
 **Preparar equipo** (`Adb.java`, `Preparador.java`, y `CajaService.java`, que lo hace en segundo plano): busca TV Box con ADB por red (puerto 5555) y, desde el celular, instala el
 launcher y la tienda publicados, borra las apps elegidas, instala las que marques de la tienda (`Bajada.java`), desactiva el inicio original, deja la hora de Santiago y español de Chile,
 corre los comandos extra, reinicia y revisa. Al final permite cerrar ADB, y también volver al inicio original. Android 7 en adelante. `pruebas/preparar.py` lo hace de verdad en un emulador.

@@ -107,10 +107,11 @@ pon = lambda i, v: p.js(f"document.getElementById('{i}').value={json.dumps(v)}")
 clic('[data-ir=nube]'); clic('[data-en]')
 pon('su', 'http://8.8.8.8:3000'); pon('us', 'gerardo'); pon('cl', CLAVE); clic('#en')
 p.espera("document.getElementById('av').textContent.includes('https')", 'no manda la contraseña por http hacia internet')
-pon('su', '10.0.2.2'); pon('cl', 'incorrecta-123'); clic('#en')
+pon('su', '10.0.2.2:8090'); pon('cl', 'incorrecta-123'); clic('#en')
 p.espera("document.getElementById('av').textContent.includes('incorrectos')", 'avisa la contraseña incorrecta')
 pon('cl', CLAVE); clic('#en')
 p.espera("document.querySelector('#s-forgejo .si')", 'sesión real con Forgejo')
+p.espera("JSON.parse(Android.estado()).url=='http://10.0.2.2:3000'", 'corrige sola la dirección de otro servicio')
 p.espera("document.getElementById('eq').textContent.includes('libres de')", 'disco y memoria del servidor')
 
 print('Cerebro de Boxi')
@@ -146,13 +147,29 @@ p.espera("document.getElementById('av').textContent.includes('ya está subida')"
 
 print('Respaldo de GitHub')
 clic('[data-ir=nube]'); clic('[data-ir=respaldos]')
-p.js("Android.pedir('x','POST','/api/v1/repos/migrate',JSON.stringify({clone_addr:'https://github.com/octocat/Hello-World.git',repo_name:'copia',repo_owner:'gerardo',service:'git',mirror:true,mirror_interval:'24h0m0s',private:true}))")
-for _ in range(60):
-    c = [r for r in json.loads(forgejo('/user/repos')) if r['name'] == 'copia' and not r['empty']]
-    if c: break
+p.espera("document.getElementById('cg')", 'pantalla de respaldos')
+G = 'https://github.com/octocat/'
+lista = json.dumps([{'n': 'Spoon-Knife', 'url': G + 'Spoon-Knife', 'kb': 2}, {'n': 'Hello-World', 'url': G + 'Hello-World', 'kb': 1},
+                    {'n': 'no-existe', 'url': G + 'no-existe-7391', 'kb': 3}, {'n': 'privado', 'url': G + 'privado', 'kb': 4, 'p': True}])
+assert p.js("Android.copiar(JSON.stringify([{n:'x',url:'https://example.com/a/b',kb:1}]),'')"), 'Aceptó un sitio que no es GitHub'
+assert p.js(f"Android.copiar({json.dumps(lista)},'')") == '', 'No partió la copia'
+adb('shell', 'input', 'keyevent', '3')  # con BoxiHub en segundo plano
+print('  con la app en segundo plano:', 'CopiaService' in adb('shell', 'dumpsys', 'activity', 'services', PAQ))
+for _ in range(90):
+    c = {r['name'] for r in json.loads(forgejo('/user/repos')) if r['mirror'] and not r['empty']}
+    if c >= {'Hello-World', 'Spoon-Knife'}: break
     time.sleep(1)
-assert c and c[0]['mirror'], 'No se copió el repositorio'
-print('  bien: copia automática de un proyecto de GitHub')
+assert c >= {'Hello-World', 'Spoon-Knife'}, f'Solo se copió {c}'
+print('  bien: copia automática de dos proyectos de GitHub, de fondo')
+p.espera("JSON.parse(Android.copias()).fin", 'la copia termina sola', 120)
+print('  ', p.js('Android.copias()'))
+adb('shell', 'am', 'start', '-W', '-n', f'{PAQ}/.Principal')
+p.espera("(x=>x[0].e=='ok'&&x[1].e=='ok'&&x[2].e=='mal'&&x[3].d.includes('clave'))(JSON.parse(Android.copias()).l)", 'cuenta bien lo copiado y lo que falló')
+p.espera("document.querySelectorAll('[data-s]').length==2&&document.getElementById('k1')", 'la pantalla muestra los respaldos y ofrece repetir')
+time.sleep(1); foto('5-respaldos')
+clic('#k1')
+p.espera("(k=>k.fin&&k.l.length==2)(JSON.parse(Android.copias()))", 'repite solo los que faltan', 120)
+clic('#k2')
 
 print('Paneles')
 p.js("Android.panel('iptv','NexumID IPTV','')")

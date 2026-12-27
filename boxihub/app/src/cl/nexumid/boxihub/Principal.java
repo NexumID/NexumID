@@ -95,7 +95,7 @@ public class Principal extends Activity {
             }
             @Override public void onPageFinished(WebView v, String u) {
                 paginaLista = true;
-                if (irA != null) { js("verCajas()"); irA = null; }
+                if (irA != null) { js(irA); irA = null; }
                 if (compartido != null) { leerApk(compartido); compartido = null; }
             }
         });
@@ -117,7 +117,8 @@ public class Principal extends Activity {
     }
 
     void recibir(Intent i) {
-        if (i != null && "preparar".equals(i.getStringExtra("ir"))) { if (paginaLista) js("verCajas()"); else irA = "preparar"; }
+        String ir = i == null ? null : i.getStringExtra("ir"), f = "preparar".equals(ir) ? "verCajas()" : "respaldos".equals(ir) ? "verCopias()" : null;
+        if (f != null) { if (paginaLista) js(f); else irA = f; }
         if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return;
         Uri u = i.getParcelableExtra(Intent.EXTRA_STREAM);
         // Solo content://: un file:// ajeno podría apuntar a archivos internos de BoxiHub
@@ -169,6 +170,19 @@ public class Principal extends Activity {
         });
     }
 
+    /** Forgejo dice "pass" aquí sin pedir sesión; Nextcloud e Immich no. Un corte de red pasa como IOException. */
+    static boolean esForgejo(String base) throws java.io.IOException {
+        Red.Respuesta r = Red.pedir("GET", base + "/api/healthz", null, null, 10000);
+        return r.estado == 200 && r.texto().contains("\"pass\"");
+    }
+
+    void pedirAvisos() {
+        runOnUiThread(() -> {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 8);
+        });
+    }
+
     String sesion() { return "token " + datos.secreto(Datos.NUBE); }
 
     void leerApk(Uri u) {
@@ -212,7 +226,7 @@ public class Principal extends Activity {
         @JavascriptInterface public String estado() {
             try {
                 return new JSONObject().put("conectado", !datos.secreto(Datos.NUBE).isEmpty()).put("url", datos.leer("url")).put("usuario", datos.leer("usuario"))
-                    .put("github", !datos.secreto(Datos.GITHUB).isEmpty()).put("version", getPackageManager().getPackageInfo(getPackageName(), 0).versionName).toString();
+                    .put("github", !datos.secreto(Datos.GITHUB).isEmpty()).put("vence", datos.leer("vence")).put("version", getPackageManager().getPackageInfo(getPackageName(), 0).versionName).toString();
             } catch (Exception e) { return "{}"; }
         }
         @JavascriptInterface public String leer(String k) { return datos.leer("ui." + k); }
@@ -225,13 +239,26 @@ public class Principal extends Activity {
         @JavascriptInterface public void entrar(String id, String url, String usuario, String clave) {
             en(id, () -> {
                 String base = Datos.direccion(url);
+                // Es fácil poner la dirección de Fotos o Archivos: se busca Forgejo en el mismo servidor
+                boolean hay = false;
+                java.io.IOException corte = null;
+                try { hay = esForgejo(base); } catch (java.io.IOException e) { corte = e; }
+                if (!hay) {
+                    Uri b = Uri.parse(base);
+                    String otra = b.getScheme() + "://" + b.getHost() + ":3000";
+                    try { hay = !otra.equals(base) && esForgejo(otra); } catch (java.io.IOException e) { }
+                    if (!hay && corte != null) throw corte;
+                    if (!hay) throw new Exception("Ahí no responde Forgejo. Su dirección termina en :3000 y se instala con el instalador de BoxiHub.");
+                    base = otra;
+                }
+                final String nube = base;
                 String basico = "Basic " + Base64.encodeToString((usuario + ":" + clave).getBytes("UTF-8"), Base64.NO_WRAP);
                 JSONObject q = new JSONObject().put("name", "BoxiHub " + Build.MODEL + " " + System.currentTimeMillis())
                     .put("scopes", new JSONArray().put("write:repository").put("write:user").put("read:misc"));
-                Red.Respuesta r = Red.pedir("POST", base + "/api/v1/users/" + URLEncoder.encode(usuario, "UTF-8") + "/tokens", basico, q.toString(), 20000);
+                Red.Respuesta r = Red.pedir("POST", nube + "/api/v1/users/" + URLEncoder.encode(usuario, "UTF-8") + "/tokens", basico, q.toString(), 20000);
                 if (r.estado != 201) { responde(id, r.estado, r.texto()); return; }
                 if (!datos.guardarSecreto(Datos.NUBE, new JSONObject(r.texto()).getString("sha1"))) throw new Exception("El teléfono no pudo guardar la sesión.");
-                datos.guardar("url", base);
+                datos.guardar("url", nube);
                 datos.guardar("usuario", usuario);
                 responde(id, 200, estado());
             });
@@ -241,7 +268,7 @@ public class Principal extends Activity {
         @JavascriptInterface public void pedir(String id, String metodo, String ruta, String cuerpo) {
             en(id, () -> {
                 if (!ruta.startsWith("/api/v1/")) throw new Exception("Ruta inválida.");
-                Red.Respuesta r = Red.pedir(metodo, datos.leer("url") + ruta, sesion(), cuerpo, ruta.endsWith("/migrate") ? 7200000 : 60000);
+                Red.Respuesta r = Red.pedir(metodo, datos.leer("url") + ruta, sesion(), cuerpo, 60000);
                 responde(id, r.estado, r.texto());
             });
         }
@@ -294,9 +321,10 @@ public class Principal extends Activity {
         }
 
         /** Guarda la clave de GitHub solo si sirve para administrar el repositorio. */
-        @JavascriptInterface public void claveGithub(String id, String t) {
+        @JavascriptInterface public void claveGithub(String id, String pegada) {
             en(id, () -> {
-                if (t.isEmpty()) { datos.guardarSecreto(Datos.GITHUB, ""); responde(id, 200, estado()); return; }
+                String t = pegada.replaceAll("\\s", ""); // al copiar suelen colarse espacios o saltos
+                if (t.isEmpty()) { datos.guardarSecreto(Datos.GITHUB, ""); datos.guardar("vence", ""); responde(id, 200, estado()); return; }
                 if (!t.matches("[A-Za-z0-9_]{20,300}")) throw new Exception("Esa clave no parece de GitHub.");
                 Red.Respuesta r = Red.pedir("GET", "https://api.github.com/repos/NexumID/nexumid", "Bearer " + t, null, 20000);
                 if (r.estado == 401) throw new Exception("GitHub no aceptó esa clave.");
@@ -304,6 +332,7 @@ public class Principal extends Activity {
                 JSONObject p = new JSONObject(r.texto()).optJSONObject("permissions");
                 if (p == null || !p.optBoolean("push")) throw new Exception("Esa clave no tiene permiso para modificar NexumID.");
                 if (!datos.guardarSecreto(Datos.GITHUB, t)) throw new Exception("El teléfono no pudo guardar la clave.");
+                datos.guardar("vence", r.vence == null ? "" : r.vence);
                 responde(id, 200, estado());
             });
         }
@@ -315,15 +344,43 @@ public class Principal extends Activity {
             });
         }
 
-        @JavascriptInterface public void github(String id, String usuario, String clave) {
+        /** Versión más nueva de BoxiHub en la rama donde queda compilada. */
+        @JavascriptInterface public void novedad(String id) {
             en(id, () -> {
+                Red.Respuesta r = Red.pedir("GET", "https://api.github.com/repos/NexumID/NexumID/contents/?ref=boxihub-apk", null, null, 15000);
+                if (r.estado != 200) throw new Exception("GitHub respondió con error " + r.estado + ".");
+                JSONArray a = new JSONArray(r.texto());
+                JSONObject o = new JSONObject();
+                for (int i = 0; i < a.length(); i++) {
+                    String n = a.getJSONObject(i).getString("name");
+                    if (n.matches("BoxiHub-\\d+\\.\\d+\\.\\d+\\.apk")) o.put("v", n.substring(8, n.length() - 4)).put("url", "https://raw.githubusercontent.com/NexumID/NexumID/boxihub-apk/" + n);
+                }
+                responde(id, 200, o.toString());
+            });
+        }
+
+        /* La copia la lleva CopiaService en segundo plano; aquí solo se pide y se mira */
+        @JavascriptInterface public String copiar(String json, String clave) {
+            pedirAvisos();
+            String t = clave.replaceAll("\\s", "");
+            return CopiaService.partir(Principal.this, json, t.isEmpty() ? datos.secreto(Datos.GITHUB) : t);
+        }
+        @JavascriptInterface public String copias() { return CopiaService.estado(Principal.this); }
+        @JavascriptInterface public void olvidarCopias() { CopiaService.olvidar(Principal.this); }
+        @JavascriptInterface public void detenerCopias() { CopiaService.detener(); }
+
+        @JavascriptInterface public void github(String id, String usuario, String pegada) {
+            en(id, () -> {
+                boolean guardada = pegada.trim().isEmpty();
+                String clave = guardada ? datos.secreto(Datos.GITHUB) : pegada.replaceAll("\\s", "");
                 if (!usuario.matches("[A-Za-z0-9-]{1,40}")) throw new Exception("Usuario de GitHub inválido.");
                 String au = clave.isEmpty() ? null : "Bearer " + clave;
                 JSONArray todo = new JSONArray();
                 for (int p = 1; p < 6; p++) {
                     String u = au == null ? "https://api.github.com/users/" + usuario + "/repos?per_page=100&page=" + p : "https://api.github.com/user/repos?per_page=100&page=" + p;
                     Red.Respuesta r = Red.pedir("GET", u, au, null, 20000);
-                    if (r.estado != 200) throw new Exception(r.estado == 404 ? "No encontré ese usuario." : r.estado == 401 ? "GitHub no aceptó esa clave." : "GitHub respondió con error " + r.estado + ".");
+                    if (r.estado != 200) throw new Exception(r.estado == 404 ? "No encontré ese usuario." : r.estado == 401 ? guardada ? "La clave guardada venció o se borró. Pon una nueva en Ajustes." : "GitHub no aceptó esa clave." : "GitHub respondió con error " + r.estado + ".");
+                    if (guardada && r.vence != null) datos.guardar("vence", r.vence);
                     JSONArray a = new JSONArray(r.texto());
                     for (int i = 0; i < a.length(); i++) {
                         JSONObject g = a.getJSONObject(i);
