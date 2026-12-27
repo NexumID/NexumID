@@ -160,10 +160,30 @@ private const val TV_LIVE_BRIDGE = """
       });
     }
 
+    function selectOnlyLiveAndChannels() {
+      var nav = document.getElementById("barra-tele");
+      if (nav) {
+        nav.querySelectorAll("[data-ir]").forEach(function (el) {
+          var keep = el.getAttribute("data-ir") === "vivo" ||
+                     el.getAttribute("data-ir") === "canales";
+          el.style.setProperty("display", keep ? "flex" : "none", "important");
+          el.hidden = !keep;
+        });
+      }
+      document.querySelectorAll("main > section").forEach(function (section) {
+        var keep = section.id === "vista-vivo" || section.id === "vista-canales";
+        section.hidden = !keep;
+        section.style.setProperty("display", keep ? "block" : "none", "important");
+      });
+      var vivo = document.querySelector("#barra-tele [data-ir='vivo']");
+      if (vivo && document.getElementById("vista-vivo")?.hidden) vivo.click();
+    }
+
     function hideMobileSections() {
       applySbcBrand();
       hideInstallGuide();
       forceHorizontalTV();
+      selectOnlyLiveAndChannels();
       document.querySelectorAll("button,a,[role='button'],[tabindex]").forEach(function (el) {
         var text = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
         var hide = /^(Buscar|Pelis|Perfil|Inicio|Agenda|Próximos|Pasados)$/i.test(text);
@@ -267,7 +287,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_FULLSCREEN or
             View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
