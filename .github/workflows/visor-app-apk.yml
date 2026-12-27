@@ -1,10 +1,9 @@
-name: Compilar Visor iPhone
+name: Compilar Epic+ Deportes TV
 
-# Compila visor-app/ y deja el APK de prueba como artefacto (no publica en la web).
 on:
   workflow_dispatch:
   push:
-    branches: ['visor-iphone']
+    branches: ['epic-live-tv-module']
     paths:
       - 'visor-app/**'
       - '.github/workflows/visor-app-apk.yml'
@@ -29,5 +28,5 @@ jobs:
           ./gradlew assembleDebug --stacktrace --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: Visor-iPhone
+          name: Epic-Deportes-TV
           path: visor-app/app/build/outputs/apk/debug/app-debug.apk
