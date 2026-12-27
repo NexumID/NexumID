@@ -89,7 +89,7 @@ private const val TV_LIVE_BRIDGE = """
         document.querySelectorAll("[alt],[title],[aria-label]").forEach(function (el) {
           ["alt", "title", "aria-label"].forEach(function (attr) {
             var value = el.getAttribute(attr);
-            if (value) el.setAttribute(attr, sbcBrand(value));
+            if (value) {\n              var branded = sbcBrand(value);\n              if (branded !== value) el.setAttribute(attr, branded);\n            }
           });
         });
         document.title = "SBC TV";
