@@ -429,6 +429,23 @@
       "tamano": "30.6 MB",
       "sha256": "2b48189493f275f4c7c3252986b074eea5fa6647b59ece0af29ca272d6477dd7",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/chiletv-sin-anuncios-sbc-tv.png?v=1798395816822"
+    },
+    {
+      "id": "chiletv-sbc-actualizacion-movil",
+      "nombre": "ChileTV SBC actualizacion movil",
+      "version": "20.10.03",
+      "descripcion": "Se removieron anuncios",
+      "categoria": "Otras",
+      "plataforma": "todas",
+      "paquete": "com.fralegon.chiletv",
+      "destacada": true,
+      "actualizado": "2026-12-27",
+      "versionCode": 201010,
+      "archivo": "ChileTV-SBC-actualizacion-movil.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/ChileTV-SBC-actualizacion-movil.apk?v=a03a8e134d05",
+      "tamano": "26.9 MB",
+      "sha256": "a03a8e134d05b3081bd9dcdc04915ad9d19e05ce0a7c5109c9359e36af3a0dbf",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/chiletv-sbc-actualizacion-movil.png?v=1798395929939"
     }
   ],
   "soporte": {
