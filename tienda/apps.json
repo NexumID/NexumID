@@ -394,6 +394,23 @@
       "tamano": "34.1 MB",
       "sha256": "28501b48f66d065fea9383bdb148630a53a1593c8f059fe860ac69678cefc5ef",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/animeav1-sbc.png?v=1797964780008"
+    },
+    {
+      "id": "xuper-vpn-optimizado-oled",
+      "nombre": "Xuper vpn optimizado oled",
+      "version": "4.99.3",
+      "descripcion": "Xuper con antibloqueo optimizado por Smartboxconnect",
+      "categoria": "Streaming",
+      "plataforma": "todas",
+      "paquete": "com.smartboxconnect.tv",
+      "destacada": true,
+      "actualizado": "2026-12-26",
+      "versionCode": 4,
+      "archivo": "Xuper-vpn-optimizado-oled.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/Xuper-vpn-optimizado-oled.apk?v=3566176edc53",
+      "tamano": "47.6 MB",
+      "sha256": "3566176edc5316dbc7af85606b4a914c3bba5e2936927b40423115484721a58a",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-vpn-optimizado-oled.webp?v=1798336300142"
     }
   ],
   "soporte": {
