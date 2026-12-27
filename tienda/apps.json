@@ -1,6 +1,6 @@
 {
   "tienda": "Smart Box Connect",
-  "actualizado": "2026-12-26",
+  "actualizado": "2026-12-27",
   "apps": [
     {
       "id": "sbc-tienda",
@@ -411,6 +411,23 @@
       "tamano": "47.6 MB",
       "sha256": "3566176edc5316dbc7af85606b4a914c3bba5e2936927b40423115484721a58a",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-vpn-optimizado-oled.webp?v=1798336300142"
+    },
+    {
+      "id": "reel-short-desbloqueado",
+      "nombre": "Reel Short (desbloqueado)",
+      "version": "4.1.01",
+      "descripcion": "Todos los CAP desbloqueado",
+      "categoria": "Otras",
+      "plataforma": "movil",
+      "paquete": "com.newleaf.app.android",
+      "destacada": true,
+      "actualizado": "2026-12-27",
+      "versionCode": 41001,
+      "archivo": "Reel-Short-desbloqueado.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/Reel-Short-desbloqueado.apk?v=fa47662e1002",
+      "tamano": "76.0 MB",
+      "sha256": "fa47662e1002586d29a4431ba4a59a9ad93efab950881fa3805d8aceb0eb02a2",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/reel-short-desbloqueado.jpg?v=1798374561172"
     }
   ],
   "soporte": {
