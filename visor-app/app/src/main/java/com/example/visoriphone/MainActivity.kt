@@ -11,7 +11,7 @@ import android.widget.FrameLayout
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 
-private const val URL_INICIO = "https://epicplustv.com"
+private const val URL_INICIO = "https://epictvparaiphone.top/iphone/"
 
 private const val UA_IPHONE =
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) " +
