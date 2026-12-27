@@ -11,8 +11,8 @@ android {
         applicationId 'com.example.visoriphone'
         minSdk 24
         targetSdk 34
-        versionCode 8
-        versionName '2.5-sbc-tv-live-channels'
+        versionCode 9
+        versionName '2.6-sbc-tv-live-channels'
     }
 
     compileOptions {
