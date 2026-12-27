@@ -170,7 +170,11 @@ public class CopiaService extends Service {
                 if (d.r != null) {
                     if (d.r.estado == 201) return "ok";
                     if (d.r.estado == 401) throw new Corta(VENCIDA);
-                    if (d.r.estado != 409) throw new Exception(motivo(d.r, x.optBoolean("p")));
+                    if (d.r.estado != 409) {
+                        // Forgejo avisa que falló, pero deja el proyecto vacío
+                        try { borrarVacio(u); } catch (IOException e) { x.put("re", true); }
+                        throw new Exception(motivo(d.r, x.optBoolean("p")));
+                    }
                     // Ya existe: o está completo, o el servidor lo está copiando desde antes
                     estaba = intento == 0;
                     visto = true;
