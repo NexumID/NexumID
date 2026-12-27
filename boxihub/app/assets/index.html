@@ -159,7 +159,7 @@ window._sub=s=>{if(!subiendo)return;if(!s.fin&&!s.error)return prog(s.pct);const
 
 /* respaldos */
 let K=null;
-const pideCopias=l=>l.map(g=>({n:g.n||g.name,url:g.url||g.clone_url.replace(/\.git$/,''),kb:g.kb??g.size,p:g.p??g.private}));
+const pideCopias=l=>l.map(g=>({n:g.n||g.name,url:g.url||g.clone_url.replace(/\.git$/,''),kb:g.kb??g.size,p:g.p??g.private,re:!!g.re}));
 function copiaYa(l,k){const e=N.copiar(JSON.stringify(l),k||'');if(e){av(e);return false}K=JSON.parse(N.copias());return true}
 function pintaK(){const c=$('kc');if(!c)return;if(!K){c.innerHTML='';return}
  const S={espera:['','En espera'],va:['','Copiando'],ok:['si','Listo'],ya:['si','Ya estaba'],mal:['no','Falló']},hay=K.l.filter(x=>x.e==='ok'||x.e==='ya').length,faltan=K.l.filter(x=>x.e==='mal'||x.e==='espera');

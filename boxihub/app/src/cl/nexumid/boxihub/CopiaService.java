@@ -13,6 +13,7 @@ import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
 import java.io.IOException;
+import java.net.HttpURLConnection;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -25,6 +26,7 @@ import org.json.JSONObject;
 public class CopiaService extends Service {
     private static final int CURSO = 45, FIN = 46;
     private static final long SIN_CONTACTO = 30 * 60_000L, MAXIMO = 3 * 60 * 60_000L;
+    private static final String VENCIDA = "Tu sesión con el servidor venció. Entra de nuevo y repite.";
     private static JSONObject trabajo;
     private static boolean corriendo;
     private static volatile boolean parar;
@@ -54,7 +56,7 @@ public class CopiaService extends Service {
 
     static void detener() { parar = true; }
 
-    /** Recibe [{n,url,kb,p}]. Devuelve un error, o vacío si partió. */
+    /** Recibe [{n,url,kb,p,re}]. Devuelve un error, o vacío si partió. */
     static synchronized String partir(Context c, String json, String conClave) {
         if (corriendo) return "Ya hay una copia en curso.";
         try {
@@ -64,7 +66,7 @@ public class CopiaService extends Service {
                 JSONObject x = q.getJSONObject(i);
                 // La clave solo puede viajar hacia un proyecto de GitHub
                 if (!x.getString("url").matches("https://github\\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+")) return "Uno de los proyectos no es de GitHub.";
-                o.add(new JSONObject().put("n", x.getString("n")).put("url", x.getString("url")).put("kb", x.optLong("kb")).put("p", x.optBoolean("p")).put("e", "espera").put("d", ""));
+                o.add(new JSONObject().put("n", x.getString("n")).put("url", x.getString("url")).put("kb", x.optLong("kb")).put("p", x.optBoolean("p")).put("re", x.optBoolean("re")).put("e", "espera").put("d", ""));
             }
             if (o.isEmpty()) return "Elige al menos uno.";
             // Primero los livianos: quedan a salvo pronto aunque el grande tarde
@@ -122,7 +124,25 @@ public class CopiaService extends Service {
     private String base() { return datos.leer("url") + "/api/v1/repos/"; }
     private String sesion() { return "token " + datos.secreto(Datos.NUBE); }
 
-    /** Pide la copia. Devuelve "ok" o "ya". */
+    /** La petición queda abierta mientras el servidor copia: si algo falla, él lo dice y limpia lo que dejó a medias. */
+    private final class Pedida extends Thread {
+        private final HttpURLConnection c;
+        private final String cuerpo;
+        volatile Red.Respuesta r;
+        volatile boolean cortada;
+        Pedida(String cuerpo, int espera) throws IOException {
+            this.cuerpo = cuerpo;
+            c = Red.abrir("POST", base() + "migrate", sesion(), espera);
+            setDaemon(true);
+        }
+        @Override public void run() {
+            try { Red.escribir(c, cuerpo); r = Red.leer(c, 1 << 20); }
+            catch (IOException | RuntimeException e) { cortada = true; }
+            finally { c.disconnect(); }
+        }
+    }
+
+    /** Pide la copia y pregunta cómo va, por si la conexión se corta. Devuelve "ok" o "ya". */
     private String copiar(JSONObject x, int turno) throws Exception {
         String url = x.getString("url"), n = x.getString("n");
         JSONObject q = new JSONObject().put("clone_addr", url).put("repo_name", n).put("repo_owner", datos.leer("usuario")).put("service", "git")
@@ -132,59 +152,75 @@ public class CopiaService extends Service {
             if (clave.isEmpty()) throw new Exception("Es privado: falta la clave de GitHub");
             q.put("auth_username", url.split("/")[3]).put("auth_password", clave);
         }
-        // En las pruebas la primera espera es mínima, para recorrer siempre el camino de una conexión cortada
+        String u = base() + Uri.encode(datos.leer("usuario")) + "/" + Uri.encode(n);
+        boolean limpia = x.optBoolean("re");
+        if (limpia) borrarVacio(u);
+        // En las pruebas se corta la primera petición, para recorrer siempre ese camino
         boolean prueba = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
-        long limite = System.currentTimeMillis() + SIN_CONTACTO;
-        for (int intento = 0; ; intento++) {
-            try {
-                Red.Respuesta r = Red.pedir("POST", base() + "migrate", sesion(), q.toString(), prueba && turno == 0 && intento == 0 ? 150 : 60000);
-                if (r.estado == 201) return "ok";
-                if (r.estado == 401) throw new Corta("Tu sesión con el servidor venció. Entra de nuevo y repite.");
-                if (r.estado == 409) return intento > 0 ? esperar(n, true) ? "ok" : fallo() : esperar(n, true) ? "ya" : fallo();
-                throw new Exception(motivo(r));
-            } catch (IOException e) {
-                // Una copia grande tarda más que la espera: el servidor sigue solo y aquí se le pregunta
-                if (esperar(n, false)) return "ok";
-                if (System.currentTimeMillis() > limite || intento > 4) throw new Exception("No llego a tu nube. Enciende Tailscale y repite");
+        long inicio = System.currentTimeMillis(), contacto = inicio;
+        // Tras un corte se espera según el peso, a medio MB por segundo como mínimo
+        long margen = prueba ? 40_000L : Math.min(MAXIMO, 10 * 60_000L + x.optLong("kb") * 1000 / 512);
+        boolean visto = false, estaba = false;
+        for (int intento = 0; intento < 200; intento++) {
+            Pedida d = new Pedida(q.toString(), prueba && turno == 0 && intento == 0 && !limpia ? 150 : (int) MAXIMO);
+            d.start();
+            while (true) {
+                d.join(4000);
+                if (parar) throw new Corta("Dejé de esperar. Tu servidor termina solo el que estaba en curso.");
+                if (d.r != null) {
+                    if (d.r.estado == 201) return "ok";
+                    if (d.r.estado == 401) throw new Corta(VENCIDA);
+                    if (d.r.estado != 409) throw new Exception(motivo(d.r, x.optBoolean("p")));
+                    // Ya existe: o está completo, o el servidor lo está copiando desde antes
+                    estaba = intento == 0;
+                    visto = true;
+                    d.r = null;
+                    d.cortada = true;
+                }
+                try {
+                    Red.Respuesta r = Red.pedir("GET", u, sesion(), null, 15000);
+                    contacto = System.currentTimeMillis();
+                    if (r.estado == 401) throw new Corta(VENCIDA);
+                    if (r.estado == 200) {
+                        JSONObject o = new JSONObject(r.texto());
+                        if (!o.optBoolean("empty")) {
+                            if (!o.optBoolean("mirror")) throw new Exception("Ya tienes una app con ese nombre en tu servidor");
+                            d.join(8000); // que el servidor cierre la copia con calma
+                            return estaba ? "ya" : "ok";
+                        }
+                        visto = true;
+                    }
+                    if (r.estado == 404 && d.cortada) {
+                        if (visto) throw new Exception("Tu servidor no pudo copiarlo. Revisa el espacio y la clave");
+                        break; // la petición nunca llegó: se repite
+                    }
+                } catch (IOException e) {
+                    if (System.currentTimeMillis() - contacto > SIN_CONTACTO) throw new Exception("Perdí el contacto con tu nube. Puede seguir copiando: revisa más tarde");
+                }
+                if (System.currentTimeMillis() - inicio > (d.cortada ? margen : MAXIMO)) {
+                    x.put("re", true);
+                    throw new Exception("Se cortó la conexión y la copia no terminó. Toca «Copiar los que faltan»");
+                }
             }
         }
+        throw new Exception("No llego a tu nube. Enciende Tailscale y repite");
     }
 
-    private static String fallo() throws Exception { throw new Exception("Tu servidor no pudo copiarlo. Revisa el espacio y la clave"); }
+    /** Una copia que falló sin conexión deja un respaldo vacío que estorba. Solo se borra si de verdad está vacío. */
+    private void borrarVacio(String u) throws Exception {
+        Red.Respuesta r = Red.pedir("GET", u, sesion(), null, 15000);
+        if (r.estado != 200) return;
+        JSONObject o = new JSONObject(r.texto());
+        if (o.optBoolean("mirror") && o.optBoolean("empty")) Red.pedir("DELETE", u, sesion(), null, 60000);
+    }
 
-    private static String motivo(Red.Respuesta r) {
+    private static String motivo(Red.Respuesta r, boolean privado) {
         String m = "";
         try { m = new JSONObject(r.texto()).optString("message"); } catch (JSONException e) { }
         String b = m.toLowerCase(java.util.Locale.ROOT);
-        if (b.contains("auth") || b.contains("could not read username") || b.contains("403")) return "GitHub no aceptó la clave para este proyecto";
+        if (b.contains("auth") || b.contains("could not read username") || b.contains("403") || b.contains("not found"))
+            return privado ? "GitHub no aceptó la clave para este proyecto" : "GitHub no lo encontró, o es privado";
         return m.isEmpty() ? "Tu servidor respondió con error " + r.estado : m.length() > 140 ? m.substring(0, 140) : m;
-    }
-
-    /** true = copia completa. false = el proyecto no existe en el servidor (nunca partió). */
-    private boolean esperar(String n, boolean existia) throws Exception {
-        long fin = System.currentTimeMillis() + MAXIMO, contacto = System.currentTimeMillis();
-        String u = base() + Uri.encode(datos.leer("usuario")) + "/" + Uri.encode(n);
-        boolean visto = existia;
-        while (System.currentTimeMillis() < fin) {
-            try {
-                Red.Respuesta r = Red.pedir("GET", u, sesion(), null, 15000);
-                contacto = System.currentTimeMillis();
-                if (r.estado == 401) throw new Corta("Tu sesión con el servidor venció. Entra de nuevo y repite.");
-                // Si falla, el servidor borra el proyecto a medio copiar
-                if (r.estado == 404) { if (visto) fallo(); return false; }
-                if (r.estado == 200) {
-                    JSONObject j = new JSONObject(r.texto());
-                    if (!j.optBoolean("mirror") && !j.optBoolean("empty")) throw new Exception("Ya tienes una app con ese nombre en tu servidor");
-                    if (!j.optBoolean("empty")) return true;
-                    visto = true;
-                }
-            } catch (IOException e) {
-                if (System.currentTimeMillis() - contacto > SIN_CONTACTO) throw new Exception("Perdí el contacto con tu nube. Puede seguir copiando: revisa más tarde");
-            }
-            if (parar) throw new Corta("Dejé de esperar. Tu servidor termina solo el que estaba en curso.");
-            Thread.sleep(4000);
-        }
-        throw new Exception("Está tardando demasiado. Tu servidor puede seguir copiando: revisa más tarde");
     }
 
     private void poner(JSONObject x, String e, String d) throws JSONException {
