@@ -1,4 +1,4 @@
-name: Compilar Epic+ Deportes TV
+name: Compilar SBC Deportes TV
 
 on:
   workflow_dispatch:
@@ -28,5 +28,5 @@ jobs:
           ./gradlew assembleDebug --stacktrace --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: Epic-Deportes-TV
+          name: SBC-Deportes-TV
           path: visor-app/app/build/outputs/apk/debug/app-debug.apk
