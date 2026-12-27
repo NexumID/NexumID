@@ -153,7 +153,7 @@ lista = json.dumps([{'n': 'git-consortium', 'url': G + 'git-consortium', 'kb': 2
                     {'n': 'no-existe', 'url': G + 'no-existe-7391', 'kb': 3}, {'n': 'privado', 'url': G + 'privado', 'kb': 4, 'p': True}])
 assert p.js("Android.copiar(JSON.stringify([{n:'x',url:'https://example.com/a/b',kb:1}]),'')"), 'Aceptó un sitio que no es GitHub'
 assert p.js(f"Android.copiar({json.dumps(lista)},'')") == '', 'No partió la copia'
-adb('shell', 'input', 'keyevent', '3')  # con BoxiHub en segundo plano
+if not os.environ['VAR'].startswith('sin'): adb('shell', 'input', 'keyevent', '3')
 print('  con la app en segundo plano:', 'CopiaService' in adb('shell', 'dumpsys', 'activity', 'services', PAQ))
 for _ in range(90):
     c = {r['name'] for r in json.loads(forgejo('/user/repos')) if r['mirror'] and not r['empty']}
@@ -185,6 +185,11 @@ time.sleep(1); foto('5-iptv')
 adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5); foto('6-confirmar')
 p.js("Android.panel('launcher','Launcher','')")
 q = Pagina('Launcher · BoxiHub')
+for vez in range(8):
+    time.sleep(5)
+    print('  DIAG', vez, q.js("""(async()=>{let o=[navigator.onLine];for(const u of ['https://api.github.com/repos/NexumID/NexumID/contents/launcher/config.json','https://api.github.com/zen'])for(const hd of [{},{Authorization:'Bearer x'}])try{const r=await fetch(u,{cache:'no-store',headers:hd});o.push(r.status)}catch(e){o.push(String(e))}o.push(document.getElementById('li').textContent.slice(0,60));return JSON.stringify(o)})()"""), flush=True)
+    p.js("window.dd='';nat('novedad').then(x=>dd='ok '+JSON.stringify(x),e=>dd='mal '+e.message)"); time.sleep(3)
+    print('  NATIVO', p.js('window.dd'), flush=True)
 # El emulador a veces pierde la red un momento: se toca «Reintentar», como haría una persona
 q.espera("(t=>{if(t.includes('No llego'))document.getElementById('re')?.click();return document.querySelectorAll('#fo button').length==0&&(t.includes('venció')||t.includes('permiso'))})(document.getElementById('li').textContent)", 'panel del launcher llega a GitHub y avisa si la clave no sirve', 150)
 q.js("fetch('https://example.com/').then(r=>r.text()).then(t=>window.fuera=t,()=>window.fuera='')")
