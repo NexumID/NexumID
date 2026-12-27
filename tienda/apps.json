@@ -436,7 +436,7 @@
       "version": "20.10.03",
       "descripcion": "Se removieron anuncios",
       "categoria": "Otras",
-      "plataforma": "todas",
+      "plataforma": "movil",
       "paquete": "com.fralegon.chiletv",
       "destacada": true,
       "actualizado": "2026-12-27",
