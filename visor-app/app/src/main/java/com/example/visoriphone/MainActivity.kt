@@ -276,6 +276,11 @@ class MainActivity : Activity() {
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 view.evaluateJavascript(TV_LIVE_BRIDGE, null)
             }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                // En TV Box antiguos document-start no existe: aquí el DOM ya está listo.
+                view.evaluateJavascript(TV_LIVE_BRIDGE, null)
+            }
         }
 
         web.webChromeClient = object : WebChromeClient() {
