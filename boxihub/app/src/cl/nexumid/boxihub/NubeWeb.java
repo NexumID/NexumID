@@ -11,6 +11,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.HttpAuthHandler;
+import android.webkit.MimeTypeMap;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -31,6 +32,9 @@ import androidx.webkit.WebViewFeature;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Forgejo, Fotos y Archivos dentro de BoxiHub. En casa va directo; fuera, las páginas pasan por
@@ -118,12 +122,12 @@ public class NubeWeb extends Activity {
             }
         });
         web.setDownloadListener((u, agente, dispo, tipo, largo) -> {
-            android.util.Log.i("BoxiHub", "descarga " + Uri.parse(u).getHost() + " " + tipo + " " + largo);
             Uri mio = propia(Uri.parse(u));
             if (mio == null) { aviso("Ese archivo no se puede bajar desde aquí."); return; }
             String enlace = mio.toString();
             aviso("Descargando. Míralo en tus notificaciones.");
-            Bajadas.bajar(this, enlace, URLUtil.guessFileName(enlace, dispo, tipo), tipo, "Cookie", CookieManager.getInstance().getCookie(enlace), this::aviso);
+            String n = nombre(mio, dispo, tipo), t = MimeTypeMap.getSingleton().getMimeTypeFromExtension(n.substring(n.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT));
+            Bajadas.bajar(this, enlace, n, t == null ? tipo : t, "Cookie", CookieManager.getInstance().getCookie(enlace), this::aviso);
         });
     }
 
@@ -133,6 +137,16 @@ public class NubeWeb extends Activity {
         int p = u.getPort();
         if (equipo.equals(h)) return u;
         return h != null && "http".equals(u.getScheme()) && Datos.privada(h) && (p == 3000 || p == 2283 || p == 8080) ? u.buildUpon().encodedAuthority(equipo + ":" + p).build() : null;
+    }
+
+    /** Android le pone .bin a los APK que el servidor manda como archivo genérico: se respeta el nombre real. */
+    static String nombre(Uri u, String dispo, String tipo) {
+        String d = dispo == null ? "" : dispo;
+        Matcher m = Pattern.compile("filename\\*\\s*=\\s*UTF-8''([^;]+)", Pattern.CASE_INSENSITIVE).matcher(d);
+        String n = m.find() ? Uri.decode(m.group(1).trim()) : "";
+        if (n.isEmpty()) { m = Pattern.compile("filename\\s*=\\s*(?:\"([^\"]+)\"|([^;]+))", Pattern.CASE_INSENSITIVE).matcher(d); if (m.find()) n = (m.group(1) != null ? m.group(1) : m.group(2)).trim(); }
+        if (n.isEmpty() && u.getLastPathSegment() != null && u.getLastPathSegment().matches(".+\\.[A-Za-z0-9]{1,8}")) n = u.getLastPathSegment();
+        return n.isEmpty() ? URLUtil.guessFileName(u.toString(), dispo, tipo) : n;
     }
 
     private TextView texto(String t, int alto, Typeface letra) {
@@ -221,7 +235,7 @@ public class NubeWeb extends Activity {
         if (boton) fallo = true;
     }
 
-    private void aviso(String t) { android.util.Log.i("BoxiHub", t); runOnUiThread(() -> Toast.makeText(getApplicationContext(), t, Toast.LENGTH_LONG).show()); }
+    private void aviso(String t) { runOnUiThread(() -> Toast.makeText(getApplicationContext(), t, Toast.LENGTH_LONG).show()); }
 
     private final class Cliente extends WebViewClient {
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
