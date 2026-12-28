@@ -162,7 +162,7 @@ public class CopiaService extends Service {
         long margen = prueba ? 40_000L : Math.min(MAXIMO, 10 * 60_000L + x.optLong("kb") * 1000 / 512);
         boolean visto = false, estaba = false;
         for (int intento = 0; intento < 200; intento++) {
-            Pedida d = new Pedida(q.toString(), prueba && turno == 0 && intento == 0 && !limpia ? 60 : (int) MAXIMO);
+            Pedida d = new Pedida(q.toString(), prueba && turno == 0 && intento == 0 && !limpia && datos.leer("ui.sincorte").isEmpty() ? 60 : (int) MAXIMO);
             d.start();
             while (true) {
                 d.join(4000);
