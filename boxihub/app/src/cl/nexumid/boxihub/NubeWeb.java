@@ -223,9 +223,10 @@ public class NubeWeb extends Activity {
      * Una descarga así falla antes de llegar a esta clase: se corrige en la página, al tocar el enlace.
      */
     private void enlaces() {
-        if (equipo.equals(Uri.parse(String.valueOf(web.getUrl())).getHost())) web.evaluateJavascript("(function(){if(window.bxEnlaces)return;window.bxEnlaces=1;"
-            // Sin esta casilla habría que entrar cada vez que se abre la app
-            + "var m=document.querySelector('form input[name=remember][type=checkbox]');if(m)m.checked=true;"
+        if (equipo.equals(Uri.parse(String.valueOf(web.getUrl())).getHost())) web.evaluateJavascript("(function(){"
+            // Sin esta casilla habría que entrar cada vez que se abre la app. Se marca una vez: si la persona la quita, se respeta
+            + "var m=document.querySelector('form input[name=remember][type=checkbox]');if(m&&!m.dataset.bx){m.dataset.bx=1;m.checked=true}"
+            + "if(window.bxEnlaces)return;window.bxEnlaces=1;"
             + "document.addEventListener('click',function(e){"
             + "var a=e.target.closest&&e.target.closest('a[href]');if(!a||a.protocol!='http:'||a.host==location.host)return;"
             + "if(a.port==location.port&&(a.hostname.indexOf('.')<0||/^(10|127|192\\.168|100|172)\\.[\\d.]+$/.test(a.hostname))){a.href=location.origin+a.pathname+a.search+a.hash;a.removeAttribute('target')}},true)})()", null);
@@ -256,7 +257,7 @@ public class NubeWeb extends Activity {
         }
         @Override public void onPageStarted(WebView v, String u, Bitmap i) { if (!fallo && web.getVisibility() == View.VISIBLE) motivo.setText("Cargando…"); }
         @Override public void onPageCommitVisible(WebView v, String u) { if (!fallo) falla.setVisibility(View.GONE); enlaces(); }
-        @Override public void onPageFinished(WebView v, String u) { enlaces(); }
+        @Override public void onPageFinished(WebView v, String u) { enlaces(); CookieManager.getInstance().flush(); }
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
             if (r.isForMainFrame()) avisar("No llego a tu nube. Revisa que tengas internet y que tu servidor esté encendido.", true);
         }
