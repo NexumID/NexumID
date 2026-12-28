@@ -13,9 +13,9 @@ T=$(mktemp -d)
 mkdir -p "$T/clases" "$T/dex" "$T/assets"
 cp -r assets/. "$T/assets/"
 # Biblioteca oficial de Android para que las páginas de la nube usen la red integrada
-WK=libs/webkit-1.8.0.aar; WKSHA=PENDIENTE
+WK=libs/webkit-1.8.0.aar
 [ -f $WK ] || curl -fsSL --retry 4 -o $WK https://dl.google.com/android/maven2/androidx/webkit/webkit/1.8.0/webkit-1.8.0.aar
-echo "webkit $(sha256sum $WK)"; unzip -l $WK
+echo "a1981daa8bf84236997c43b184e0300099220b89e74b6581eb468ba37c744579  $WK" | sha256sum -c
 unzip -q $WK classes.jar -d "$T/webkit"
 unzip -q libs/puente.aar classes.jar 'jni/*' -d "$T/puente"
 cp AndroidManifest.xml "$T/AndroidManifest.xml"

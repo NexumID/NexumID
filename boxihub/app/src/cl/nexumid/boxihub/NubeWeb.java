@@ -43,7 +43,7 @@ public class NubeWeb extends Activity {
     private WebView web;
     private LinearLayout falla;
     private TextView motivo, titulo;
-    private String base, equipo;
+    private String base, equipo, inicio = "/";
     private boolean cargada, fallo, preparando, otraVez, abierta;
     private ValueCallback<Uri[]> archivos;
     private final Runnable cambioRed = () -> runOnUiThread(() -> { if (abierta) web.postDelayed(() -> { if (abierta) preparar(); }, 1500); });
@@ -54,6 +54,8 @@ public class NubeWeb extends Activity {
         Datos datos = new Datos(this);
         String cual = getIntent().getStringExtra("cual");
         base = "fotos".equals(cual) ? datos.servicio(2283) : "archivos".equals(cual) ? datos.servicio(8080) : datos.leer("url");
+        // Forgejo: directo a entrar. Con la sesión abierta, él mismo lleva al inicio
+        if (!"fotos".equals(cual) && !"archivos".equals(cual)) inicio = "/user/login";
         equipo = Uri.parse(base).getHost();
         if (equipo == null) { finish(); return; }
         float dp = getResources().getDisplayMetrics().density;
@@ -169,7 +171,7 @@ public class NubeWeb extends Activity {
     private void cargar() {
         if (cargada && !fallo) return;
         fallo = false;
-        if (cargada && web.getUrl() != null) web.reload(); else web.loadUrl(base + "/");
+        if (cargada && web.getUrl() != null) web.reload(); else web.loadUrl(base + inicio);
         cargada = true;
     }
 
