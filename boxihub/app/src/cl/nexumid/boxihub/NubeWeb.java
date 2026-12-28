@@ -203,6 +203,16 @@ public class NubeWeb extends Activity {
         ProxyController.getInstance().setProxyOverride(c.build(), Runnable::run, despues);
     }
 
+    /**
+     * Forgejo escribe algunos enlaces con el nombre del servidor en la casa (http://nube:3000), que fuera no existe.
+     * Una descarga así falla antes de llegar a esta clase: se corrige en la página, al tocar el enlace.
+     */
+    private void enlaces() {
+        if (equipo.equals(Uri.parse(String.valueOf(web.getUrl())).getHost())) web.evaluateJavascript("(function(){if(window.bxEnlaces)return;window.bxEnlaces=1;document.addEventListener('click',function(e){"
+            + "var a=e.target.closest&&e.target.closest('a[href]');if(!a||a.protocol!='http:'||a.host==location.host)return;"
+            + "if(a.port==location.port&&(a.hostname.indexOf('.')<0||/^(10|127|192\\.168|100|172)\\.[\\d.]+$/.test(a.hostname))){a.href=location.origin+a.pathname+a.search+a.hash;a.removeAttribute('target')}},true)})()", null);
+    }
+
     private void avisar(String t, boolean boton) {
         motivo.setText(t);
         falla.getChildAt(1).setVisibility(boton ? View.VISIBLE : View.GONE);
@@ -227,7 +237,8 @@ public class NubeWeb extends Activity {
             else a.cancel();
         }
         @Override public void onPageStarted(WebView v, String u, Bitmap i) { if (!fallo && web.getVisibility() == View.VISIBLE) motivo.setText("Cargando…"); }
-        @Override public void onPageCommitVisible(WebView v, String u) { if (!fallo) falla.setVisibility(View.GONE); }
+        @Override public void onPageCommitVisible(WebView v, String u) { if (!fallo) falla.setVisibility(View.GONE); enlaces(); }
+        @Override public void onPageFinished(WebView v, String u) { enlaces(); }
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
             if (r.isForMainFrame()) avisar("No llego a tu nube. Revisa que tengas internet y que tu servidor esté encendido.", true);
         }
