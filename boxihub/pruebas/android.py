@@ -269,11 +269,16 @@ p.js(f"Android.bajar({json.dumps(arch['browser_download_url'])},'desde-fuera.apk
 p.espera("document.getElementById('av').textContent.includes('Quedó en Descargas')", 'baja el APK por la red privada', 180)
 assert adb('shell', 'sha256sum', '/sdcard/Download/desde-fuera.apk').split()[0] == buena, 'La descarga desde fuera llegó distinta'
 print('  bien: subida y descarga idénticas')
-assert p.js("Android.copiar(JSON.stringify([{n:'Spoon-Knife',url:'https://github.com/octocat/Spoon-Knife',kb:3}]),'')") == ''
-adb('shell', 'input', 'keyevent', '3')
-time.sleep(100)  # más que el apagado por falta de uso
-print('  en segundo plano:', p.js('Android.red()'), p.js('Android.copias()'))
-p.espera("(k=>k.fin&&k.l[0].e=='ok')(JSON.parse(Android.copias()))", 'respaldo de fondo por la red privada', 120)
+def respaldar(repite):
+    assert p.js("Android.copiar(JSON.stringify([{n:'Spoon-Knife',url:'https://github.com/octocat/Spoon-Knife',kb:3,re:%s}]),'')" % repite) == ''
+    adb('shell', 'input', 'keyevent', '3')
+    p.espera("JSON.parse(Android.copias()).fin", 'la copia desde fuera termina, con la app en segundo plano', 150)
+    print('  ', p.js('Android.copias()'), flush=True)
+    return p.js("JSON.parse(Android.copias()).l[0].e")
+# La versión de pruebas corta a propósito la primera petición: si la copia quedó a medias, se repite
+if respaldar('false') != 'ok':
+    adb('shell', 'am', 'start', '-W', '-n', f'{PAQ}/.Principal'); time.sleep(2)
+    assert respaldar('true') == 'ok', 'No se pudo repetir el respaldo desde fuera'
 p.espera("JSON.parse(Android.red()).fase=='APAGADA'", 'se apaga sola cuando no se usa', 150)
 adb('shell', 'am', 'force-stop', PAQ); adb('shell', 'am', 'start', '-W', '-n', f'{PAQ}/.Principal')
 p = Pagina('boxihub.invalid')

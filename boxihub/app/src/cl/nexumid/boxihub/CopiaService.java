@@ -251,18 +251,21 @@ public class CopiaService extends Service {
         synchronized (CopiaService.class) {
             JSONArray l = trabajo.optJSONArray("l");
             total = l.length();
-            try { dejarPendientes(); trabajo.put("fin", true).put("error", error); } catch (JSONException e) { }
             for (int i = 0; i < total; i++) { String e = l.optJSONObject(i).optString("e"); if (e.equals("ok") || e.equals("ya")) ok++; else mal++; }
-            clave = "";
-            corriendo = false;
         }
-        mostrar();
-        soltar();
         stopForeground(STOP_FOREGROUND_REMOVE);
         String t = !error.isEmpty() ? error : mal == 0 ? ok == 1 ? "1 proyecto a salvo en tu servidor" : ok + " proyectos a salvo en tu servidor" : "Copié " + ok + " de " + total + ". Toca para ver qué pasó";
         ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(FIN, base("copias-listas").setContentTitle(mal == 0 ? "Respaldo listo" : "Respaldo sin terminar")
             .setContentText(t).setStyle(new Notification.BigTextStyle().bigText(t)).setAutoCancel(true).build());
         stopSelf();
+        // Recién ahora se puede pedir otra: si se pide antes de cerrar este servicio, Android cierra la app
+        synchronized (CopiaService.class) {
+            try { dejarPendientes(); trabajo.put("fin", true).put("error", error); } catch (JSONException e) { }
+            clave = "";
+            corriendo = false;
+        }
+        mostrar();
+        soltar();
     }
 
     private void avisar(Notification n) { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(CURSO, n); }
