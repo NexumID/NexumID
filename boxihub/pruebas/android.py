@@ -270,7 +270,7 @@ p.espera("document.getElementById('av').textContent.includes('Quedó en Descarga
 assert adb('shell', 'sha256sum', '/sdcard/Download/desde-fuera.apk').split()[0] == buena, 'La descarga desde fuera llegó distinta'
 print('  bien: subida y descarga idénticas')
 p.js("Android.guardar('sincorte','1')")  # el corte a propósito ya se probó en casa
-assert p.js("Android.copiar(JSON.stringify([{n:'Spoon-Knife',url:'https://github.com/octocat/Spoon-Knife',kb:3}]),'')") == ''
+assert p.js("Android.copiar(JSON.stringify([{n:'octocat.github.io',url:'https://github.com/octocat/octocat.github.io',kb:3}]),'')") == ''
 adb('shell', 'input', 'keyevent', '3')
 p.espera("JSON.parse(Android.copias()).fin", 'la copia desde fuera termina, con la app en segundo plano', 150)
 print('  ', p.js('Android.copias()'), flush=True)
