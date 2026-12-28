@@ -32,6 +32,8 @@
         </activity>
         <activity android:name=".PanelWeb" android:exported="false" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode"/>
+        <activity android:name=".NubeWeb" android:exported="false" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode"/>
         <service android:name=".CajaService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <service android:name=".CopiaService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <service android:name=".SubidaService" android:exported="false" android:foregroundServiceType="dataSync"/>

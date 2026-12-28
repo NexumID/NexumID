@@ -35,6 +35,8 @@ final class Conexion {
     static final class SinRed extends IOException { SinRed(String t) { super(t); } }
 
     static volatile Conexion yo;
+    /** Lo que hay que rehacer cuando cambia la red. */
+    volatile Runnable alCambiar;
     private static final String CLAVES = "red_";
 
     private final Context c;
@@ -72,7 +74,7 @@ final class Conexion {
         });
     }
 
-    private void otraRed() { synchronized (candado) { directo = null; cambio++; } }
+    private void otraRed() { synchronized (candado) { directo = null; cambio++; } Runnable r = alCambiar; if (r != null) r.run(); }
 
     void enPantalla(boolean si) { visible = si; ultimoUso = System.currentTimeMillis(); }
     boolean activada() { return activada; }

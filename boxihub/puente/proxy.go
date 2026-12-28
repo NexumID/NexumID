@@ -3,6 +3,7 @@ package puente
 import (
 	"context"
 	"crypto/subtle"
+	"encoding/base64"
 	"io"
 	"log"
 	"net"
@@ -49,10 +50,20 @@ func proxy(marcar func(context.Context, string, string) (net.Conn, error), clave
 			w.WriteHeader(http.StatusBadGateway)
 		},
 	}
-	esperada := []byte("Bearer " + clave)
+	bearer := []byte("Bearer " + clave)
+	basica := []byte("Basic " + base64.StdEncoding.EncodeToString([]byte("boxihub:"+clave))) // así la manda el WebView
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Proxy-Authorization")), esperada) != 1 ||
-			r.URL.Scheme != "http" || !permitido(r.URL.Hostname()) {
+		k := []byte(r.Header.Get("Proxy-Authorization"))
+		if subtle.ConstantTimeCompare(k, bearer)|subtle.ConstantTimeCompare(k, basica) != 1 {
+			w.Header().Set("Proxy-Authenticate", `Basic realm="BoxiHub"`)
+			w.WriteHeader(http.StatusProxyAuthRequired)
+			return
+		}
+		if r.Method == http.MethodConnect {
+			tunel(w, r, marcar)
+			return
+		}
+		if r.URL.Scheme != "http" || !permitido(r.URL.Hostname()) {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
@@ -60,4 +71,36 @@ func proxy(marcar func(context.Context, string, string) (net.Conn, error), clave
 		defer activas.Add(-1)
 		rp.ServeHTTP(w, r)
 	})
+}
+
+// tunel atiende CONNECT: el WebView lo usa para los avisos en vivo (WebSocket) de Fotos.
+// No cuenta como actividad, porque queda abierto mientras se vea la página.
+func tunel(w http.ResponseWriter, r *http.Request, marcar func(context.Context, string, string) (net.Conn, error)) {
+	host, _, err := net.SplitHostPort(r.Host)
+	h, ok := w.(http.Hijacker)
+	if err != nil || !ok || !permitido(host) {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	ctx, fin := context.WithTimeout(r.Context(), 25*time.Second)
+	casa, err := marcar(ctx, "tcp", r.Host)
+	fin()
+	if err != nil {
+		w.Header().Set("X-Puente", "sin-llegar")
+		w.WriteHeader(http.StatusBadGateway)
+		return
+	}
+	defer casa.Close()
+	app, b, err := h.Hijack()
+	if err != nil {
+		return
+	}
+	defer app.Close()
+	if _, err := io.WriteString(app, "HTTP/1.1 200 OK\r\n\r\n"); err != nil {
+		return
+	}
+	listo := make(chan struct{}, 2)
+	go func() { io.Copy(casa, b); listo <- struct{}{} }()
+	go func() { io.Copy(app, casa); listo <- struct{}{} }()
+	<-listo
 }

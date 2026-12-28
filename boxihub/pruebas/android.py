@@ -186,6 +186,12 @@ adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5); foto('6-confirmar')
 p.js("Android.panel('launcher','Launcher','')")
 q = Pagina('Launcher · BoxiHub')
 # El emulador a veces pierde la red un momento: se toca «Reintentar», como haría una persona
+time.sleep(5)
+for k in range(5):
+    if not q.js("document.getElementById('li').textContent.includes('No llego')"): break
+    r = subprocess.run(['adb', 'shell', 'ping', '-c', '1', '-W', '3', 'api.github.com'], capture_output=True, text=True); print('  sin red en el panel; ping:', r.returncode, (r.stdout + r.stderr)[-90:].replace('\n', ' '), flush=True)
+    if k: adb('shell', 'svc', 'wifi', 'disable'); time.sleep(4); adb('shell', 'svc', 'wifi', 'enable'); time.sleep(8)
+    q.js("document.getElementById('re')?.click()"); time.sleep(6)
 q.espera("(t=>{if(t.includes('No llego'))document.getElementById('re')?.click();return document.querySelectorAll('#fo button').length==0&&(t.includes('venció')||t.includes('permiso'))})(document.getElementById('li').textContent)", 'panel del launcher llega a GitHub y avisa si la clave no sirve', 150)
 q.js("fetch('https://example.com/').then(r=>r.text()).then(t=>window.fuera=t,()=>window.fuera='')")
 q.espera("window.fuera===''", 'el panel del launcher no habla con otros sitios')
@@ -254,6 +260,32 @@ p.espera(f"JSON.parse(Android.estado()).url=='http://{FUERA}:3000'", 'entra con 
 clic('[data-ir=nube]')
 p.espera("document.querySelector('#s-forgejo .si')&&document.getElementById('eq').textContent.includes('libres de')", 'Forgejo y cerebro por la red privada', 60)
 time.sleep(1); foto('13-nube-desde-fuera')
+clic('[data-web=forgejo]')
+q = Pagina(f'{FUERA}:3000')
+q.espera("document.querySelector('input[name=password]')", 'Forgejo se abre dentro de BoxiHub, por la red privada', 60)
+time.sleep(1); foto('13b-forgejo-entrar')
+q.js(f"(f=>{{f.querySelector('[name=user_name]').value='gerardo';f.querySelector('[name=password]').value={json.dumps(CLAVE)};f.submit()}})(document.querySelector('input[name=password]').form)")
+time.sleep(4); q = Pagina(f'{FUERA}:3000')
+q.espera("!document.querySelector('input[name=password]')&&document.body.innerHTML.includes('/user/logout')", 'inicia sesión en Forgejo', 60)
+q.js(f"location.href='/{repo['full_name']}/releases'"); time.sleep(3)
+q = Pagina('/releases')
+q.espera("document.querySelector('a[href*=\".apk\"]')", 'navega por sus versiones', 60)
+time.sleep(1); foto('13c-forgejo-dentro')
+nombre = q.js("document.querySelector('a[href*=\".apk\"]').href").split('/')[-1]
+q.js("document.querySelector('a[href*=\".apk\"]').click()")
+for _ in range(60):
+    baja = [x for x in adb('shell', 'ls', '/sdcard/Download').split('\n') if x.endswith('.apk')]
+    if baja and adb('shell', 'sha256sum', '/sdcard/Download/' + baja[0]).split()[0] == hashlib.sha256(open(APK, 'rb').read()).hexdigest(): break
+    time.sleep(2)
+else: foto('falla'); raise SystemExit(f'FALLÓ: descarga desde la página de Forgejo {baja}')
+print('  bien: descarga un APK desde la página de Forgejo', baja)
+adb('shell', 'am', 'force-stop', PAQ); adb('shell', 'am', 'start', '-W', '-n', f'{PAQ}/.Principal')
+p = Pagina('boxihub.invalid'); p.espera("document.getElementById('es')?.textContent.includes('Nube encendida')", 'sigue conectada', 60)
+clic('[data-ir=nube]'); p.espera("document.querySelector('#s-forgejo .si')", 'nube lista', 60); clic('[data-web=forgejo]')
+q = Pagina(f'{FUERA}:3000')
+q.espera("document.body.innerHTML.includes('/user/logout')", 'Forgejo recuerda la sesión', 60)
+adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+p = Pagina('boxihub.invalid')
 clic('[data-ir=boxi]')
 p.espera("document.querySelectorAll('.m').length>=2", 'historial de Boxi')
 pon('tx', 'hola desde la calle'); clic('#ev')
@@ -266,7 +298,7 @@ rel = json.loads(forgejo(f"/repos/{repo['full_name']}/releases"))[0]
 arch = rel['assets'][0]; buena = hashlib.sha256(open(NUEVA, 'rb').read()).hexdigest()
 assert hashlib.sha256(forgejo('http://127.0.0.1:3000/' + arch['browser_download_url'].split('/', 3)[3])).hexdigest() == buena, 'La subida desde fuera llegó distinta'
 p.js(f"Android.bajar({json.dumps(arch['browser_download_url'])},'desde-fuera.apk')")
-p.espera("document.getElementById('av').textContent.includes('Quedó en Descargas')", 'baja el APK por la red privada', 180)
+p.espera("document.getElementById('av').textContent.includes('quedó en Descargas')", 'baja el APK por la red privada', 180)
 assert adb('shell', 'sha256sum', '/sdcard/Download/desde-fuera.apk').split()[0] == buena, 'La descarga desde fuera llegó distinta'
 print('  bien: subida y descarga idénticas')
 p.js("Android.guardar('sincorte','1')")  # el corte a propósito ya se probó en casa

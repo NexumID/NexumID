@@ -3,6 +3,7 @@ package puente
 import (
 	"bufio"
 	"context"
+	"encoding/base64"
 	"io"
 	"net"
 	"net/http"
@@ -51,7 +52,10 @@ func TestProxy(t *testing.T) {
 		}
 		return s
 	}
-	for _, x := range [][2]string{{"mala", "http://100.64.0.1:3000/"}, {"k", "http://8.8.8.8/"}, {"k", "http://example.com/"}, {"k", "http://127.0.0.1:1/"}} {
+	if s := pide("mala", "GET", "http://100.64.0.1:3000/", ""); s.StatusCode != 407 || s.Header.Get("Proxy-Authenticate") == "" {
+		t.Error("clave mala", s.StatusCode)
+	}
+	for _, x := range [][2]string{{"k", "http://8.8.8.8/"}, {"k", "http://example.com/"}, {"k", "http://127.0.0.1:1/"}} {
 		if s := pide(x[0], "GET", x[1], ""); s.StatusCode != 403 {
 			t.Error(x, s.StatusCode)
 		}
@@ -63,6 +67,26 @@ func TestProxy(t *testing.T) {
 	}
 	if s := pide("k", "GET", "http://192.168.1.6:3000/", ""); s.StatusCode != 502 || s.Header.Get("X-Puente") == "" {
 		t.Error("No avisó que no llegó")
+	}
+	// Como el WebView: usuario y clave, y CONNECT para los WebSocket
+	basica := "Proxy-Authorization: Basic " + base64.StdEncoding.EncodeToString([]byte("boxihub:k")) + "\r\n"
+	for _, x := range [][3]string{{"100.64.0.1:2283", basica, "200"}, {"100.64.0.1:2283", "", "407"}, {"example.com:443", basica, "403"}, {"192.168.1.6:2283", basica, "502"}} {
+		n, err := net.Dial("tcp", p.Listener.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		io.WriteString(n, "CONNECT "+x[0]+" HTTP/1.1\r\nHost: "+x[0]+"\r\n"+x[1]+"\r\n")
+		b := bufio.NewReader(n)
+		s, err := http.ReadResponse(b, &http.Request{Method: "CONNECT"})
+		if err != nil || s.Status[:3] != x[2] {
+			t.Error(x, s, err)
+		} else if x[2] == "200" {
+			io.WriteString(n, "GET /hola HTTP/1.1\r\nHost: casa\r\n\r\n")
+			if s, err := http.ReadResponse(b, nil); err != nil || s.StatusCode != 201 {
+				t.Error("túnel", s, err)
+			}
+		}
+		n.Close()
 	}
 	l := bufio.NewReader(pide("k", "GET", "http://nube:8090/chat", "").Body)
 	if x, _ := l.ReadString('\n'); x != "uno\n" { // llega antes de que termine la respuesta

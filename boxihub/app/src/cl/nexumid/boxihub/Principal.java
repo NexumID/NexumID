@@ -2,7 +2,6 @@ package cl.nexumid.boxihub;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.DownloadManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -127,9 +126,6 @@ public class Principal extends Activity {
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); recibir(i); }
-
-    @Override protected void onStart() { super.onStart(); Conexion.yo.enPantalla(true); }
-    @Override protected void onStop() { Conexion.yo.enPantalla(false); super.onStop(); }
 
     @Override protected void onResume() { super.onResume(); if (paginaLista) js("window.volver&&volver()"); }
 
@@ -411,7 +407,7 @@ public class Principal extends Activity {
         @JavascriptInterface public void cancelarApk() { if (!subiendo) pendiente.delete(); }
 
         @JavascriptInterface public void subir(String dueno, String repo, String json) {
-            if (subiendo) { js("_sub({error:'Espera a que termine la descarga.'})"); return; }
+            if (subiendo || Bajadas.ocupado) { js("_sub({error:'Espera a que termine la descarga.'})"); return; }
             subiendo = true;
             runOnUiThread(() -> {
                 if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
@@ -444,44 +440,23 @@ public class Principal extends Activity {
         }
 
         @JavascriptInterface public void bajar(String url, String nombre) {
-            hilos.execute(() -> {
-                String real = datos.leer("url") + Uri.parse(url).getEncodedPath();
-                try {
-                    // El descargador de Android es otra app y no pasa por la red integrada
-                    if (Conexion.yo.camino(real) == null) descargar(Uri.parse(real), nombre); else bajarAqui(real, nombre);
-                } catch (Exception e) { js("av(" + JSONObject.quote(e instanceof java.io.IOException && !(e instanceof Conexion.SinRed) ? "Se cortó la descarga." : String.valueOf(e.getMessage())) + ")"); }
-            });
-        }
-
-        private void descargar(Uri real, String nombre) {
-            DownloadManager.Request q = new DownloadManager.Request(real).setTitle(nombre)
-                .addRequestHeader("Authorization", sesion()).setMimeType("application/vnd.android.package-archive")
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, nombre.replaceAll("[^A-Za-z0-9._-]", "-"));
-            try { ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).enqueue(q); }
-            catch (Exception e) { js("av('No se pudo iniciar la descarga.')"); }
+            Bajadas.bajar(Principal.this, datos.leer("url") + Uri.parse(url).getEncodedPath(), nombre, "application/vnd.android.package-archive", "Authorization", sesion(), t -> js("av(" + JSONObject.quote(t) + ")"));
         }
 
         @JavascriptInterface public void panel(String cual, String nombre, String url) {
             runOnUiThread(() -> startActivity(new Intent(Principal.this, PanelWeb.class).putExtra("cual", cual).putExtra("nombre", nombre).putExtra("url", url)));
         }
 
-        /** Abre un servicio de la nube o una página en la app que corresponda. */
+        /** Abre un servicio de la nube dentro de BoxiHub, o una página en la app que corresponda. */
         @JavascriptInterface public void abrir(String que) {
-            String u = "fotos".equals(que) ? datos.servicio(2283) : "archivos".equals(que) ? datos.servicio(8080) : "forgejo".equals(que) ? datos.leer("url") : que;
-            if (!u.startsWith("http")) return;
-            if (u.equals(que)) { ver(u); return; }
-            hilos.execute(() -> {
-                boolean lejos = false;
-                try { lejos = Conexion.yo.camino(u) != null; } catch (Exception e) { lejos = true; }
-                if (!lejos) { ver(u); return; }
-                // El navegador es otra app: no puede usar la red integrada de BoxiHub
-                if (!"forgejo".equals(que)) for (String p : new String[]{"cl.nexumid.cloud", "cl.nexumid.cloud.pruebas"}) {
-                    Intent i = getPackageManager().getLaunchIntentForPackage(p);
-                    if (i != null) { startActivity(i); return; }
-                }
-                js("av('Fuera de casa el navegador no llega a tu nube. Para esta página enciende la app de Tailscale.')");
-            });
+            boolean fotos = "fotos".equals(que), archivos = "archivos".equals(que);
+            if (!fotos && !archivos && !"forgejo".equals(que)) { if (que.startsWith("http")) ver(que); return; }
+            // Para fotos y archivos es más cómoda la app propia, si está instalada
+            if (fotos || archivos) for (String p : new String[]{"cl.nexumid.cloud", "cl.nexumid.cloud.pruebas"}) {
+                Intent i = getPackageManager().getLaunchIntentForPackage(p);
+                if (i != null) { startActivity(i); return; }
+            }
+            startActivity(new Intent(Principal.this, NubeWeb.class).putExtra("cual", que).putExtra("nombre", fotos ? "Fotos" : archivos ? "Archivos" : "Tu servidor de código"));
         }
         private void ver(String u) {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
@@ -570,57 +545,6 @@ public class Principal extends Activity {
             });
         }
         @JavascriptInterface public void callar() { runOnUiThread(() -> { if (habla != null) habla.stop(); }); }
-    }
-
-    /** Baja un APK de la nube por la red integrada y lo deja en Descargas. */
-    void bajarAqui(String url, String nombre) throws Exception {
-        if (Build.VERSION.SDK_INT < 29) throw new Exception("En este Android solo puedes bajarlo con el Wi-Fi de tu casa.");
-        synchronized (this) {
-            if (subiendo) throw new Exception("Espera a que termine lo que está en curso.");
-            subiendo = true;
-        }
-        pedirAvisos();
-        runOnUiThread(() -> { try { SubidaService.inicio(this, "Bajando " + nombre); } catch (Exception e) { } });
-        android.content.ContentResolver r = getContentResolver();
-        Uri destino = null;
-        String error = "No se pudo bajar " + nombre;
-        HttpURLConnection c = null;
-        try {
-            c = Red.abrir("GET", url, sesion(), 60000);
-            c.setRequestProperty("Accept", "*/*");
-            c.setRequestProperty("Accept-Encoding", "identity");
-            if (Red.codigo(c) != 200) throw new Exception("Tu nube respondió con error " + c.getResponseCode() + ".");
-            android.content.ContentValues v = new android.content.ContentValues();
-            v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, nombre.replaceAll("[^A-Za-z0-9._-]", "-"));
-            v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/vnd.android.package-archive");
-            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-            v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
-            destino = r.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-            if (destino == null) throw new Exception("El teléfono no pudo guardarlo.");
-            long total = c.getContentLengthLong(), va = 0;
-            try (InputStream i = c.getInputStream(); OutputStream o = r.openOutputStream(destino)) {
-                byte[] b = new byte[1 << 16];
-                int n;
-                while ((n = i.read(b)) > 0) {
-                    o.write(b, 0, n);
-                    va += n;
-                    final int p = total > 0 ? (int) (va * 100 / total) : 0;
-                    runOnUiThread(() -> SubidaService.progreso(p));
-                }
-            }
-            if (total > 0 && va < total) throw new java.io.IOException("cortada");
-            v.clear();
-            v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
-            r.update(destino, v, null, null);
-            error = null;
-            js("av('Quedó en Descargas.')");
-        } finally {
-            if (c != null) c.disconnect();
-            if (error != null && destino != null) r.delete(destino, null, null);
-            subiendo = false;
-            final String fin = error;
-            runOnUiThread(() -> SubidaService.fin(this, fin == null, fin == null ? nombre + " quedó en Descargas" : fin));
-        }
     }
 
     void enviar(String url, String nombre) throws Exception {
