@@ -207,7 +207,7 @@ public class CopiaService extends Service {
                 }
             }
         }
-        throw new Exception("No llego a tu nube. Enciende Tailscale y repite");
+        throw new Exception("No llego a tu nube. Revisa «Conexión desde cualquier parte» en Ajustes y repite");
     }
 
     /** Una copia que falló sin conexión deja un respaldo vacío que estorba. Solo se borra si de verdad está vacío. */

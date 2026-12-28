@@ -3,3 +3,4 @@
 *.p12
 build/
 __pycache__/
+app/libs/

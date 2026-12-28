@@ -5,6 +5,7 @@ App maestra del negocio, GitHub propio (Forgejo) y cerebro de Boxi.
 | Carpeta | Qué es |
 |---|---|
 | `app/` | App Android `cl.nexumid.boxihub`: Java + WebView, sin Gradle |
+| `puente/` | Conexión desde cualquier parte: Tailscale (tsnet) dentro de la app |
 | `servidor/` | Instalador de Forgejo y del cerebro para el servidor "nube" |
 | `notebook/` | Instalador de Ollama para el notebook con Windows |
 | `pruebas/` | Prueba completa en un Android emulado |
@@ -21,6 +22,10 @@ Notebook, en PowerShell como administrador:
 ```powershell
 irm https://raw.githubusercontent.com/NexumID/nexumid/boxihub/boxihub/notebook/instalar-cerebro.ps1 | iex
 ```
+
+**Conexión desde cualquier parte** (`Conexion.java`, `puente/`): si está activada y no encuentra Forgejo directo, `Red.java` manda las peticiones a un proxy local con clave
+que las lleva por Tailscale hasta el servidor. No usa la VPN de Android, se apaga sola a los 90 segundos sin uso y nunca lleva tráfico de internet. Lo que se abre en el navegador no pasa por ahí.
+`pruebas/red.sh` arma una red privada con Headscale para probarlo de verdad.
 
 **Respaldos** (`CopiaService.java`): copia proyectos de GitHub a Forgejo en segundo plano, de a uno y del más liviano al más pesado. La descarga la hace el servidor. Los públicos van
 sin clave; los privados usan la guardada en Ajustes, y Forgejo la conserva para la copia diaria: si vence, hay que volver a copiarlos.

@@ -132,7 +132,7 @@ public class SubidaService extends Service {
     Notification aviso(int p, boolean indeterminado) {
         return base()
             .setContentTitle(titulo)
-            .setContentText(indeterminado ? "Sigue subiendo aunque salgas de la app" : p + "% · sigue aunque salgas de la app")
+            .setContentText(indeterminado ? "Sigue aunque salgas de la app" : p + "% · sigue aunque salgas de la app")
             .setProgress(100, p, indeterminado)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

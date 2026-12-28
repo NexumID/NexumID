@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.Proxy;
 import java.net.URL;
 
 final class Red {
@@ -14,7 +15,10 @@ final class Red {
     }
 
     static HttpURLConnection abrir(String metodo, String url, String autoriza, int espera) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        Conexion n = Conexion.yo;
+        Proxy x = n == null ? null : n.camino(url);
+        HttpURLConnection c = (HttpURLConnection) (x == null ? new URL(url).openConnection() : new URL(url).openConnection(x));
+        if (x != null) c.setRequestProperty("Proxy-Authorization", "Bearer " + n.clave());
         c.setConnectTimeout(8000);
         c.setReadTimeout(espera);
         c.setInstanceFollowRedirects(false); // una redirección no se lleva la sesión a otro sitio
@@ -42,9 +46,16 @@ final class Red {
         } finally { c.disconnect(); }
     }
 
+    /** Código de respuesta. Si la red privada no llegó al servidor es un corte, no una respuesta. */
+    static int codigo(HttpURLConnection c) throws IOException {
+        int e = c.getResponseCode();
+        if (c.getHeaderField("X-Puente") != null) throw new Conexion.SinRed("La conexión integrada funciona, pero tu servidor no responde. Revisa que esté encendido y que la dirección sea la de Tailscale, la que empieza con 100.");
+        return e;
+    }
+
     static Respuesta leer(HttpURLConnection c, int max) throws IOException {
         Respuesta r = new Respuesta();
-        r.estado = c.getResponseCode();
+        r.estado = codigo(c);
         r.tipo = c.getContentType();
         r.vence = c.getHeaderField("github-authentication-token-expiration"); // solo la manda GitHub
         ByteArrayOutputStream o = new ByteArrayOutputStream();

@@ -6,7 +6,7 @@ name: Compilar BoxiHub
 on:
   workflow_dispatch:
   push:
-    branches: ['boxihub', 'preparar-equipo']
+    branches: ['boxihub', 'preparar-equipo', 'boxihub-tailscale']
     paths: ['boxihub/**', '.github/workflows/boxihub-apk.yml']
 
 permissions:
@@ -17,7 +17,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Motor de la conexión desde cualquier parte (tsnet, de Tailscale)
+  puente:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: boxihub/puente }
+      - id: aar
+        uses: actions/cache@v4
+        with:
+          path: boxihub/app/libs/puente.aar
+          key: boxihub-puente-${{ hashFiles('boxihub/puente/**') }}
+      - uses: actions/setup-go@v5
+        if: steps.aar.outputs.cache-hit != 'true'
+        with: { go-version: '1.27.5', cache: false }
+      - if: steps.aar.outputs.cache-hit != 'true'
+        working-directory: boxihub/puente
+        run: |
+          set -euo pipefail
+          go vet . && go test .
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          bash compilar.sh
+          unzip -l ../app/libs/puente.aar | tail -8
+      - uses: actions/upload-artifact@v4
+        with: { name: puente, path: boxihub/app/libs/puente.aar, if-no-files-found: error, retention-days: 2 }
+
   compilar:
+    needs: puente
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -26,6 +53,8 @@ jobs:
           sparse-checkout: |
             boxihub
             nexumid-iptv/panel
+      - uses: actions/download-artifact@v4
+        with: { name: puente, path: boxihub/app/libs }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - name: APK oficial
@@ -46,7 +75,11 @@ jobs:
           if [ -n "$T_B64" ] && [ -n "$T_PASS" ]; then echo "$T_B64" | base64 -d > "$KS"; KS_PASS="$T_PASS"; KS_ALIAS=tienda
           elif [ -n "$C_B64" ] && [ -n "$C_PASS" ]; then echo "$C_B64" | base64 -d > "$KS"; KS_PASS="$C_PASS"; KS_ALIAS=codigos
           else echo "::error::Falta la llave de firma"; exit 1; fi
-          bash boxihub/app/compilar.sh "apk/BoxiHub-$VERSION_NAME.apk"
+          A="apk/BoxiHub-$VERSION_NAME.apk"
+          # La versión de prueba es una app aparte: convive con la que ya está instalada
+          if [ "$GITHUB_REF_NAME" = boxihub-tailscale ]; then export PAQUETE=cl.nexumid.boxihub.prueba NOMBRE='BoxiHub Prueba'; A="apk/BoxiHub-Prueba-$VERSION_NAME.apk"; fi
+          bash boxihub/app/compilar.sh "$A"
+          ls -l apk
           sha256sum apk/*.apk
           # Si cambiara la llave, el teléfono no podría instalarla encima
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | grep -E '^[0-9.]+$' | sort -V | tail -1)/apksigner" verify --print-certs apk/*.apk | grep -qi 5816ab81021be551f199662234aa8973cc8ba158c1b4359e2c4e8b4551cbb732 || { echo "::error::Cambió la firma"; exit 1; }
@@ -67,7 +100,7 @@ jobs:
   probar:
     needs: compilar
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -89,6 +122,8 @@ jobs:
           nohup python3 boxihub/pruebas/falso_notebook.py >/tmp/nb.log 2>&1 &
           pip install -q websocket-client
           echo "IP=$(ip route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')" >> "$GITHUB_ENV"
+      - name: Red privada de prueba
+        run: bash boxihub/pruebas/red.sh
       - name: Activar KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -103,10 +138,11 @@ jobs:
           ram-size: 3072M
           disable-animations: true
           emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -no-metrics
-          script: timeout -k 10 720 python3 -u boxihub/pruebas/android.py prueba.apk "$IP" prueba2.apk
+          script: timeout -k 10 1100 python3 -u boxihub/pruebas/android.py prueba.apk "$IP" prueba2.apk
       - if: always()
         run: |
           sudo docker logs --tail 40 boxihub_boxi; sudo docker logs --tail 15 boxihub_forgejo; cat /tmp/nb.log
+          docker logs --tail 15 headscale; docker logs --tail 15 nodo
           sudo docker stats --no-stream
       - uses: actions/upload-artifact@v4
         if: always()
@@ -145,6 +181,7 @@ jobs:
         with: { name: 'capturas-preparar-${{ matrix.api }}', path: capturas, if-no-files-found: ignore }
 
   notebook:
+    if: github.ref_name != 'boxihub-tailscale'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -164,7 +201,7 @@ jobs:
 
   entregar:
     needs: [compilar, probar, preparar]
-    if: always() && needs.compilar.result == 'success' && needs.preparar.result == 'success' && github.ref_name == 'boxihub'
+    if: always() && needs.compilar.result == 'success' && needs.preparar.result == 'success' && (github.ref_name == 'boxihub' || (github.ref_name == 'boxihub-tailscale' && needs.probar.result == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -179,6 +216,6 @@ jobs:
           mkdir entrega && cd entrega
           cp ../todo/BoxiHub/*.apk .
           cp -r ../todo/capturas-* . 2>/dev/null || true
-          git init -q -b boxihub-apk && git add -A
+          git init -q -b "${{ github.ref_name }}-apk" && git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "BoxiHub 1.0.${{ github.run_number }} [skip ci]"
-          git push -qf "https://x-access-token:$TOKEN@github.com/${{ github.repository }}.git" boxihub-apk
+          git push -qf "https://x-access-token:$TOKEN@github.com/${{ github.repository }}.git" "${{ github.ref_name }}-apk"

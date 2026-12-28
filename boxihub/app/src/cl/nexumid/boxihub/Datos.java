@@ -43,6 +43,12 @@ final class Datos {
         } catch (Exception e) { return false; }
     }
 
+    synchronized void borrarSecretos(String prefijo) {
+        SharedPreferences.Editor e = p.edit();
+        for (String k : p.getAll().keySet()) if (k.startsWith("s." + prefijo)) e.remove(k);
+        e.commit();
+    }
+
     private static SecretKey llave() throws Exception {
         KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
         ks.load(null);

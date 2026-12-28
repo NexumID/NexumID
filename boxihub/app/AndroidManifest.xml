@@ -1,17 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cl.nexumid.boxihub">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <queries>
+        <package android:name="cl.nexumid.cloud"/>
+        <package android:name="cl.nexumid.cloud.pruebas"/>
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
     </queries>
     <!-- La nube se usa por http dentro de la casa o de la red privada; Datos.java impide http hacia internet -->
-    <application android:label="BoxiHub" android:icon="@mipmap/ic_launcher"
+    <application android:name=".App" android:extractNativeLibs="true" android:label="BoxiHub" android:icon="@mipmap/ic_launcher"
         android:theme="@style/Tema" android:allowBackup="false" android:usesCleartextTraffic="true">
         <activity android:name=".Principal" android:exported="true" android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
