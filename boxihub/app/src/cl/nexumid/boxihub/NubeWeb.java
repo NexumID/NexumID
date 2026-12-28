@@ -118,10 +118,20 @@ public class NubeWeb extends Activity {
             }
         });
         web.setDownloadListener((u, agente, dispo, tipo, largo) -> {
-            if (!equipo.equals(Uri.parse(u).getHost())) { aviso("Ese archivo no se puede bajar desde aquí."); return; }
+            Uri mio = propia(Uri.parse(u));
+            if (mio == null) { aviso("Ese archivo no se puede bajar desde aquí."); return; }
+            String enlace = mio.toString();
             aviso("Descargando. Míralo en tus notificaciones.");
-            Bajadas.bajar(this, u, URLUtil.guessFileName(u, dispo, tipo), tipo, "Cookie", CookieManager.getInstance().getCookie(u), this::aviso);
+            Bajadas.bajar(this, enlace, URLUtil.guessFileName(enlace, dispo, tipo), tipo, "Cookie", CookieManager.getInstance().getCookie(enlace), this::aviso);
         });
+    }
+
+    /** El servidor puede escribir sus enlaces con su otra dirección, la de la casa: se pasan a la que se está usando. */
+    private Uri propia(Uri u) {
+        String h = u.getHost();
+        int p = u.getPort();
+        if (equipo.equals(h)) return u;
+        return h != null && "http".equals(u.getScheme()) && Datos.privada(h) && (p == 3000 || p == 2283 || p == 8080) ? u.buildUpon().encodedAuthority(equipo + ":" + p).build() : null;
     }
 
     private TextView texto(String t, int alto, Typeface letra) {
@@ -205,12 +215,9 @@ public class NubeWeb extends Activity {
     private final class Cliente extends WebViewClient {
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
-            String h = u.getHost();
-            if (equipo.equals(h)) return false;
-            if (!r.isForMainFrame() || h == null) return !r.isForMainFrame() ? false : true;
-            // El servidor puede escribir sus enlaces con su otra dirección, la de la casa
-            int p = u.getPort();
-            if (Datos.privada(h) && (p == 3000 || p == 2283 || p == 8080)) { v.loadUrl(u.buildUpon().encodedAuthority(equipo + ":" + p).build().toString()); return true; }
+            if (equipo.equals(u.getHost()) || !r.isForMainFrame()) return false;
+            Uri mio = propia(u);
+            if (mio != null) { v.loadUrl(mio.toString()); return true; }
             if ("https".equals(u.getScheme()) || "http".equals(u.getScheme())) try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) { aviso("No se pudo abrir el enlace"); }
             return true;
         }

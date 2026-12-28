@@ -272,7 +272,8 @@ q = Pagina('/releases')
 q.espera("document.querySelector('a[href*=\".apk\"]')", 'navega por sus versiones', 60)
 time.sleep(1); foto('13c-forgejo-dentro')
 nombre = q.js("document.querySelector('a[href*=\".apk\"]').href").split('/')[-1]
-q.js("document.querySelector('a[href*=\".apk\"]').click()")
+print('  enlace:', q.js("document.querySelector('a[href*=\".apk\"]').outerHTML.slice(0,200)"))
+q.js("document.querySelector('a[href*=\".apk\"]').click()"); time.sleep(3); foto('13d-descarga')
 for _ in range(60):
     baja = [x for x in adb('shell', 'ls', '/sdcard/Download').split('\n') if x.endswith('.apk')]
     if baja and adb('shell', 'sha256sum', '/sdcard/Download/' + baja[0]).split()[0] == hashlib.sha256(open(APK, 'rb').read()).hexdigest(): break
