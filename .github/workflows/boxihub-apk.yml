@@ -137,7 +137,7 @@ jobs:
           cores: 3
           ram-size: 3072M
           disable-animations: true
-          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -no-metrics
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -no-metrics -dns-server 8.8.8.8,1.1.1.1
           script: timeout -k 10 1100 python3 -u boxihub/pruebas/android.py prueba.apk "$IP" prueba2.apk
       - if: always()
         run: |
@@ -174,7 +174,7 @@ jobs:
           cores: 3
           ram-size: 3072M
           disable-animations: true
-          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -no-metrics
+          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -no-metrics -dns-server 8.8.8.8,1.1.1.1
           script: timeout -k 10 900 python3 -u boxihub/pruebas/preparar.py prueba.apk
       - uses: actions/upload-artifact@v4
         if: always()

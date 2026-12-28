@@ -196,7 +196,7 @@ q = Pagina('Launcher · BoxiHub')
 time.sleep(5)
 for k in range(5):
     if not q.js("document.getElementById('li').textContent.includes('No llego')"): break
-    r = subprocess.run(['adb', 'shell', 'ping', '-c', '1', '-W', '3', 'api.github.com'], capture_output=True, text=True); print('  sin red en el panel; ping:', r.returncode, (r.stdout + r.stderr)[-90:].replace('\n', ' '), flush=True)
+    r = subprocess.run(['adb', 'shell', 'ping', '-c', '1', '-W', '3', 'api.github.com'], capture_output=True, text=True); print('  sin red en el panel; ping:', r.returncode, (r.stdout + r.stderr)[:120].replace('\n', ' '), flush=True)
     if k: adb('shell', 'svc', 'wifi', 'disable'); time.sleep(4); adb('shell', 'svc', 'wifi', 'enable'); time.sleep(8)
     q.js("document.getElementById('re')?.click()"); time.sleep(6)
 q.espera("(t=>{if(t.includes('No llego'))document.getElementById('re')?.click();return document.querySelectorAll('#fo button').length==0&&(t.includes('venció')||t.includes('permiso'))})(document.getElementById('li').textContent)", 'panel del launcher llega a GitHub y avisa si la clave no sirve', 150)

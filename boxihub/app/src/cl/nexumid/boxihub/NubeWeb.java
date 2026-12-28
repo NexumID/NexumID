@@ -223,7 +223,10 @@ public class NubeWeb extends Activity {
      * Una descarga así falla antes de llegar a esta clase: se corrige en la página, al tocar el enlace.
      */
     private void enlaces() {
-        if (equipo.equals(Uri.parse(String.valueOf(web.getUrl())).getHost())) web.evaluateJavascript("(function(){if(window.bxEnlaces)return;window.bxEnlaces=1;document.addEventListener('click',function(e){"
+        if (equipo.equals(Uri.parse(String.valueOf(web.getUrl())).getHost())) web.evaluateJavascript("(function(){if(window.bxEnlaces)return;window.bxEnlaces=1;"
+            // Sin esta casilla habría que entrar cada vez que se abre la app
+            + "var m=document.querySelector('form input[name=remember][type=checkbox]');if(m)m.checked=true;"
+            + "document.addEventListener('click',function(e){"
             + "var a=e.target.closest&&e.target.closest('a[href]');if(!a||a.protocol!='http:'||a.host==location.host)return;"
             + "if(a.port==location.port&&(a.hostname.indexOf('.')<0||/^(10|127|192\\.168|100|172)\\.[\\d.]+$/.test(a.hostname))){a.href=location.origin+a.pathname+a.search+a.hash;a.removeAttribute('target')}},true)})()", null);
     }
