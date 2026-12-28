@@ -118,6 +118,7 @@ public class NubeWeb extends Activity {
             }
         });
         web.setDownloadListener((u, agente, dispo, tipo, largo) -> {
+            android.util.Log.i("BoxiHub", "descarga " + Uri.parse(u).getHost() + " " + tipo + " " + largo);
             Uri mio = propia(Uri.parse(u));
             if (mio == null) { aviso("Ese archivo no se puede bajar desde aquí."); return; }
             String enlace = mio.toString();
@@ -220,7 +221,7 @@ public class NubeWeb extends Activity {
         if (boton) fallo = true;
     }
 
-    private void aviso(String t) { runOnUiThread(() -> Toast.makeText(getApplicationContext(), t, Toast.LENGTH_LONG).show()); }
+    private void aviso(String t) { android.util.Log.i("BoxiHub", t); runOnUiThread(() -> Toast.makeText(getApplicationContext(), t, Toast.LENGTH_LONG).show()); }
 
     private final class Cliente extends WebViewClient {
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {

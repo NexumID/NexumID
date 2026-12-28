@@ -120,7 +120,7 @@ jobs:
           sudo mkdir -p /srv/nexumid
           for i in 1 2; do sudo BOXIHUB_PRUEBA=1 BOXIHUB_USUARIO=gerardo BOXIHUB_CLAVE="$CLAVE" bash boxihub/servidor/instalar.sh; done
           nohup python3 boxihub/pruebas/falso_notebook.py >/tmp/nb.log 2>&1 &
-          pip install -q websocket-client
+          pip install -q websocket-client pillow
           echo "IP=$(ip route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')" >> "$GITHUB_ENV"
       - name: Red privada de prueba
         run: bash boxihub/pruebas/red.sh
@@ -162,7 +162,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: prueba }
       - run: |
-          pip install -q websocket-client
+          pip install -q websocket-client pillow
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2

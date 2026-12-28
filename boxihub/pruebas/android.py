@@ -11,6 +11,11 @@ def adb(*a):
     return subprocess.run(['adb', *a], check=True, capture_output=True, text=True, timeout=60).stdout
 
 
+def reabrir():
+    adb('shell', 'am', 'force-stop', PAQ); time.sleep(2)
+    adb('shell', 'am', 'start', '-W', '-n', f'{PAQ}/.Principal'); time.sleep(3)
+
+
 class Pagina:
     """Conexión de depuración con una de las páginas de la app."""
     def __init__(self, contiene):
@@ -19,7 +24,9 @@ class Pagina:
 
     def conectar(self):
         contiene = self.contiene
-        for _ in range(40):
+        for k in range(40):
+            if k == 20 and 'boxihub.invalid' in contiene:  # el emulador a veces ignora la orden de abrir
+                print('  (abro otra vez)', flush=True); subprocess.run(['adb', 'shell', 'am', 'start', '-n', f'{PAQ}/.Principal'], capture_output=True)
             try:
                 pid = adb('shell', 'pidof', PAQ).strip()
                 adb('forward', 'tcp:9222', f'localabstract:webview_devtools_remote_{pid}')
@@ -234,7 +241,7 @@ q = Pagina('sbc-soporte.nexumid-familia.workers.dev')
 q.espera("document.title.includes('Soporte remoto')&&localStorage.getItem('marca')=='sigue'", 'SBC Técnico recuerda su clave')
 
 print('Desde fuera de casa')
-adb('shell', 'am', 'force-stop', PAQ); adb('shell', 'am', 'start', '-W', '-n', f'{PAQ}/.Principal')
+reabrir()
 p = Pagina('boxihub.invalid')
 FUERA = subprocess.run(['docker', 'exec', 'nodo', 'tailscale', 'ip', '-4'], check=True, capture_output=True, text=True).stdout.strip()
 assert FUERA.startswith('100.'), FUERA
@@ -278,9 +285,17 @@ for _ in range(60):
     baja = [x for x in adb('shell', 'ls', '/sdcard/Download').split('\n') if x.endswith('.apk')]
     if baja and adb('shell', 'sha256sum', '/sdcard/Download/' + baja[0]).split()[0] == hashlib.sha256(open(APK, 'rb').read()).hexdigest(): break
     time.sleep(2)
-else: foto('falla'); raise SystemExit(f'FALLÓ: descarga desde la página de Forgejo {baja}')
+else:
+    foto('falla'); print(adb('logcat', '-d', '-s', 'BoxiHub'), adb('logcat', '-d', '-t', '400', '-s', 'cr_*', 'chromium')[-3000:]); print('  página:', q.js("location.href+' '+window.bxEnlaces+' '+document.querySelector('a[href*=\\'.apk\\']')?.href"))
+    from PIL import Image
+    import io
+    for f in ('13d-descarga', 'falla'):
+        im = Image.open(f'capturas/{f}.png').convert('RGB'); im.thumbnail((360, 800)); o = io.BytesIO(); im.save(o, 'JPEG', quality=55); t = base64.b64encode(o.getvalue()).decode()
+        for i in range(0, len(t), 3000): print('IMG64', f, t[i:i + 3000])
+    print(subprocess.run("sudo docker logs boxihub_forgejo 2>&1 | grep -E 'releases|attachments' | tail -8", shell=True, capture_output=True, text=True).stdout)
+    raise SystemExit(f'FALLÓ: descarga desde la página de Forgejo {baja}')
 print('  bien: descarga un APK desde la página de Forgejo', baja)
-adb('shell', 'am', 'force-stop', PAQ); adb('shell', 'am', 'start', '-W', '-n', f'{PAQ}/.Principal')
+reabrir()
 p = Pagina('boxihub.invalid'); p.espera("document.getElementById('es')?.textContent.includes('Nube encendida')", 'sigue conectada', 60)
 clic('[data-ir=nube]'); p.espera("document.querySelector('#s-forgejo .si')", 'nube lista', 60); clic('[data-web=forgejo]')
 q = Pagina(f'{FUERA}:3000')
@@ -309,7 +324,7 @@ p.espera("JSON.parse(Android.copias()).fin", 'la copia desde fuera termina, con 
 print('  ', p.js('Android.copias()'), flush=True)
 assert p.js("JSON.parse(Android.copias()).l[0].e") == 'ok', 'Falló el respaldo desde fuera'
 p.espera("JSON.parse(Android.red()).fase=='APAGADA'", 'se apaga sola cuando no se usa', 150)
-adb('shell', 'am', 'force-stop', PAQ); adb('shell', 'am', 'start', '-W', '-n', f'{PAQ}/.Principal')
+reabrir()
 p = Pagina('boxihub.invalid')
 p.espera("document.getElementById('es')?.textContent.includes('Nube encendida')", 'al reabrir se conecta sola, sin autorizar otra vez', 60)
 time.sleep(1); foto('14-reabierta')

@@ -34,9 +34,10 @@ final class Bajadas {
                     .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, n);
                 if (valor != null) q.addRequestHeader(cabecera, valor);
                 ((DownloadManager) a.getSystemService(Context.DOWNLOAD_SERVICE)).enqueue(q);
-            } catch (Conexion.SinRed e) { v.decir(e.getMessage()); }
-            catch (IOException e) { v.decir("Se cortó la descarga."); }
-            catch (Exception e) { v.decir(e.getMessage() == null ? "No se pudo descargar." : e.getMessage()); }
+            } catch (Exception e) {
+                android.util.Log.w("BoxiHub", "Descarga", e);
+                v.decir(e instanceof IOException && !(e instanceof Conexion.SinRed) ? "Se cortó la descarga." : e.getMessage() == null ? "No se pudo descargar." : e.getMessage());
+            }
         }, "bajada").start();
     }
 
