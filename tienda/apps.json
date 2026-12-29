@@ -1,6 +1,6 @@
 {
   "tienda": "Smart Box Connect",
-  "actualizado": "2026-12-27",
+  "actualizado": "2026-12-29",
   "apps": [
     {
       "id": "sbc-tienda",
@@ -446,6 +446,23 @@
       "tamano": "26.9 MB",
       "sha256": "a03a8e134d05b3081bd9dcdc04915ad9d19e05ce0a7c5109c9359e36af3a0dbf",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/chiletv-sbc-actualizacion-movil.png?v=1798395929939"
+    },
+    {
+      "id": "xuper-sbc-mod",
+      "nombre": "Xuper SBC Mod",
+      "version": "4.35.1",
+      "descripcion": "La mejor modificación que hemos conseguido, para los apartados especiales debes tener un buen internet",
+      "categoria": "Otras",
+      "plataforma": "tv",
+      "paquete": "com.xuper.xuper_sb5",
+      "destacada": true,
+      "actualizado": "2026-12-29",
+      "versionCode": 43890,
+      "archivo": "Xuper-SBC-Mod.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/Xuper-SBC-Mod.apk?v=c81af21a0c89",
+      "tamano": "76.4 MB",
+      "sha256": "c81af21a0c8958b6dc763d51a08b619bc3dc78e244d71daa790e87f0ab33d2a7",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-sbc-mod.png?v=1798559708725"
     }
   ],
   "soporte": {
