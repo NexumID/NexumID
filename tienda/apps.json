@@ -463,6 +463,23 @@
       "tamano": "76.4 MB",
       "sha256": "c81af21a0c8958b6dc763d51a08b619bc3dc78e244d71daa790e87f0ab33d2a7",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-sbc-mod.png?v=1798559708725"
+    },
+    {
+      "id": "xuper-id-crear-cuentas",
+      "nombre": "Xuper ID Crear Cuentas",
+      "version": "4.35.1",
+      "descripcion": "Con esta herramienta podrás crear cuenta de xuper con tu correo electrónico",
+      "categoria": "Otras",
+      "plataforma": "todas",
+      "paquete": "com.xuper.mail_lite",
+      "destacada": true,
+      "actualizado": "2026-12-29",
+      "versionCode": 43885,
+      "archivo": "Xuper-ID-Crear-Cuentas.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/Xuper-ID-Crear-Cuentas.apk?v=3caeb28494e0",
+      "tamano": "19.4 MB",
+      "sha256": "3caeb28494e0fd6f6cd0e00f625e4b4a834d0d431b36d59e36a2076498843ceb",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-id-crear-cuentas.png?v=1798561576395"
     }
   ],
   "soporte": {
