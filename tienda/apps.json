@@ -480,6 +480,23 @@
       "tamano": "19.4 MB",
       "sha256": "3caeb28494e0fd6f6cd0e00f625e4b4a834d0d431b36d59e36a2076498843ceb",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/xuper-id-crear-cuentas.png?v=1798561576395"
+    },
+    {
+      "id": "cine-sbc-movil",
+      "nombre": "Cine SBC Movil",
+      "version": "1.59.1",
+      "descripcion": "Solo comoati le con celular",
+      "categoria": "Otras",
+      "plataforma": "movil",
+      "paquete": "cl.sbc.cinelab",
+      "destacada": true,
+      "actualizado": "2026-12-29",
+      "versionCode": 10024,
+      "archivo": "Cine-SBC-Movil.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/Cine-SBC-Movil.apk?v=2167fa072aa4",
+      "tamano": "23.8 MB",
+      "sha256": "2167fa072aa4e48146ffab62c22dab4bfe60158f943d6e097eeedd79dd0de50a",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/cine-sbc-movil.png?v=1798593688302"
     }
   ],
   "soporte": {
