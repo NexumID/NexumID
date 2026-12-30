@@ -485,7 +485,7 @@
       "id": "cine-sbc-movil",
       "nombre": "Cine SBC Movil",
       "version": "1.59.1",
-      "descripcion": "Solo comoati le con celular",
+      "descripcion": "Solo compatible con celular",
       "categoria": "Otras",
       "plataforma": "movil",
       "paquete": "cl.sbc.cinelab",
