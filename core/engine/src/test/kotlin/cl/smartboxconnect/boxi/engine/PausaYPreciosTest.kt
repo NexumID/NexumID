@@ -62,6 +62,11 @@ class PausaYPreciosTest {
         assertTrue(Matcher.match(cfg, "PRECIOS", true).reply.contains("\$5.000"))
     }
 
+    @Test fun elTvBoxVieneConTodo() {
+        assertTrue(Matcher.match(cfg, "cuanto vale el tv box", true).reply.contains("la tienda con acceso libre"))
+        assertTrue(Knowledge.text(cfg).contains("viene con todo instalado"))
+    }
+
     @Test fun downloaderNoCargaTieneSuSolucion() {
         for (t in listOf("no me carga el downloader", "DOWNLOADER NO CARGA", "se queda conectando", "el downloader se queda pegado"))
             assertTrue(t, Matcher.match(cfg, t, true).reply.contains("Actualice Downloader"))

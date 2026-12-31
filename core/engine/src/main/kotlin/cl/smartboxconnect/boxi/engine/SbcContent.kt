@@ -9,15 +9,18 @@ import cl.smartboxconnect.boxi.engine.model.Service
 object SbcContent {
 
     /** Súbelo cuando cambie el contenido: la app ofrece cargarlo de nuevo. */
-    const val VERSION = 3
+    const val VERSION = 4
 
     private const val OLD_ACCESS_NOTE = "pago único, la instala usted con nuestros pasos"
     private const val ACCESS_NOTE = "pago único, la instala usted con nuestros pasos; gratis si su equipo es de Smart Box Connect"
 
+    private const val OLD_BOX_NOTE = "modelo disponible se consulta por WhatsApp"
+    private const val BOX_NOTE = "viene listo para usar: nuestras aplicaciones instaladas y la tienda con acceso libre. Modelo disponible se consulta"
+
     private const val FREE = "✅ *¿Ya es cliente y tiene un equipo comprado con nosotros?* El acceso a la tienda es *gratis, sin costo*."
 
     fun services() = mutableListOf(
-        Service("TV Box", "modelo disponible se consulta por WhatsApp", "34990"),
+        Service("TV Box", BOX_NOTE, "34990"),
         Service("Instalación de apps", "no incluye soporte posventa", "6000"),
         Service("Solo acceso a la tienda", ACCESS_NOTE, "5000"),
         Service("Tienda de aplicaciones", "la instalamos y le enseñamos a usarla", "10000"),
@@ -81,6 +84,7 @@ object SbcContent {
         "Quiere además ayuda a distancia: Tienda + soporte remoto. Un técnico maneja el equipo por internet, solo cuando el cliente lo autoriza.\n" +
         "Quiere todo listo: Sistema completo SBC.\n\n" +
         "TV BOX\n" +
+        "REGLA: cuando pregunten por el TV Box, di que viene con todo instalado: nuestras aplicaciones y la tienda con acceso libre, sin pagar aparte. Nunca digas que el precio incluye solo el equipo. Lo único que se cobra aparte es la visita a domicilio, si la pide.\n" +
         "Los modelos van cambiando: el disponible lo confirma una persona. Los equipos comprados con nosotros tienen garantía con soporte de nuestras aplicaciones y nuestra tienda.\n\n" +
         "DOMICILIO\n" +
         "Se cobra aparte y el valor se acuerda según el sector: no des un monto. Zona habitual: de Rengo a San Francisco de Mostazal. Fuera de esa zona depende de la disponibilidad del técnico. Pregunta la comuna.\n\n" +
@@ -107,6 +111,7 @@ object SbcContent {
             if (iptv != null) c.services.add(Service("NexumID IPTV", "mensual", iptv.filter { it.isDigit() }))
         }
         c.services.filter { it.note == OLD_ACCESS_NOTE }.forEach { it.note = ACCESS_NOTE }
+        c.services.filter { it.note == OLD_BOX_NOTE }.forEach { it.note = BOX_NOTE }
         c.openAt = "9:00"; c.closeAt = "21:00"; c.saturdays = false; c.sundays = false
 
         if (prices != null) prices.reply = PRICES
