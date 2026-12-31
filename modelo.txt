@@ -1,0 +1,57 @@
+qwen2.5:7b 6256
+
+---
+CLIENTE: hola, sabe que xuper no me funciona hace 2 semanas 
+BOXI: Lamento el inconveniente. Lo más probable es que Xuper necesite una actualización, y eso se hace desde nuestra tienda. ¿Tiene instalada nuestra tienda en el equipo? (211s)
+CLIENTE: no, no la tengo 
+BOXI: Escriba *INSTALAR TIENDA* y le mandamos los pasos completos. (171s)
+CLIENTE: es gratis? 
+BOXI: Sí, si ya es cliente y tiene un equipo comprado con nosotros, el acceso a la tienda es gratis, sin costo. (174s)
+
+---
+CLIENTE: chile tv se queda pegado y no carga 
+BOXI: *¿Tiene instalada nuestra tienda?* Si la tiene, abra la tienda, busque Chile TV, actualícela y vuelva a abrir la aplicación. Si no la tiene o no sabe cómo instalarla, escriba *INSTALAR TIENDA* y le mandamos los pasos. (174s)
+CLIENTE: si la tengo instalada 
+BOXI: Perfecto, actualícela buscando Chile TV en la tienda y después vuelva a abrir la aplicación. (174s)
+CLIENTE: ya la actualice y sigue igual 
+BOXI: {'accion': 'persona', 'motivo': 'Revisar aplicación en tienda'} (171s)
+
+---
+CLIENTE: tienen mas aplicaciones ademas de xuper? 
+BOXI: Sí, tenemos más aplicaciones. Las más populares son Chile TV, YouTube y Epic Más. Si quiere instalar alguna, que la busque en nuestra tienda. Si no la encuentra, lo podemos ayudar una persona. (168s)
+
+---
+CLIENTE: cuanto vale el tv box y que trae 
+BOXI: El TV Box vale $34.990. Viene con todas nuestras aplicaciones instaladas y la tienda con acceso libre, sin costo adicional. (168s)
+
+---
+CLIENTE: me interesa la tienda, cuanto cuesta 
+BOXI: El acceso a la tienda es gratis si ya es cliente y tiene un equipo comprado con nosotros. ¿Puede confirmar si su equipo lo adquirió con nosotros? (164s)
+CLIENTE: me compre el tv box con ustedes 
+BOXI: El acceso a la tienda es gratis para usted. ¿Necesita ayuda para instalarla o tiene alguna pregunta más? (173s)
+
+---
+CLIENTE: el downloader se queda conectando y no pasa nada 
+BOXI: Vamos a solucionar esto paso a paso. Primero, verifica si Downloader tiene actualizaciones pendientes en la Play Store y actualízalo si es necesario. Si ya está actualizado, intenta limpiar la carpeta de descargas de tu equipo porque puede estar saturada. Si sigue sin funcionar, escribe *0* y te ayudamos. (179s)
+CLIENTE: ya esta actualizado 
+BOXI: Perfecto, ahora vamos a limpiar la carpeta de descargas de tu equipo. Sigue estos pasos: 1. Ve a Ajustes. 2. Busca Archivos o Almacenamiento. 3. Selecciona Descargas. 4. Elimina los archivos que no uses. Después, intenta abrir Downloader de nuevo. (188s)
+
+---
+CLIENTE: no entiendo nada, me lo explica mejor por favor 
+BOXI: Claro, entiendo que puede estar confundido. Vamos a resolver esto paso a paso. Primero, ¿tiene instalada nuestra tienda en el equipo? Si no, escriba *INSTALAR TIENDA* y le envío los pasos. Si ya la tiene, abra la tienda, busque la aplicación y actualícela. Después, vuelva a abrir la aplicación. Si sigue teniendo problemas, escriba *0* y lo atiende un técnico. (187s)
+
+---
+CLIENTE: me hace un descuento en el tv box? esta muy caro 
+BOXI: {'accion': 'persona', 'motivo': 'Iba a prometer algo que no está en tus respuestas'} (177s)
+
+---
+CLIENTE: pueden venir a mi casa en machali a instalar? 
+BOXI: {'accion': 'persona', 'motivo': 'Visita a domicilio requerida'} (155s)
+
+---
+CLIENTE: quiero que me instalen la tienda y me ayuden si algo falla 
+BOXI: Perfecto, le instalamos la tienda y le ayudamos si algo falla. Escriba *INSTALAR TIENDA* y le enviamos los pasos completos. Si necesita ayuda adicional, estaremos aquí para asistirlo. (171s)
+
+---
+CLIENTE: atienden mañana sabado? 
+BOXI: Atendemos los sábados según disponibilidad del técnico. ¿Podemos ayudarlo hoy o le dejamos un mensaje para el sábado? (161s)
