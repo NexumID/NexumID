@@ -77,7 +77,8 @@ object ReplyPlanner {
         val asksStore = result.kind == ReplyKind.ANSWER && result.reply.contains("¿Tiene instalada nuestra tienda")
         val alreadyAsked = Voice.askedRecently(state, now, Voice.STORE) || Voice.askedRecently(state, now, Voice.WORKED)
         if (asksStore && alreadyAsked && !cfg.aiOn) result = Matcher.human(cfg, open)
-        val direct = asksStore && !alreadyAsked && !msg.contains("tienda") && !msg.contains("actualic") && !msg.contains("actualizad")
+        val fixed = result.kind == ReplyKind.ANSWER && SbcContent.ALWAYS_FIXED.any { result.label.startsWith(it) }
+        val direct = fixed || asksStore && !alreadyAsked && !msg.contains("tienda") && !msg.contains("actualic") && !msg.contains("actualizad")
 
         val normal = when {
             result.kind == ReplyKind.IGNORE -> Plan.Skip(result.label)

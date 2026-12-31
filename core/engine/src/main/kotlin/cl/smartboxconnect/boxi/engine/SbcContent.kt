@@ -9,7 +9,7 @@ import cl.smartboxconnect.boxi.engine.model.Service
 object SbcContent {
 
     /** Súbelo cuando cambie el contenido: la app ofrece cargarlo de nuevo. */
-    const val VERSION = 7
+    const val VERSION = 8
 
     private const val OLD_ACCESS_NOTE = "pago único, la instala usted con nuestros pasos"
     private const val ACCESS_NOTE = "pago único, la instala usted con nuestros pasos; gratis si su equipo es de Smart Box Connect"
@@ -40,6 +40,23 @@ object SbcContent {
         "¿No sabe cuál le conviene? Escriba *0* y le ayudamos."
 
     private const val HOURS = "Atendemos {horario}.\nSábados, domingos y festivos respondemos según disponibilidad del técnico."
+
+    private const val T_INSTALLED = "Que se la instalemos"
+    private const val T_DISCOUNT = "Descuento"
+
+    /** Aquí se cierra la venta: se contesta siempre lo mismo, sin pasar por el cerebro. */
+    val ALWAYS_FIXED = listOf(T_INSTALLED, T_DISCOUNT)
+
+    private const val INSTALLED = "Claro, se la instalamos nosotros. Puede elegir:\n\n" +
+        "• *Tienda de aplicaciones: {precio:Tienda de aplicaciones}*\nInstalamos la tienda y le enseñamos a usarla.\n\n" +
+        "• *Tienda + soporte remoto: {precio:Tienda + soporte remoto}*\nLo anterior y, si algo falla, un técnico le ayuda a distancia cuando usted lo autoriza.\n\n" +
+        "• *Sistema completo SBC: {precio:Sistema completo SBC}*\nSistema optimizado, aplicaciones, tienda y soporte remoto. Todo listo para usar.\n\n" +
+        "🏠 La visita a domicilio se cobra aparte, según el sector.\n" +
+        "✅ Si su equipo lo compró con nosotros, avísenos: la tienda es gratis y tiene garantía con soporte de nuestras aplicaciones.\n\n" +
+        "¿Cuál le acomoda? Para coordinar escriba *0* y le atiende un técnico."
+
+    private const val DISCOUNT = "Entiendo. Nuestros precios son fijos. El TV Box de {precio:TV Box} viene listo para usar: con nuestras aplicaciones instaladas, la tienda con acceso libre y garantía con soporte.\n\n" +
+        "Si quiere conversarlo con una persona, escriba *0*."
 
     private const val APP_FAILS = "Lamento el inconveniente. Lo más probable es que la aplicación necesite una actualización, y eso se hace desde nuestra tienda.\n\n" +
         "¿Tiene instalada nuestra tienda en el equipo?"
@@ -99,7 +116,10 @@ object SbcContent {
         "Quiere la tienda y se atreve solo: Solo acceso a la tienda.\n" +
         "Quiere que se la instalen y le enseñen: Tienda de aplicaciones.\n" +
         "Quiere además ayuda a distancia: Tienda + soporte remoto. Un técnico maneja el equipo por internet, solo cuando el cliente lo autoriza.\n" +
-        "Quiere todo listo: Sistema completo SBC.\n\n" +
+        "Quiere todo listo: Sistema completo SBC.\n" +
+        "Si pide que se la instalen o que le ayuden cuando algo falle, ofrece estos planes con su precio; no le mandes los pasos para hacerlo solo.\n" +
+        "Si pide descuento: los precios son fijos. Dilo con amabilidad y cuenta qué incluye.\n" +
+        "Trata siempre de usted: \"escriba\", \"abra\", \"su equipo\". Nunca \"escribe\", \"abre\" ni \"tu equipo\".\n\n" +
         "TV BOX\n" +
         "REGLA: cuando pregunten por el TV Box, di que viene con todo instalado: nuestras aplicaciones y la tienda con acceso libre, sin pagar aparte. Nunca digas que el precio incluye solo el equipo. Lo único que se cobra aparte es la visita a domicilio, si la pide.\n" +
         "Los modelos van cambiando: el disponible lo confirma una persona. Los equipos comprados con nosotros tienen garantía con soporte de nuestras aplicaciones y nuestra tienda.\n\n" +
@@ -156,6 +176,11 @@ object SbcContent {
                 "que aplicaciones tienen, que aplicaciones hay, que apps tienen, que apps hay, otras aplicaciones, otras apps, mas aplicaciones, mas apps, " +
                     APP_NAMES.joinToString(", ") { a -> "tienen $a, tiene $a, viene con $a, trae $a, hay $a" }, APPS))
         }
+        for ((title, words, reply) in listOf(
+            Triple(T_INSTALLED, "que me instalen, me instalen, me instalan, me la instalan, me la instalen, me lo instalan, me lo instalen, instalen la tienda, instalan la tienda, " +
+                "me la pueden instalar, me pueden instalar, me puede instalar, soporte remoto, ayuda a distancia, soporte a distancia", INSTALLED),
+            Triple(T_DISCOUNT, "descuento, descuentos, rebaja, rebajas, mas barato, muy caro, esta caro, un poco caro, ultimo precio, menos precio", DISCOUNT),
+        )) if (c.options.none { it.title == title }) c.options.add(BotOption("", title, words, reply))
         c.aiNotes = NOTES
 
         // Trato de usted, solo en los textos que nunca cambiaste.

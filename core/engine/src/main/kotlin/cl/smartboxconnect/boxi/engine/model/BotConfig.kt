@@ -87,6 +87,7 @@ data class BotConfig(
 
     /** Cambia {horario} por el horario de atención y {precios} por la lista de precios. */
     fun fill(text: String?): String = text.orEmpty().replace("{horario}", hoursText()).replace("{precios}", priceList()).replace("{saludo}", greeting())
+        .replace(ONE_PRICE) { m -> services.firstOrNull { Text.norm(it.name) == Text.norm(m.groupValues[1]) }?.priceText ?: "se consulta" }
 
     /** «Buenos días», «Buenas tardes» o «Buenas noches», según la hora. */
     fun greeting(now: Calendar = Calendar.getInstance()): String = when (now.get(Calendar.HOUR_OF_DAY)) {
@@ -175,6 +176,9 @@ data class BotConfig(
     )
 
     companion object {
+        /** {precio:TV Box} muestra solo ese precio. */
+        private val ONE_PRICE = Regex("\\{precio:([^}]+)\\}")
+
         fun minutes(text: String?, default: Int): Int = try {
             val parts = text.orEmpty().trim().split(Regex("[:.]"))
             val h = parts[0].trim().toInt()

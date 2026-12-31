@@ -64,7 +64,8 @@ object Voice {
             ?.let { MatchResult(ReplyKind.ANSWER, cfg.fill(it.reply).trim(), "No tiene la tienda: le mandó los pasos") }
 
     /** Si el cerebro le pide escribir INSTALAR TIENDA, mejor se le mandan los pasos al tiro. */
-    fun expand(cfg: BotConfig, reply: String): String = if (SEND_STEPS.containsMatchIn(reply)) steps(cfg)?.reply ?: reply else reply
+    fun expand(cfg: BotConfig, reply: String): String =
+        if (SEND_STEPS.containsMatchIn(reply)) steps(cfg)?.reply ?: Formal.of(reply) else Formal.of(reply)
 
     fun bare(cfg: BotConfig, reply: String): String = reply.trim().removeSuffix(footer(cfg)).trim()
 

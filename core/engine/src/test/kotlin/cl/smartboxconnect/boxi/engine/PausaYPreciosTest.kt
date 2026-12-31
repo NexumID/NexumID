@@ -118,6 +118,26 @@ class PausaYPreciosTest {
     @Test fun siElCerebroPideEscribirMandaLosPasos() =
         assertTrue(Voice.expand(cfg, "Escriba *INSTALAR TIENDA* y le mandamos los pasos").contains("7561199"))
 
+    @Test fun ofreceLosPlanesYNoLosPasos() {
+        val c = cfg.deepCopy().also { it.aiOn = true }
+        for (t in listOf("quiero que me instalen la tienda y me ayuden si algo falla", "me la pueden instalar ustedes por favor?")) {
+            val r = (ReplyPlanner.plan(c, t, true, ContactState(), now) as Plan.Send).result.reply
+            assertTrue(r, r.contains("\$20.000") && r.contains("\$30.000") && !r.contains("7561199"))
+        }
+        val d = (ReplyPlanner.plan(c, "me hace un descuento en el tv box? esta muy caro", true, ContactState(), now) as Plan.Send).result.reply
+        assertTrue(d, d.contains("precios son fijos") && d.contains("\$34.990"))
+        assertTrue(Matcher.match(c, "como instalar la tienda", true).reply.contains("7561199"))
+    }
+
+    @Test fun siempreDeUsted() {
+        assertEquals(
+            "Primero, verifique si Downloader tiene actualizaciones y actualícelo. Si sigue igual, escriba *0* y le ayudamos. Limpie la carpeta de su equipo.",
+            Formal.of("Primero, verifica si Downloader tiene actualizaciones y actualízalo. Si sigue igual, escribe *0* y te ayudamos. Limpia la carpeta de tu equipo."))
+        assertEquals("1. Vaya a Ajustes.\n2. Busque Descargas. ¿Tiene la tienda?", Formal.of("1. Ve a Ajustes.\n2. Busca Descargas. ¿Tienes la tienda?"))
+        val ok = "¿Tiene instalada nuestra tienda en el equipo? Abra la tienda y, si no abre, escriba *0*."
+        assertEquals(ok, Formal.of(ok))
+    }
+
     @Test fun lePreguntanPorOtrasAplicaciones() {
         for (t in listOf("hay otras aplicaciones?", "que apps tienen")) assertTrue(t, Matcher.match(cfg, t, true).reply.contains("están en la tienda"))
     }
