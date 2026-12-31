@@ -86,7 +86,17 @@ data class BotConfig(
     }
 
     /** Cambia {horario} por el horario de atención y {precios} por la lista de precios. */
-    fun fill(text: String?): String = text.orEmpty().replace("{horario}", hoursText()).replace("{precios}", priceList())
+    fun fill(text: String?): String = text.orEmpty().replace("{horario}", hoursText()).replace("{precios}", priceList()).replace("{saludo}", greeting())
+
+    /** «Buenos días», «Buenas tardes» o «Buenas noches», según la hora. */
+    fun greeting(now: Calendar = Calendar.getInstance()): String = when (now.get(Calendar.HOUR_OF_DAY)) {
+        in 5..11 -> "Buenos días"
+        in 12..19 -> "Buenas tardes"
+        else -> "Buenas noches"
+    }
+
+    /** Lo que se agrega cuando escriben fuera de horario. */
+    fun closedNote(): String = "🌙 En este momento estamos fuera de horario (atendemos ${hoursText()}). Yo le ayudo ahora mismo y, si necesita a una persona, le responderá apenas pueda."
 
     fun priceList(): String = services.filter { it.name.isNotBlank() }.joinToString("\n") { s ->
         "• *${s.name.trim()}*: ${s.priceText}" + if (s.note.isBlank()) "" else " (${s.note.trim()})"
@@ -97,8 +107,9 @@ data class BotConfig(
     /** El número que lleva a una persona ("0"), tomado de las palabras de persona. */
     fun humanCode(): String = Text.splitList(humanWords).firstOrNull { Text.isDigits(it) }.orEmpty()
 
-    fun menu(): String = buildString {
+    fun menu(open: Boolean = true): String = buildString {
         append(fill(intro).trim())
+        if (!open) append("\n\n").append(closedNote())
         append("\n\nResponda con el número de lo que necesita:")
         appendList(options, withAgenda = true)
         val out = fill(outro).trim()

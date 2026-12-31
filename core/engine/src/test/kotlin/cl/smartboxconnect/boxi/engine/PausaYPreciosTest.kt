@@ -67,6 +67,24 @@ class PausaYPreciosTest {
         assertTrue(Knowledge.text(cfg).contains("viene con todo instalado"))
     }
 
+    @Test fun sinCerebroEntiendeLoDeXuper() {
+        for (t in listOf("hola, sabe que xuper no me funciona hace 2 semanas", "chile tv se pega", "el youtube no abre", "no me funciona la aplicación"))
+            assertTrue(t, Matcher.match(cfg, t, true).reply.contains("¿Tiene instalada nuestra tienda?"))
+        assertTrue(Matcher.match(cfg, "tienen xuper?", true).reply.contains("están en la tienda"))
+        assertTrue(Matcher.match(cfg, "mi tv box no prende", true).label.contains("TV box"))
+    }
+
+    @Test fun saludaSegunLaHoraYSePresenta() {
+        fun at(h: Int) = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, h) }
+        assertEquals(listOf("Buenos días", "Buenas tardes", "Buenas noches", "Buenas noches"), listOf(9, 15, 21, 2).map { cfg.greeting(at(it)) })
+        val open = Matcher.match(cfg, "hola", true).reply
+        assertTrue(open.contains("asistente virtual de Smart Box Connect") && !open.contains("{saludo}") && !open.contains("fuera de horario"))
+        assertTrue(Matcher.match(cfg, "hola", false).reply.contains("fuera de horario"))
+        val ai = Knowledge.withFooter(cfg, "Hola, ¿tiene instalada nuestra tienda?", open = false, first = true)
+        assertTrue(ai, ai.contains("asistente virtual") && ai.contains("fuera de horario") && !ai.contains("Hola") && ai.contains("¿tiene instalada"))
+        assertFalse(Knowledge.withFooter(cfg, "Sí", first = false).contains("asistente virtual"))
+    }
+
     @Test fun lePreguntanPorOtrasAplicaciones() {
         for (t in listOf("hay otras aplicaciones?", "que apps tienen")) assertTrue(t, Matcher.match(cfg, t, true).reply.contains("están en la tienda"))
     }

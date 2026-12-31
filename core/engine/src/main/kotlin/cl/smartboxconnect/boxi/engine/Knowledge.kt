@@ -36,6 +36,18 @@ object Knowledge {
     }
 
     /** Lo que se envía: siempre avisa que es automático y cómo llegar a una persona. */
-    fun withFooter(cfg: BotConfig, reply: String): String =
-        listOf(reply.trim(), cfg.fill(cfg.footer).trim()).filter { it.isNotEmpty() }.joinToString("\n\n")
+    fun withFooter(cfg: BotConfig, reply: String, open: Boolean = true, first: Boolean = false): String =
+        listOf(
+            // La primera vez se presenta y avisa si están fuera de horario.
+            if (first) "${cfg.greeting()} 👋 Soy *Boxi*, asistente virtual de Smart Box Connect." else "",
+            reply.trim().replace(HELLO, "").replaceFirstChar { it.uppercase() },
+            if (first && !open) cfg.closedNote() else "",
+            cfg.fill(cfg.footer).trim(),
+        ).filter { it.isNotEmpty() }.joinToString("\n\n")
+
+    /** El saludo lo pone Boxi una sola vez: si el cerebro también saluda, se quita. */
+    private val HELLO = Regex("^[¡!]?(hola|buenos d[ií]as|buenas tardes|buenas noches|buenas)\\b[^\\p{L}¿]*", RegexOption.IGNORE_CASE)
+
+    /** ¿Es el comienzo de una conversación? (hace más de 6 horas que Boxi no le habla) */
+    fun isFirst(state: ContactState, now: Long): Boolean = now - maxOf(state.lastAi, state.lastMenu) > 6 * 3_600_000L
 }

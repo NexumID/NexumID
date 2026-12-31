@@ -155,7 +155,7 @@ class WhatsAppListener : NotificationListenerService() {
                 !current.enabled || current.skips(name) -> Unit
                 Boxi.state.isPaused(name) -> Boxi.log.add(name, text, "Abriste el chat antes de que Boxi respondiera · no respondió")
                 a is Brain.Answer.Reply -> {
-                    val reply = Knowledge.withFooter(current, a.text)
+                    val reply = Knowledge.withFooter(current, a.text, current.isOpen(), Knowledge.isFirst(Boxi.state.stateOf(name), System.currentTimeMillis()))
                     Boxi.echo.rememberSent(reply)
                     lastBotAction[name] = System.currentTimeMillis()
                     if (ReplySender.send(this, action, reply)) {

@@ -9,7 +9,7 @@ import cl.smartboxconnect.boxi.engine.model.Service
 object SbcContent {
 
     /** Súbelo cuando cambie el contenido: la app ofrece cargarlo de nuevo. */
-    const val VERSION = 5
+    const val VERSION = 6
 
     private const val OLD_ACCESS_NOTE = "pago único, la instala usted con nuestros pasos"
     private const val ACCESS_NOTE = "pago único, la instala usted con nuestros pasos; gratis si su equipo es de Smart Box Connect"
@@ -18,6 +18,12 @@ object SbcContent {
     private const val BOX_NOTE = "viene listo para usar: nuestras aplicaciones instaladas y la tienda con acceso libre. Modelo disponible se consulta"
 
     private const val FREE = "✅ *¿Ya es cliente y tiene un equipo comprado con nosotros?* El acceso a la tienda es *gratis, sin costo*."
+
+    private const val INTRO = "{saludo} 👋 Soy *Boxi*, asistente virtual de Smart Box Connect.\n" +
+        "Yo le atenderé y trataré de resolver sus dudas, problemas o consultas."
+
+    /** Las que más nombran los clientes. Cualquier otra se busca en la tienda. */
+    private val APP_NAMES = listOf("xuper", "chile tv", "youtube", "epic mas")
 
     fun services() = mutableListOf(
         Service("TV Box", BOX_NOTE, "34990"),
@@ -74,10 +80,10 @@ object SbcContent {
 
     private const val APPS = "Sí. Todas nuestras aplicaciones están en la tienda: ahí las ve, las instala y las actualiza usted mismo.\n\n" +
         FREE + "\n\n" +
-        "Para instalarla escriba *INSTALAR TIENDA*. Si busca una aplicación en particular, díganos cuál y se lo confirma un técnico."
+        "Para instalarla escriba *INSTALAR TIENDA*. Si busca una aplicación y no la encuentra ahí, escriba *0* y lo vemos."
 
     const val NOTES = "SI FALLA UNA APLICACIÓN (es lo que más preguntan)\n" +
-        "Vale para cualquier aplicación que nombre el cliente, aunque no la conozcas (Xuper, IPTV, películas, deportes): no funciona, no abre, no carga, se cae, se pega o pide actualizar.\n" +
+        "Vale para cualquier aplicación que nombre el cliente, aunque no la conozcas (la principal es Xuper; también Chile TV, YouTube, Epic Más y otras): no funciona, no abre, no carga, se cae, se pega o pide actualizar.\n" +
         "Todas nuestras aplicaciones están en la tienda, y casi siempre se arregla actualizándola ahí. Sigue este orden:\n" +
         "1. Lo primero es preguntar: ¿Tiene instalada nuestra tienda en el equipo?\n" +
         "2. Si la tiene: que la abra, busque esa aplicación, la actualice y la abra de nuevo.\n" +
@@ -86,7 +92,7 @@ object SbcContent {
         "En este caso no hables de Downloader ni de códigos.\n" +
         "Ejemplo. Cliente: hola, xuper no me funciona hace 2 semanas. Respuesta: Lamento el inconveniente. Lo más probable es que Xuper necesite una actualización, y eso se hace desde nuestra tienda. ¿Tiene instalada nuestra tienda en el equipo?\n\n" +
         "SI PREGUNTAN QUÉ APLICACIONES HAY O SI HAY OTRAS\n" +
-        "Sí hay más: todas están en la tienda, y ahí mismo se instalan y se actualizan. Si pregunta por una en particular que no aparece aquí, no digas que está ni que no está: lo confirma una persona.\n\n" +
+        "Sí hay más: todas están en la tienda, y ahí mismo se instalan y se actualizan. Las más pedidas son Xuper, Chile TV, YouTube y Epic Más. Si pregunta por otra, que la busque en la tienda; si no la encuentra, lo ve una persona.\n\n" +
         "TIENDA\n" +
         "Es como la Play Store, pero nuestra: ahí se encuentran nuestras aplicaciones y se actualizan.\n" +
         "REGLA: cuando hables del precio, del acceso o de cómo instalarla, di que si ya es cliente y tiene un equipo comprado con nosotros, el acceso es gratis, sin costo. Si no, se paga. Antes de dar el precio, pregunta: ¿Su equipo lo compró con nosotros?\n" +
@@ -133,6 +139,10 @@ object SbcContent {
         c.options.firstOrNull { Text.norm(it.title).startsWith("horario") }?.reply = HOURS
         c.options.flatMap { it.subs }.firstOrNull { Text.norm(it.title).startsWith("otra aplicacion") }?.let {
             it.reply = APP_FAILS
+            // Para que lo entienda también sin el cerebro: «xuper no me funciona» llega directo aquí.
+            val known = Text.splitList(it.keywords).map { k -> Text.norm(k) }
+            it.keywords = (Text.splitList(it.keywords) + (APP_NAMES + listOf("shuper", "super tv", "chiletv", "you tube", "epic", "aplicacion", "aplicaciones", "app"))
+                .filter { k -> Text.norm(k) !in known }).joinToString(", ")
             it.mode = AfterReply.CONTINUE
         }
         if (c.options.none { Text.norm(it.title) == "instalar la tienda" }) {
@@ -147,11 +157,13 @@ object SbcContent {
         }
         if (c.options.none { Text.norm(it.title) == "que aplicaciones hay" }) {
             c.options.add(BotOption("", "Qué aplicaciones hay",
-                "que aplicaciones tienen, que aplicaciones hay, que apps tienen, que apps hay, otras aplicaciones, otras apps, mas aplicaciones, mas apps", APPS))
+                "que aplicaciones tienen, que aplicaciones hay, que apps tienen, que apps hay, otras aplicaciones, otras apps, mas aplicaciones, mas apps, " +
+                    APP_NAMES.joinToString(", ") { a -> "tienen $a, tiene $a, viene con $a, trae $a, hay $a" }, APPS))
         }
         c.aiNotes = NOTES
 
         // Trato de usted, solo en los textos que nunca cambiaste.
+        c.intro = INTRO
         val d = Defaults.config()
         if (c.outro == d.outro) c.outro = "Si necesita más información, escriba *0* y espere: una persona le responderá en cuanto esté disponible ({horario})."
         if (c.footer == d.footer) c.footer = "🤖 Respuesta automática. Escriba *menu* para ver las opciones o *0* para hablar con una persona."

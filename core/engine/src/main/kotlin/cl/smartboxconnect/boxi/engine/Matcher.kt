@@ -87,7 +87,7 @@ object Matcher {
         }
 
         // 5. Pidió el menú
-        if (msg in MENU_WORDS) return MatchResult(ReplyKind.MENU_ASKED, cfg.menu(), "Menú")
+        if (msg in MENU_WORDS) return MatchResult(ReplyKind.MENU_ASKED, cfg.menu(open), "Menú")
 
         // 6. Palabra de persona dentro del mensaje
         if (humanWords.any { !Text.isDigits(Text.norm(it)) && Text.hasWord(msg, it) }) return human(cfg, open)
@@ -126,7 +126,7 @@ object Matcher {
         }
 
         // 11. Menú
-        return MatchResult(ReplyKind.MENU, cfg.menu(), "Menú")
+        return MatchResult(ReplyKind.MENU, cfg.menu(open), "Menú")
     }
 
     /** El texto exacto que recibe el cliente cuando elige esta opción (para la vista previa). */

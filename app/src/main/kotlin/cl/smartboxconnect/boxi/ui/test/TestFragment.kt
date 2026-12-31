@@ -114,8 +114,9 @@ class TestFragment : Fragment() {
             when (a) {
                 is Brain.Answer.Reply -> {
                     Boxi.brain.confirm(a.turn)
+                    val first = Knowledge.isFirst(sim, now)
                     sim = sim.copy(openSub = null, subAskedAgain = false, lastAi = now)
-                    bubble(Knowledge.withFooter(cfg, a.text), fromClient = false, note = "🧠 Respondió el cerebro en ${(now - start) / 1000} s")
+                    bubble(Knowledge.withFooter(cfg, a.text, open, first), fromClient = false, note = "🧠 Respondió el cerebro en ${(now - start) / 1000} s")
                 }
                 is Brain.Answer.Person -> {
                     sim = sim.copy(silenced = true, attending = true, openSub = null)
