@@ -1,0 +1,50 @@
+name: Pruebas 5.4
+on:
+  push:
+    branches: ['boxi-5.4-pruebas']
+permissions: {contents: write}
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: actions/setup-go@v5
+        with: {go-version: '1.27.5', cache: false}
+      - run: cd puente && ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}" OBJETIVOS=android/amd64 bash compilar.sh
+      - run: chmod +x gradlew && ./gradlew assembleNormalDebug -Pemulador --no-daemon -q && cp app/build/outputs/apk/normal/debug/*.apk app.apk
+      - run: |
+          nohup python3 prueba/ollama.py >/dev/null 2>&1 &
+          sudo mkdir -p /srv/nexumid; sleep 1
+          sudo bash servidor/instalar.sh "$(ip route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')" | grep -v '#'
+          bash prueba/red.sh
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -dns-server 8.8.8.8,1.1.1.1
+          script: timeout 700 python3 prueba/ver.py
+      - if: always()
+        run: |
+          mkdir -p cap; date > cap/fin.txt; git init -q /tmp/o && cp cap/* /tmp/o && cd /tmp/o && git add -A && git -c user.name=b -c user.email=b@users.noreply.github.com commit -qm app && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/boxi-5.4-res-app
+  modelo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy: {fail-fast: false, matrix: {m: ['qwen2.5:7b', 'qwen3:8b']}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - run: |
+          mkdir -p cap app/libs; touch app/libs/puente.aar; chmod +x gradlew; ./gradlew :core:engine:test --no-daemon -q
+          curl -fsSL https://ollama.com/install.sh | sh; sleep 4; ollama pull ${{ matrix.m }} >/dev/null 2>&1
+          OLLAMA=http://127.0.0.1:11434 MODELO=${{ matrix.m }} DATOS=/tmp ESPERA=400 python3 prueba/modelo.py
+      - if: always()
+        run: |
+          mkdir -p cap; date > cap/fin.txt; git init -q /tmp/o && cp cap/* /tmp/o && cd /tmp/o && git add -A && git -c user.name=b -c user.email=b@users.noreply.github.com commit -qm modelo && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/boxi-5.4-res-$(echo ${{ matrix.m }} | tr -c 'a-z0-9\n' -)"
