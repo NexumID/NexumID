@@ -55,6 +55,11 @@ class PausaYPreciosTest {
             assertTrue(t, Matcher.match(cfg, t, true).reply.contains("7561199"))
     }
 
+    @Test fun downloaderNoCargaTieneSuSolucion() {
+        for (t in listOf("no me carga el downloader", "DOWNLOADER NO CARGA", "se queda conectando", "el downloader se queda pegado"))
+            assertTrue(t, Matcher.match(cfg, t, true).reply.contains("Actualice Downloader"))
+    }
+
     @Test fun cargarDosVecesNoDuplica() {
         val c = cfg.deepCopy().also { SbcContent.apply(it) }
         assertEquals(cfg.options.size, c.options.size)

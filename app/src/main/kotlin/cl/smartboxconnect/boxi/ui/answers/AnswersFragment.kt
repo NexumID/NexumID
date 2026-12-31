@@ -60,7 +60,7 @@ class AnswersFragment : Fragment() {
     private fun render() {
         val cfg = Boxi.config.get()
         binding.menuPreview.text = cfg.menu()
-        binding.contentCard.isVisible = cfg.services.isEmpty()
+        binding.contentCard.isVisible = Boxi.config.hasNewContent
         binding.pricesDetail.text = if (cfg.services.isEmpty()) "Todavía no has cargado tus precios"
         else "${cfg.services.size} servicios. Los cambias aquí y Boxi los usa en todas partes"
 

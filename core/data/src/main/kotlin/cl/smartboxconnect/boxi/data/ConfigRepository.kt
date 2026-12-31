@@ -64,7 +64,7 @@ class ConfigRepository(context: Context) {
     fun removeListener(l: () -> Unit) { listeners.remove(l) }
 
     private fun load(): BotConfig {
-        val json = prefs.getString(KEY, null) ?: return Defaults.config().also { SbcContent.apply(it); it.testOnly = isTestApp }
+        val json = prefs.getString(KEY, null) ?: return Defaults.config().also { prefs.edit().putInt(CONTENT, SbcContent.VERSION).apply(); SbcContent.apply(it); it.testOnly = isTestApp }
         return runCatching { ConfigJson.fromJson(json) }.getOrElse { Defaults.config() }.also { if (!isTestApp) it.testOnly = false }
     }
 
@@ -72,9 +72,14 @@ class ConfigRepository(context: Context) {
 
     /** Carga precios, horario y pasos, y guarda lo que había por si quieres volver atrás. */
     fun loadSbcContent() {
-        prefs.edit().putString(BEFORE, exportJson()).apply()
+        // Se conserva la copia más antigua: es la que tiene tus respuestas originales.
+        if (!canUndoContent) prefs.edit().putString(BEFORE, exportJson()).apply()
+        prefs.edit().putInt(CONTENT, SbcContent.VERSION).apply()
         update { SbcContent.apply(it) }
     }
+
+    /** Hay precios, pasos o soluciones nuevas que todavía no cargas. */
+    val hasNewContent: Boolean get() = get().services.isEmpty() || prefs.getInt(CONTENT, 0) < SbcContent.VERSION
 
     val canUndoContent: Boolean get() = prefs.contains(BEFORE)
 
@@ -90,6 +95,7 @@ class ConfigRepository(context: Context) {
 
     private companion object {
         const val KEY = "config"
+        const val CONTENT = "content_version"
         const val BEFORE = "config_before_sbc"
     }
 }

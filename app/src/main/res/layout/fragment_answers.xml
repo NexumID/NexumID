@@ -64,7 +64,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Precios, horario de lunes a viernes, qué hacer si falla una app y los pasos para instalar la tienda. Reemplaza tu respuesta de Precios y de Horario; puedes volver atrás en Ajustes, Respaldo."
+                        android:text="Precios, horario, pasos para instalar la tienda y qué hacer si falla una app o Downloader no carga. Reemplaza las respuestas de Precios y Horario y las notas del cerebro; los precios que ya cambiaste se mantienen. Puedes volver atrás en Ajustes, Respaldo."
                         android:textAppearance="@style/Boxi.Body" />
                     <com.google.android.material.button.MaterialButton
                         android:layout_width="match_parent"

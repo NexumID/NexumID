@@ -8,6 +8,9 @@ import cl.smartboxconnect.boxi.engine.model.Service
 /** Precios, horario, pasos y políticas de Smart Box Connect, listos para cargar en Boxi. */
 object SbcContent {
 
+    /** Súbelo cuando cambie el contenido: la app ofrece cargarlo de nuevo. */
+    const val VERSION = 2
+
     fun services() = mutableListOf(
         Service("TV Box", "modelo disponible se consulta por WhatsApp", "34990"),
         Service("Instalación de apps", "no incluye soporte posventa", "6000"),
@@ -48,7 +51,16 @@ object SbcContent {
         "12. Presione Instalar.\n" +
         "13. Cuando termine, presione Abrir.\n" +
         "14. Si la tienda pide un código de acceso, escriba *0* y se lo entregamos. Es personal y distinto del 7561199.\n\n" +
+        "¿Se queda conectando o no carga? Escriba *DOWNLOADER NO CARGA*.\n" +
         "¿Se perdió? Dígame en qué número quedó y qué ve en la pantalla."
+
+    const val STUCK = "Si Downloader se queda conectando o no carga, haga esto en orden 👇\n\n" +
+        "*1. Actualice Downloader*\n" +
+        "Abra la Play Store, busque Downloader y vea si aparece el botón Actualizar. Si aparece, presiónelo. Después abra Downloader y pruebe de nuevo.\n\n" +
+        "*2. Si ya estaba actualizado, limpie las descargas*\n" +
+        "Abra la carpeta de descargas del equipo y elimine los archivos de instalación antiguos. Ocupan espacio y pueden impedir la descarga. No borre fotos ni videos que quiera conservar. Después pruebe de nuevo.\n\n" +
+        "*3. Si sigue igual*\n" +
+        "Escriba *0* y le atiende un técnico."
 
     const val NOTES = "TIENDA\n" +
         "Es como la Play Store, pero nuestra: ahí se encuentran nuestras aplicaciones y se actualizan.\n" +
@@ -67,6 +79,11 @@ object SbcContent {
         "Se cobra aparte y el valor se acuerda según el sector: no des un monto. Zona habitual: de Rengo a San Francisco de Mostazal. Fuera de esa zona depende de la disponibilidad del técnico. Pregunta la comuna.\n\n" +
         "SI FALLA UNA APLICACIÓN\n" +
         "Casi siempre está desactualizada. Pregunta si tiene nuestra tienda. Si la tiene, que la abra, busque la aplicación y la actualice. Si actualizó y sigue fallando, lo ve una persona.\n\n" +
+        "SI DOWNLOADER SE QUEDA CONECTANDO O NO CARGA\n" +
+        "No hables de aplicaciones desconocidas: ese permiso es para instalar, no para descargar. Sigue este orden, un paso a la vez, y pregunta si funcionó. " +
+        "Primero: ver en la Play Store si Downloader tiene una actualización pendiente y actualizarlo. " +
+        "Segundo, si ya está actualizado: limpiar la carpeta de descargas del equipo, porque puede estar saturado. " +
+        "Tercero, si sigue igual: lo ve una persona.\n\n" +
         "FINES DE SEMANA\n" +
         "Sábados, domingos y festivos se responde según disponibilidad del técnico.\n\n" +
         "WhatsApp de soporte: +56 9 2609 7948"
@@ -95,6 +112,12 @@ object SbcContent {
         if (c.options.none { Text.norm(it.title) == "instalar la tienda" }) {
             c.options.add(BotOption(nextCode(c), "Instalar la tienda",
                 "instalar tienda, instalar la tienda, descargar la tienda, bajar la tienda, tienda nueva, downloader", INSTALL))
+        }
+        c.options.firstOrNull { Text.norm(it.title) == "instalar la tienda" }?.reply = INSTALL
+        if (c.options.none { Text.norm(it.title) == "downloader no carga" }) {
+            c.options.add(BotOption("", "Downloader no carga",
+                "downloader no carga, downloader no me carga, no carga downloader, no carga el downloader, no me carga downloader, no me carga el downloader, " +
+                    "downloader se queda, downloader queda conectando, se queda conectando, queda conectando, no descarga la tienda, no baja la tienda", STUCK))
         }
         c.aiNotes = NOTES
 
