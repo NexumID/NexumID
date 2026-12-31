@@ -7,6 +7,7 @@ import cl.smartboxconnect.boxi.data.Brain
 import cl.smartboxconnect.boxi.data.ChatStateStore
 import cl.smartboxconnect.boxi.data.ConfigRepository
 import cl.smartboxconnect.boxi.engine.EchoGuard
+import cl.smartboxconnect.boxi.red.Conexion
 
 class BoxiApp : Application() {
     override fun onCreate() {
@@ -29,6 +30,10 @@ object Boxi {
     lateinit var agenda: AgendaRepository
         private set
 
+    /** Tailscale dentro de la app: llega a tu servidor desde cualquier parte. */
+    lateinit var red: Conexion
+        private set
+
     lateinit var brain: Brain
         private set
 
@@ -40,6 +45,13 @@ object Boxi {
         state = ChatStateStore(app)
         log = ActivityLog(app)
         agenda = AgendaRepository(app)
-        brain = Brain(app)
+        red = Conexion(app)
+        brain = Brain(app) { url ->
+            try {
+                red.abrir(url)
+            } catch (e: Conexion.SinRed) {
+                throw Brain.BrainException(e.message.orEmpty())
+            }
+        }
     }
 }

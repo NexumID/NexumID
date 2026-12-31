@@ -32,6 +32,23 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - id: aar
+        uses: actions/cache@v4
+        with:
+          path: app/libs/puente.aar
+          key: boxi-puente-${{ hashFiles('puente/**') }}
+      - uses: actions/setup-go@v5
+        if: steps.aar.outputs.cache-hit != 'true'
+        with: { go-version: '1.27.5', cache: false }
+      - name: Conexión integrada (Tailscale)
+        if: steps.aar.outputs.cache-hit != 'true'
+        working-directory: puente
+        run: |
+          set -euo pipefail
+          go vet . && go test .
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          bash compilar.sh
+
       - name: Pruebas del cerebro
         run: python3 servidor/prueba_atencion.py
 

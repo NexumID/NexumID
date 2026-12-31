@@ -55,6 +55,12 @@ El motor no sabe nada de Android, por eso se puede probar en el computador.
 | Actualizar una librería                   | `gradle/libs.versions.toml`                   |
 | Cambiar colores                           | `app/src/main/res/values/colors.xml`          |
 
+## Conexión integrada
+
+`puente/` es Tailscale (tsnet, licencia BSD) dentro de la app, el mismo de BoxiHub. `app/.../red/Conexion.java` prueba primero el camino directo
+y, si no llega, pasa por la red privada. Solo lleva lo que va a tu servidor y se apaga sola a los 10 minutos sin uso. Antes de compilar en
+AndroidIDE hay que generar `app/libs/puente.aar` con `puente/compilar.sh` (GitHub lo hace solo).
+
 ## Compilar
 
 **AndroidIDE (en el teléfono):** abre la carpeta `BoxiBot` y toca *Build → Assemble debug*.

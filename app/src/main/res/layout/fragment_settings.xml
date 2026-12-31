@@ -96,6 +96,7 @@
                     android:textColor="@color/boxi_text" />
 
                 <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/aiCodeBox"
                     style="@style/Boxi.Field"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -109,6 +110,29 @@
                         android:inputType="textVisiblePassword"
                         android:importantForAutofill="no" />
                 </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/netOn"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Conexión integrada (Tailscale)"
+                    android:textColor="@color/boxi_text" />
+
+                <TextView
+                    android:id="@+id/netStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="@style/Boxi.Help" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/netAuthorize"
+                    style="@style/Widget.Material3.Button.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Autorizar este teléfono"
+                    android:visibility="gone" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/aiConnect"
@@ -125,6 +149,16 @@
                     android:layout_marginTop="4dp"
                     android:text=""
                     android:textAppearance="@style/Boxi.Help" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/aiChange"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Cambiar código"
+                    android:visibility="gone" />
+
 
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/Boxi.Field"

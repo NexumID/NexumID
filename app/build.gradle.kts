@@ -12,8 +12,10 @@ android {
         applicationId = "cl.smartboxconnect.boxi"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 533
-        versionName = "5.3.3"
+        versionCode = 540
+        versionName = "5.4.0"
+        // x86_64 solo hace falta en el Android virtual de las pruebas
+        ndk { abiFilters += if (project.hasProperty("emulador")) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     // «normal» se instala encima de tu Boxi de siempre. «prueba» es una app aparte
@@ -35,6 +37,8 @@ android {
         }
     }
 
+    packaging { jniLibs.useLegacyPackaging = true }
+
     buildFeatures {
         viewBinding = true
     }
@@ -49,6 +53,8 @@ android {
 }
 
 dependencies {
+    // Tailscale (tsnet). Se genera con puente/compilar.sh
+    implementation(files("libs/puente.aar"))
     implementation(project(":core:data")) // incluye :core:engine
     implementation(libs.bundles.ui)
 }

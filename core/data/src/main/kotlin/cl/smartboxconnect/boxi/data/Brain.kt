@@ -13,7 +13,7 @@ import java.util.concurrent.Executors
  * Conexión con el cerebro (servidor/atencion.py). El «código de conexión» trae la dirección y
  * la clave, y se guarda aparte: no sale en «Copiar configuración».
  */
-class Brain(context: Context) {
+class Brain(context: Context, private val open: (URL) -> HttpURLConnection) {
 
     sealed class Answer {
         /** @property turn se confirma con [confirm] cuando el mensaje sí se envió. */
@@ -58,7 +58,7 @@ class Brain(context: Context) {
     fun forget(client: String, done: (Boolean) -> Unit = {}) =
         run({ call("POST", "/olvidar", JSONObject().put("cliente", client), 10_000); true }, { false }, done)
 
-    fun status(done: (String) -> Unit) = run({ call("GET", "/estado", null, 10_000).optString("texto") }, { "No conecta: $it" }, done)
+    fun status(done: (String) -> Unit) = run({ call("GET", "/estado", null, 40_000).optString("texto") }, { "No conecta: $it" }, done)
 
     private fun <T> run(work: () -> T, failed: (String) -> T, done: (T) -> Unit) {
         pool.execute {
@@ -71,11 +71,12 @@ class Brain(context: Context) {
         }
     }
 
-    private class BrainException(message: String) : IOException(message)
+    /** Problema de conexión con una explicación para mostrar. */
+    class BrainException(message: String) : IOException(message)
 
     private fun call(method: String, path: String, body: JSONObject?, timeout: Int): JSONObject {
         val (base, key) = prefs.getString(CODE, null)?.split('#', limit = 2) ?: throw BrainException("falta el código de conexión")
-        val c = URL(base + path).openConnection() as HttpURLConnection
+        val c = open(URL(base + path))
         try {
             c.requestMethod = method
             c.connectTimeout = 8_000
@@ -87,7 +88,9 @@ class Brain(context: Context) {
                 c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 c.outputStream.use { it.write(body.toString().toByteArray()) }
             }
-            val ok = c.responseCode == 200
+            val status = c.responseCode
+            if (c.getHeaderField("X-Puente") != null) throw BrainException("la conexión integrada funciona, pero el servidor no responde. Revisa que esté encendido y que el código tenga la dirección de Tailscale (100…)")
+            val ok = status == 200
             val text = (if (ok) c.inputStream else c.errorStream)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
             val json = runCatching { JSONObject(text) }.getOrElse { JSONObject() }
             if (!ok) throw BrainException(json.optString("message").ifEmpty { "error ${c.responseCode}" })

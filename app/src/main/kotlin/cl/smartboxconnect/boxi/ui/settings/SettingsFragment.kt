@@ -1,6 +1,10 @@
 package cl.smartboxconnect.boxi.ui.settings
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -50,7 +54,7 @@ class SettingsFragment : Fragment() {
         testContacts.setText(c.testContacts)
         aiOn.isChecked = c.aiOn
         aiNotes.setText(c.aiNotes)
-        aiStatus.text = if (Boxi.brain.connected) "Código guardado. Toca «Probar conexión»." else "Falta el código de conexión."
+        showCode(false)
         openAt.setText(c.openAt)
         closeAt.setText(c.closeAt)
         saturdays.isChecked = c.saturdays
@@ -92,12 +96,23 @@ class SettingsFragment : Fragment() {
         aiConnect.setOnClickListener {
             val code = aiCode.text?.toString().orEmpty().trim()
             val error = if (code.isNotEmpty()) Boxi.brain.connect(code) else null
-            if (error != null) {
-                aiStatus.text = error
-            } else {
+            if (error != null) aiStatus.text = error
+            else {
                 aiCode.setText("")
-                aiStatus.text = "Probando…"
-                Boxi.brain.status { t -> _binding?.aiStatus?.text = t }
+                showCode(false)
+                checkBrain()
+            }
+        }
+        aiChange.setOnClickListener { showCode(true) }
+        netOn.setOnCheckedChangeListener { _, on ->
+            if (on == Boxi.red.activada()) return@setOnCheckedChangeListener
+            if (on) Boxi.red.activar() else Boxi.red.desactivar(false)
+            renderNet()
+        }
+        netAuthorize.setOnClickListener {
+            val page = Boxi.red.pagina()
+            if (page.isEmpty() || !Setup.start(requireContext(), Intent(Intent.ACTION_VIEW, Uri.parse(page)))) {
+                requireContext().toast("Espera un momento y toca de nuevo")
             }
         }
 
@@ -159,6 +174,66 @@ class SettingsFragment : Fragment() {
         permNotifications.setOnClickListener { Setup.openNotificationAccess(requireContext()) }
         permWatcher.setOnClickListener { Setup.openAccessibility(requireContext()) }
         permBattery.setOnClickListener { Setup.askBattery(requireContext()) }
+    }
+
+    // ───────────── Conexión con el cerebro ─────────────
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var lastPhase = ""
+    private val watchNet = object : Runnable {
+        override fun run() {
+            renderNet()
+            handler.postDelayed(this, 1_000)
+        }
+    }
+
+    private val showsBrain get() = arguments?.getString(SECTION) == Section.BRAIN.name
+
+    override fun onResume() {
+        super.onResume()
+        if (!showsBrain) return
+        Boxi.red.enPantalla(true)
+        if (Boxi.brain.connected) checkBrain()
+        handler.post(watchNet)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(watchNet)
+        if (showsBrain) Boxi.red.enPantalla(false)
+        super.onPause()
+    }
+
+    private fun renderNet() {
+        val b = _binding ?: return
+        val on = Boxi.red.activada()
+        val phase = Boxi.red.fase()
+        b.netOn.isChecked = on
+        b.netAuthorize.isVisible = on && phase == "AUTORIZAR"
+        b.netStatus.text = when {
+            !on -> "Llega a tu servidor desde cualquier parte, sin abrir la app de Tailscale."
+            phase == "AUTORIZAR" -> "Falta autorizar este teléfono. Es una sola vez: entra con tu cuenta de Tailscale y vuelve aquí."
+            phase == "LISTA" -> "Lista ✅"
+            phase == "ERROR" -> "No pudo iniciar. Apágala y enciéndela de nuevo."
+            phase == "APAGADA" -> "Autorizada. Se enciende sola cuando Boxi la necesita."
+            else -> "Conectando…"
+        }
+        // Recién autorizada: se prueba el cerebro sin tener que tocar nada.
+        if (on && phase == "LISTA" && lastPhase.isNotEmpty() && lastPhase != "LISTA" && Boxi.brain.connected) checkBrain()
+        lastPhase = phase
+    }
+
+    /** El código queda guardado: el campo solo aparece si falta o si quieres cambiarlo. */
+    private fun showCode(edit: Boolean) = with(binding) {
+        val show = edit || !Boxi.brain.connected
+        aiCodeBox.isVisible = show
+        aiChange.isVisible = !show
+        aiConnect.text = if (show) "Guardar y probar" else "Probar conexión"
+        aiStatus.text = if (Boxi.brain.connected) "Código guardado." else "Falta el código de conexión."
+    }
+
+    private fun checkBrain() {
+        binding.aiStatus.text = "Código guardado. Probando…"
+        Boxi.brain.status { t -> _binding?.aiStatus?.text = "Código guardado. $t" }
     }
 
     private fun change(edit: (BotConfig) -> Unit) {
