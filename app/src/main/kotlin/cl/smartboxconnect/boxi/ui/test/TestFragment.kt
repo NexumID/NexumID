@@ -20,6 +20,7 @@ import cl.smartboxconnect.boxi.engine.Matcher
 import cl.smartboxconnect.boxi.engine.Plan
 import cl.smartboxconnect.boxi.engine.ReplyKind
 import cl.smartboxconnect.boxi.engine.ReplyPlanner
+import cl.smartboxconnect.boxi.engine.Voice
 import cl.smartboxconnect.boxi.engine.agenda.Agenda
 import cl.smartboxconnect.boxi.engine.agenda.AgendaBot
 import cl.smartboxconnect.boxi.engine.model.BotConfig
@@ -114,9 +115,9 @@ class TestFragment : Fragment() {
             when (a) {
                 is Brain.Answer.Reply -> {
                     Boxi.brain.confirm(a.turn)
-                    val first = Knowledge.isFirst(sim, now)
-                    sim = sim.copy(openSub = null, subAskedAgain = false, lastAi = now)
-                    bubble(Knowledge.withFooter(cfg, a.text, open, first), fromClient = false, note = "🧠 Respondió el cerebro en ${(now - start) / 1000} s")
+                    val reply = Voice.dress(cfg, Voice.expand(cfg, a.text), open, sim, now, text)
+                    sim = sim.copy(openSub = null, subAskedAgain = false, lastAi = now).let { Voice.after(cfg, it, reply, now) }
+                    bubble(reply, fromClient = false, note = "🧠 Respondió el cerebro en ${(now - start) / 1000} s")
                 }
                 is Brain.Answer.Person -> {
                     sim = sim.copy(silenced = true, attending = true, openSub = null)
@@ -167,7 +168,7 @@ class TestFragment : Fragment() {
                     r.openSub != null -> "\nEspera que el cliente responda con un número."
                     else -> ""
                 }
-                sim = s
+                sim = Voice.after(cfg, s, r.reply, now)
                 bubble(r.reply, fromClient = false, note = "Regla: ${r.label}$after")
             }
         }

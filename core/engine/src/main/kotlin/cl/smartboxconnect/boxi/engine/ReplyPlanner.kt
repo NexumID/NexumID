@@ -18,6 +18,10 @@ data class ContactState(
     val lastMenu: Long = 0,
     /** Cuándo le respondió por última vez el cerebro. */
     val lastAi: Long = 0,
+    /** Último mensaje de Boxi, qué le preguntó y cuántos lleva sin ofrecer el menú. */
+    val lastBot: Long = 0,
+    val lastAsk: String = "",
+    val sinceHint: Int = 0,
 )
 
 /** La decisión final para un mensaje. */
@@ -57,6 +61,9 @@ object ReplyPlanner {
             if (last != null && now - last < HUMAN_ACK_EVERY_MS) return Plan.Skip(null)
         }
 
+        val msg = Text.norm(text)
+        Voice.followUp(cfg, msg, open, state, now)?.let { return Plan.Send(dressed(cfg, it, open, state, now, text), closeSub = true) }
+
         var closeSub = false
         var result = Matcher.match(cfg, text, open, state.openSub)
         if (result.kind == ReplyKind.SUB_AGAIN && state.subAskedAgain) {
@@ -66,16 +73,26 @@ object ReplyPlanner {
         }
         if (wantsHuman) result = Matcher.human(cfg, open)
 
+        // Falla una aplicación: preguntar por la tienda es siempre lo primero, y no hace falta esperar al cerebro.
+        val asksStore = result.kind == ReplyKind.ANSWER && result.reply.contains("¿Tiene instalada nuestra tienda")
+        val alreadyAsked = Voice.askedRecently(state, now, Voice.STORE) || Voice.askedRecently(state, now, Voice.WORKED)
+        if (asksStore && alreadyAsked && !cfg.aiOn) result = Matcher.human(cfg, open)
+        val direct = asksStore && !alreadyAsked && !msg.contains("tienda") && !msg.contains("actualic") && !msg.contains("actualizad")
+
         val normal = when {
             result.kind == ReplyKind.IGNORE -> Plan.Skip(result.label)
             result.kind == ReplyKind.CODE -> Plan.Code(result)
             result.kind == ReplyKind.MENU && now - state.lastMenu < cfg.menuCooldownMin * 60_000L ->
                 Plan.Skip("Menú ya enviado hace poco")
             result.reply.isBlank() -> Plan.Skip(result.label)
-            else -> Plan.Send(result, closeSub)
+            else -> Plan.Send(dressed(cfg, result, open, state, now, text), closeSub)
         }
-        return if (cfg.aiOn && isForAi(text, result, state, now)) Plan.Ask(normal) else normal
+        return if (cfg.aiOn && !direct && isForAi(text, result, state, now)) Plan.Ask(normal) else normal
     }
+
+    private fun dressed(cfg: BotConfig, r: MatchResult, open: Boolean, s: ContactState, now: Long, text: String): MatchResult =
+        if (r.quiet || (r.kind != ReplyKind.ANSWER && r.kind != ReplyKind.SUBMENU)) r
+        else r.copy(reply = Voice.dress(cfg, r.reply, open, s, now, text))
 
     private const val AI_TALK_MS = 20 * 60_000L
     private val SHORT_ANSWERS = setOf("si", "no", "ya", "listo", "dale", "bueno", "ok", "ninguno", "ninguna")

@@ -57,7 +57,6 @@ class PausaYPreciosTest {
 
     @Test fun siempreDiceQueParaClientesEsGratis() {
         for (t in listOf("precio", "instalar tienda")) assertTrue(t, Matcher.match(cfg, t, true).reply.contains("gratis, sin costo"))
-        assertTrue(Matcher.match(cfg, "3", true, "1").reply.contains("gratis, sin costo"))
         assertTrue(Knowledge.text(cfg).contains("gratis, sin costo"))
         assertTrue(Matcher.match(cfg, "PRECIOS", true).reply.contains("\$5.000"))
     }
@@ -69,7 +68,7 @@ class PausaYPreciosTest {
 
     @Test fun sinCerebroEntiendeLoDeXuper() {
         for (t in listOf("hola, sabe que xuper no me funciona hace 2 semanas", "chile tv se pega", "el youtube no abre", "no me funciona la aplicación"))
-            assertTrue(t, Matcher.match(cfg, t, true).reply.contains("¿Tiene instalada nuestra tienda?"))
+            assertTrue(t, Matcher.match(cfg, t, true).reply.contains("¿Tiene instalada nuestra tienda en el equipo?"))
         assertTrue(Matcher.match(cfg, "tienen xuper?", true).reply.contains("están en la tienda"))
         assertTrue(Matcher.match(cfg, "mi tv box no prende", true).label.contains("TV box"))
     }
@@ -80,10 +79,41 @@ class PausaYPreciosTest {
         val open = Matcher.match(cfg, "hola", true).reply
         assertTrue(open.contains("asistente virtual de Smart Box Connect") && !open.contains("{saludo}") && !open.contains("fuera de horario"))
         assertTrue(Matcher.match(cfg, "hola", false).reply.contains("fuera de horario"))
-        val ai = Knowledge.withFooter(cfg, "Hola, ¿tiene instalada nuestra tienda?", open = false, first = true)
-        assertTrue(ai, ai.contains("asistente virtual") && ai.contains("fuera de horario") && !ai.contains("Hola") && ai.contains("¿tiene instalada"))
-        assertFalse(Knowledge.withFooter(cfg, "Sí", first = false).contains("asistente virtual"))
+        val ai = Voice.dress(cfg, "Hola, ¿tiene instalada nuestra tienda?", false, ContactState(), now, "x")
+        assertTrue(ai, ai.contains("asistente virtual") && ai.contains("fuera de horario") && !ai.contains("Hola") && ai.contains("¿Tiene instalada"))
     }
+
+    /** Conversación completa, con y sin cerebro: pregunta por la tienda, manda los pasos y no repite el pie. */
+    @Test fun conversacionDeXuper() {
+        for (ai in listOf(true, false)) {
+            val c = cfg.deepCopy().also { it.aiOn = ai }
+            var st = ContactState(); var t = now
+            fun say(m: String): MatchResult {
+                t += 60_000
+                val r = (ReplyPlanner.plan(c, m, true, st, t) as Plan.Send).result
+                st = Voice.after(c, st, r.reply, t)
+                return r
+            }
+            val one = say("hola, sabe que xuper no me funciona hace 2 semanas").reply
+            assertTrue(one, one.contains("Soy *Boxi*") && one.contains("¿Tiene instalada nuestra tienda") && !one.contains("*menu*"))
+            val saved = st
+            val steps = say("no").reply
+            assertTrue(steps, steps.contains("7561199") && !steps.contains("Soy *Boxi*") && !steps.contains("*menu*"))
+            st = saved
+            assertTrue(say("si la tengo").reply.contains("Presione Actualizar"))
+            assertEquals(ReplyKind.HUMAN, say("no").kind)
+        }
+    }
+
+    @Test fun elPieSaleSoloDeVezEnCuando() {
+        var s = ContactState(lastBot = now)
+        val seen = (1..12).count { Voice.dress(cfg, "Listo", true, s, now, "ok").also { r -> s = Voice.after(cfg, s, r, now) }.contains("*menu*") }
+        assertEquals(2, seen)
+        assertTrue(Voice.dress(cfg, "Listo", true, ContactState(lastBot = now, sinceHint = 2), now, "no entiendo nada").contains("*menu*"))
+    }
+
+    @Test fun siElCerebroPideEscribirMandaLosPasos() =
+        assertTrue(Voice.expand(cfg, "Escriba *INSTALAR TIENDA* y le mandamos los pasos").contains("7561199"))
 
     @Test fun lePreguntanPorOtrasAplicaciones() {
         for (t in listOf("hay otras aplicaciones?", "que apps tienen")) assertTrue(t, Matcher.match(cfg, t, true).reply.contains("están en la tienda"))

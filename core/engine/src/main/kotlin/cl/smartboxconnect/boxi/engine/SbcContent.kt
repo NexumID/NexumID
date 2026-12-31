@@ -9,7 +9,7 @@ import cl.smartboxconnect.boxi.engine.model.Service
 object SbcContent {
 
     /** Súbelo cuando cambie el contenido: la app ofrece cargarlo de nuevo. */
-    const val VERSION = 6
+    const val VERSION = 7
 
     private const val OLD_ACCESS_NOTE = "pago único, la instala usted con nuestros pasos"
     private const val ACCESS_NOTE = "pago único, la instala usted con nuestros pasos; gratis si su equipo es de Smart Box Connect"
@@ -41,12 +41,8 @@ object SbcContent {
 
     private const val HOURS = "Atendemos {horario}.\nSábados, domingos y festivos respondemos según disponibilidad del técnico."
 
-    private const val APP_FAILS = "Casi siempre se soluciona actualizando la aplicación.\n\n" +
-        "*¿Tiene instalada nuestra tienda?*\n" +
-        "• *Sí:* abra la tienda, busque la aplicación y presione Actualizar. Después ábrala de nuevo.\n" +
-        "• *No, o no sabe:* escriba *INSTALAR TIENDA* y le mandamos los pasos.\n\n" +
-        FREE + "\n\n" +
-        "Si actualizó y sigue igual, escriba *0* y le atiende un técnico."
+    private const val APP_FAILS = "Lamento el inconveniente. Lo más probable es que la aplicación necesite una actualización, y eso se hace desde nuestra tienda.\n\n" +
+        "¿Tiene instalada nuestra tienda en el equipo?"
 
     const val INSTALL = FREE + "\nSi no, el acceso tiene un pago único: escriba *PRECIOS* para ver el valor.\n\n" +
         "Le explico paso a paso cómo instalarla 👇\n\n" +

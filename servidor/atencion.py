@@ -129,15 +129,15 @@ def preparar(cliente, sabe, horario, abierto):
         previos = db.execute("SELECT rol,texto FROM mensajes WHERE cliente=? AND (rol='user' OR enviado=1) AND fecha>? ORDER BY id DESC LIMIT ?",
                              (cliente, time.time() - 7 * 86400, TURNOS)).fetchall()
         datos = [x[0] for x in db.execute('SELECT texto FROM recuerdos WHERE cliente=? ORDER BY id', (cliente,))]
-    p = [BASE, f"Ahora son las {time.strftime('%H:%M')} del {time.strftime('%d-%m-%Y')}. Horario de atención de personas: {horario or 'no indicado'}. "
-         + ('Estamos dentro del horario.' if abierto else 'Estamos fuera de horario.'), 'LO QUE SABES\n' + (sabe or '(nada todavía)')]
+    p = [BASE, 'LO QUE SABES\n' + (sabe or '(nada todavía)'), f"Ahora son las {time.strftime('%H:%M')} del {time.strftime('%d-%m-%Y')}. Horario de atención de personas: {horario or 'no indicado'}. "
+         + ('Estamos dentro del horario.' if abierto else 'Estamos fuera de horario.')]
     if datos:
         p.append('LO QUE ESTE CLIENTE CONTÓ ANTES (puede haber cambiado)\n- ' + '\n- '.join(datos))
     return [{'role': 'system', 'content': '\n\n'.join(p)}] + [{'role': a, 'content': b} for a, b in reversed(previos)]
 
 
 def modelo(mensajes, espera):
-    cuerpo = json.dumps({'model': MODELO, 'messages': mensajes, 'stream': False, 'think': False, 'format': ESQUEMA, 'keep_alive': '30m',
+    cuerpo = json.dumps({'model': MODELO, 'messages': mensajes, 'stream': False, 'think': False, 'format': ESQUEMA, 'keep_alive': -1,
                          'options': {'num_ctx': 8192, 'num_predict': 400, 'temperature': 0.3}}).encode()
     with urllib.request.urlopen(urllib.request.Request(OLLAMA + '/api/chat', cuerpo, {'Content-Type': 'application/json'}), timeout=espera) as r:
         t = json.load(r)['message']['content']

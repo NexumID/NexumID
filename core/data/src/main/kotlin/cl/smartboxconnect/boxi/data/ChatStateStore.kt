@@ -2,6 +2,7 @@ package cl.smartboxconnect.boxi.data
 
 import android.content.Context
 import cl.smartboxconnect.boxi.engine.ContactState
+import cl.smartboxconnect.boxi.engine.Voice
 import cl.smartboxconnect.boxi.engine.model.BotConfig
 import org.json.JSONObject
 
@@ -89,11 +90,18 @@ class ChatStateStore(context: Context) {
 
     fun setHumanAck(name: String) = prefs.edit().putLong(HUMAN + name, now()).apply()
 
+    /** Boxi le mandó [text]: se recuerda para no repetir la presentación ni el pie. */
+    fun botSaid(name: String, cfg: BotConfig, text: String) {
+        val s = Voice.after(cfg, stateOf(name), text, now())
+        prefs.edit().putString(SAID + name, "${s.lastBot}|${s.sinceHint}|${s.lastAsk}").apply()
+    }
+
     fun setAi(name: String) = prefs.edit().putLong(AI + name, now()).apply()
 
     /** Todo lo que el motor necesita saber de este cliente. */
     fun stateOf(name: String): ContactState {
         val s = sub(name)
+        val said = prefs.getString(SAID + name, null)?.split('|').orEmpty()
         return ContactState(
             silenced = isSilenced(name),
             attending = isPaused(name),
@@ -102,6 +110,9 @@ class ChatStateStore(context: Context) {
             subAskedAgain = s?.second ?: false,
             lastMenu = prefs.getLong(MENU + name, 0),
             lastAi = prefs.getLong(AI + name, 0),
+            lastBot = said.getOrNull(0)?.toLongOrNull() ?: 0,
+            sinceHint = said.getOrNull(1)?.toIntOrNull() ?: 0,
+            lastAsk = said.getOrNull(2).orEmpty(),
         )
     }
 
@@ -169,6 +180,7 @@ class ChatStateStore(context: Context) {
         const val MENU = "menu:"
         const val HUMAN = "human:"
         const val AI = "ai:"
+        const val SAID = "said:"
         const val KNOWN = "known_contacts"
         const val WATCH_AT = "watch_at"
         const val WATCH_CHAT = "watch_chat"

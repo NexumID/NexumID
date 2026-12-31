@@ -18,6 +18,7 @@ import cl.smartboxconnect.boxi.engine.Matcher
 import cl.smartboxconnect.boxi.engine.Plan
 import cl.smartboxconnect.boxi.engine.ReplyKind
 import cl.smartboxconnect.boxi.engine.ReplyPlanner
+import cl.smartboxconnect.boxi.engine.Voice
 import cl.smartboxconnect.boxi.engine.agenda.AgendaBot
 import cl.smartboxconnect.boxi.engine.agenda.AgendaReply
 import cl.smartboxconnect.boxi.engine.model.BotConfig
@@ -87,6 +88,7 @@ class WhatsAppListener : NotificationListenerService() {
             text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: return
         }
         if (text.isBlank()) return
+        if (text.length > 20 && Boxi.echo.wasSentByBoxi(text)) return // es lo que Boxi acaba de mandar
         val now = System.currentTimeMillis()
         if (now - postTime > MAX_AGE_MS) return
 
@@ -155,13 +157,14 @@ class WhatsAppListener : NotificationListenerService() {
                 !current.enabled || current.skips(name) -> Unit
                 Boxi.state.isPaused(name) -> Boxi.log.add(name, text, "Abriste el chat antes de que Boxi respondiera · no respondió")
                 a is Brain.Answer.Reply -> {
-                    val reply = Knowledge.withFooter(current, a.text, current.isOpen(), Knowledge.isFirst(Boxi.state.stateOf(name), System.currentTimeMillis()))
+                    val reply = Voice.dress(current, Voice.expand(current, a.text), current.isOpen(), Boxi.state.stateOf(name), System.currentTimeMillis(), text)
                     Boxi.echo.rememberSent(reply)
                     lastBotAction[name] = System.currentTimeMillis()
                     if (ReplySender.send(this, action, reply)) {
                         Boxi.brain.confirm(a.turn)
                         Boxi.state.clearSub(name)
                         Boxi.state.setAi(name)
+                        Boxi.state.botSaid(name, current, reply)
                         Boxi.log.add(name, text, "🧠 Respondió el cerebro: ${a.text}")
                     } else {
                         Boxi.log.add(name, text, "No se pudo responder")
@@ -195,6 +198,7 @@ class WhatsAppListener : NotificationListenerService() {
             return
         }
 
+        state.botSaid(name, cfg, r.reply)
         if (r.kind == ReplyKind.MENU || r.kind == ReplyKind.MENU_ASKED) state.setLastMenu(name)
         val sub = r.openSub
         if (sub != null) state.setSub(name, sub, r.kind == ReplyKind.SUB_AGAIN) else state.clearSub(name)
@@ -243,6 +247,7 @@ class WhatsAppListener : NotificationListenerService() {
             Boxi.echo.rememberSent(reply)
             val ok = ReplySender.send(this, action, reply)
             lastBotAction[name] = System.currentTimeMillis()
+            if (ok) Boxi.state.botSaid(name, cfg, reply)
             Boxi.log.add(name, text, if (ok) ar.log else "No se pudo responder")
         }
         pending[name] = job
