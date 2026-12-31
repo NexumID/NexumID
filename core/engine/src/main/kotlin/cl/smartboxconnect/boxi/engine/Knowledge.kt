@@ -14,6 +14,7 @@ object Knowledge {
             add(cfg, o.displayName, o)
             for (s in o.subs) add(cfg, "${o.displayName} › ${s.displayName}", s)
         }
+        if (cfg.services.isNotEmpty()) append("## Lista de precios\n").append(cfg.priceList()).append("\n\n")
         if (cfg.agendaOn) append("## Visita técnica a domicilio\nPara agendar, el cliente escribe *agendar*.\n\n")
         append("## Hablar con una persona\nEl cliente escribe *${cfg.humanCode().ifEmpty { "persona" }}*.\n\n")
         val notes = cfg.fill(cfg.aiNotes).trim()

@@ -12,6 +12,7 @@
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         android:background="@color/boxi_bg"
+        app:menu="@menu/main_top"
         app:title="@string/app_name"
         app:titleTextColor="@color/boxi_text" />
 

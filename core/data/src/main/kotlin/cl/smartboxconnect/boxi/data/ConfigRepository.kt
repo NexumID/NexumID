@@ -2,6 +2,7 @@ package cl.smartboxconnect.boxi.data
 
 import android.content.Context
 import cl.smartboxconnect.boxi.engine.Defaults
+import cl.smartboxconnect.boxi.engine.SbcContent
 import cl.smartboxconnect.boxi.engine.model.BotConfig
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -12,6 +13,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 class ConfigRepository(context: Context) {
 
     private val prefs = context.applicationContext.getSharedPreferences("boxi_config", Context.MODE_PRIVATE)
+    /** La app de prueba parte respondiendo solo a los contactos de prueba; la normal, a todos. */
+    val isTestApp = context.packageName.endsWith(".prueba")
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
 
     @Volatile
@@ -37,7 +40,7 @@ class ConfigRepository(context: Context) {
 
     /** @return true si el texto era una configuración válida. */
     fun importJson(text: String): Boolean = try {
-        save(ConfigJson.fromJson(text))
+        save(ConfigJson.fromJson(text).also { it.testOnly = isTestApp })
         true
     } catch (e: Exception) {
         false
@@ -51,6 +54,7 @@ class ConfigRepository(context: Context) {
             it.enabled = current.enabled
             it.aiOn = current.aiOn
             it.aiNotes = current.aiNotes
+            it.services.addAll(current.services)
             it.testOnly = current.testOnly
             it.testContacts = current.testContacts
         })
@@ -60,11 +64,32 @@ class ConfigRepository(context: Context) {
     fun removeListener(l: () -> Unit) { listeners.remove(l) }
 
     private fun load(): BotConfig {
-        val json = prefs.getString(KEY, null) ?: return Defaults.config()
-        return runCatching { ConfigJson.fromJson(json) }.getOrElse { Defaults.config() }
+        val json = prefs.getString(KEY, null) ?: return Defaults.config().also { SbcContent.apply(it); it.testOnly = isTestApp }
+        return runCatching { ConfigJson.fromJson(json) }.getOrElse { Defaults.config() }.also { if (!isTestApp) it.testOnly = false }
+    }
+
+    // ───────────── Contenido de Smart Box Connect ─────────────
+
+    /** Carga precios, horario y pasos, y guarda lo que había por si quieres volver atrás. */
+    fun loadSbcContent() {
+        prefs.edit().putString(BEFORE, exportJson()).apply()
+        update { SbcContent.apply(it) }
+    }
+
+    val canUndoContent: Boolean get() = prefs.contains(BEFORE)
+
+    /** Vuelve a las respuestas de antes, sin tocar la lista de «nunca responder» de ahora. */
+    fun undoContent() {
+        val old = runCatching { ConfigJson.fromJson(prefs.getString(BEFORE, null).orEmpty()) }.getOrNull() ?: return
+        val now = get()
+        old.blocked.clear(); old.blocked.addAll(now.blocked)
+        old.enabled = now.enabled; old.testOnly = now.testOnly; old.testContacts = now.testContacts; old.aiOn = now.aiOn
+        prefs.edit().remove(BEFORE).apply()
+        save(old)
     }
 
     private companion object {
         const val KEY = "config"
+        const val BEFORE = "config_before_sbc"
     }
 }

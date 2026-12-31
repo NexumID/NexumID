@@ -9,11 +9,23 @@ android {
 
     defaultConfig {
         // Distinto al Boxi Bot 4.x para poder instalar los dos y pasar la configuración.
-        applicationId = "cl.smartboxconnect.boxi.prueba"
+        applicationId = "cl.smartboxconnect.boxi"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 520
-        versionName = "5.2.0-prueba"
+        versionCode = 530
+        versionName = "5.3.0"
+    }
+
+    // «normal» se instala encima de tu Boxi de siempre. «prueba» es una app aparte
+    // que parte respondiendo solo a los contactos de prueba.
+    flavorDimensions += "uso"
+    productFlavors {
+        create("normal") { dimension = "uso" }
+        create("prueba") {
+            dimension = "uso"
+            applicationIdSuffix = ".prueba"
+            versionNameSuffix = "-prueba"
+        }
     }
 
     buildTypes {

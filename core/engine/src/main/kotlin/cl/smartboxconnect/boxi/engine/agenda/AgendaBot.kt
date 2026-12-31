@@ -55,6 +55,14 @@ object AgendaBot {
         val msg = Text.norm(text)
         if (msg.isEmpty() && !isLocation(text)) return null
 
+        // Lo atiendes tú: la agenda no contesta. Si quiere cancelar o cambiar su visita, te avisa.
+        if (silenced) {
+            val v = a.activeVisitOf(contact) ?: return null
+            if (msg !in CANCEL_WORDS && !isChange(msg)) return null
+            val what = if (msg in CANCEL_WORDS) "cancelar" else "cambiar"
+            return AgendaReply(null, "Agenda: quiere $what su visita · te toca a ti", alert = "📅 $contact quiere $what su visita del ${AgendaText.whenText(v)}")
+        }
+
         // Conversación de agendar en curso
         val flow = a.flowOf(contact)
         val changingVisit = flow != null && a.visit(flow.visitId)?.isActive == true
@@ -118,13 +126,11 @@ object AgendaBot {
                         ". Si quieres cambiarla escribe *CAMBIAR HORA*; para anularla, *CANCELAR*.",
                     "Agenda: ya tenía visita",
                 )
-                silenced -> null
                 // Con visita agendada Boxi no se mete: le responde una persona.
                 else -> AgendaReply(null, "Tiene visita agendada · Boxi no respondió")
             }
         }
 
-        if (silenced) return null
         if (msg in WAIT_WORDS) {
             if (a.waitlist.none { BotConfig.sameContact(it, contact) }) a.waitlist += contact
             return AgendaReply("Listo, te avisaremos si se libera una hora 👍", "Agenda: pidió aviso de hora libre", alert = "⏳ $contact pidió aviso cuando se libere una hora")

@@ -33,7 +33,21 @@ class ChatStateStore(context: Context) {
         val map = timed(PAUSED)
         map.keys.removeAll { BotConfig.sameContact(it, name) }
         saveTimed(PAUSED, map)
+        val needs = timed(NEEDS)
+        needs.keys.removeAll { BotConfig.sameContact(it, name) }
+        saveTimed(NEEDS, needs)
     }
+
+    /** Pausa porque el cliente te necesita (pidió una persona, mandó un código…): sale en Inicio. */
+    fun needYou(name: String, hours: Int) = synchronized(this) {
+        pause(name, hours)
+        val needs = timed(NEEDS)
+        needs.keys.removeAll { BotConfig.sameContact(it, name) }
+        needs[name.trim()] = now() + hours * HOUR
+        saveTimed(NEEDS, needs)
+    }
+
+    fun needsYou(name: String): Boolean = timed(NEEDS).keys.any { BotConfig.sameContact(it, name) }
 
     fun isPaused(name: String): Boolean = timed(PAUSED).keys.any { BotConfig.sameContact(it, name) }
 
@@ -82,6 +96,7 @@ class ChatStateStore(context: Context) {
         val s = sub(name)
         return ContactState(
             silenced = isSilenced(name),
+            attending = isPaused(name),
             lastHumanAck = prefs.getLong(HUMAN + name, 0).takeIf { it > 0 },
             openSub = s?.first,
             subAskedAgain = s?.second ?: false,
@@ -148,6 +163,7 @@ class ChatStateStore(context: Context) {
         const val HOUR = 3_600_000L
         const val SUB_TTL = 15 * 60_000L
         const val PAUSED = "paused"
+        const val NEEDS = "needs_you"
         const val RESTING = "resting"
         const val SUB = "sub:"
         const val MENU = "menu:"

@@ -15,6 +15,8 @@ data class BotConfig(
     var outro: String = "",
     var footer: String = "",
     val options: MutableList<BotOption> = mutableListOf(),
+    /** Precios en un solo lugar: se usan en {precios} y en lo que sabe el cerebro. */
+    val services: MutableList<Service> = mutableListOf(),
 
     // ── Hablar con una persona ──
     var humanWords: String = "",
@@ -25,6 +27,7 @@ data class BotConfig(
     var openAt: String = "9:00",
     var closeAt: String = "21:00",
     var sundays: Boolean = false,
+    var saturdays: Boolean = true,
 
     // ── A quién responde ──
     var groups: Boolean = false,
@@ -66,18 +69,28 @@ data class BotConfig(
     // ───────────── Horario ─────────────
 
     fun hoursText(): String {
-        val days = if (sundays) "todos los días" else "de lunes a sábado"
+        val days = when {
+            saturdays && sundays -> "todos los días"
+            saturdays -> "de lunes a sábado"
+            sundays -> "de lunes a viernes y domingos"
+            else -> "de lunes a viernes"
+        }
         return "$days, ${clock(minutes(openAt, 540))} a ${clock(minutes(closeAt, 1260))}"
     }
 
     fun isOpen(now: Calendar = Calendar.getInstance()): Boolean {
         if (!sundays && now.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY) return false
+        if (!saturdays && now.get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY) return false
         val m = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
         return m >= minutes(openAt, 540) && m < minutes(closeAt, 1260)
     }
 
-    /** Cambia {horario} por el horario de atención. */
-    fun fill(text: String?): String = text.orEmpty().replace("{horario}", hoursText())
+    /** Cambia {horario} por el horario de atención y {precios} por la lista de precios. */
+    fun fill(text: String?): String = text.orEmpty().replace("{horario}", hoursText()).replace("{precios}", priceList())
+
+    fun priceList(): String = services.filter { it.name.isNotBlank() }.joinToString("\n") { s ->
+        "• *${s.name.trim()}*: ${s.priceText}" + if (s.note.isBlank()) "" else " (${s.note.trim()})"
+    }
 
     // ───────────── Menús ─────────────
 
@@ -86,7 +99,7 @@ data class BotConfig(
 
     fun menu(): String = buildString {
         append(fill(intro).trim())
-        append("\n\nResponde con el número de lo que necesitas:")
+        append("\n\nResponda con el número de lo que necesita:")
         appendList(options, withAgenda = true)
         val out = fill(outro).trim()
         if (out.isNotEmpty()) append("\n\n").append(out)
@@ -100,7 +113,7 @@ data class BotConfig(
     }
 
     fun subQuestionOf(option: BotOption): String =
-        option.subQuestion.trim().ifEmpty { "Responde con el número:" }.let { fill(it).trim() }
+        option.subQuestion.trim().ifEmpty { "Responda con el número:" }.let { fill(it).trim() }
 
     fun subList(option: BotOption): String = buildString { appendList(option.subs) }
 
@@ -147,6 +160,7 @@ data class BotConfig(
     fun deepCopy(): BotConfig = copy(
         options = options.map { it.deepCopy() }.toMutableList(),
         blocked = blocked.toMutableList(),
+        services = services.map { it.copy() }.toMutableList(),
     )
 
     companion object {

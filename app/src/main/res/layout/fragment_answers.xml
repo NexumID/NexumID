@@ -15,6 +15,67 @@
             android:padding="@dimen/screen_padding"
             android:paddingBottom="96dp">
 
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:id="@+id/pricesCard"
+                android:layout_marginBottom="@dimen/gap"
+                android:clickable="true"
+                android:focusable="true"
+                app:cardBackgroundColor="@color/boxi_hero"
+                app:strokeWidth="0dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="20dp">
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Precios y servicios"
+                        android:textColor="@color/boxi_ink"
+                        android:textSize="20sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:id="@+id/pricesDetail"
+                        android:layout_marginTop="2dp"
+                        android:textColor="@color/boxi_ink" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:id="@+id/contentCard"
+                android:layout_marginBottom="@dimen/gap"
+                android:visibility="gone">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="@dimen/card_padding">
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Cargar lo que definimos"
+                        android:textAppearance="@style/Boxi.Title" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Precios, horario de lunes a viernes, qué hacer si falla una app y los pasos para instalar la tienda. Reemplaza tu respuesta de Precios y de Horario; puedes volver atrás en Ajustes, Respaldo."
+                        android:textAppearance="@style/Boxi.Body" />
+                    <com.google.android.material.button.MaterialButton
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:id="@+id/loadContent"
+                        android:layout_marginTop="@dimen/gap"
+                        android:minHeight="52dp"
+                        android:text="Cargar en Boxi" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
             <!-- Avisos de choques -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/warningsCard"
@@ -47,6 +108,27 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- Respuestas -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Menú que ve el cliente"
+                android:textAppearance="@style/TextAppearance.Material3.TitleLarge" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/gap_small"
+                android:text="Toca una para editarla. Las que no tienen número no salen en el menú: solo responden a sus palabras clave."
+                android:textAppearance="@style/Boxi.Help" />
+
+            <LinearLayout
+                android:id="@+id/optionsList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
             <!-- Menú -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/menuCard"
@@ -76,7 +158,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="💬  Menú y textos fijos"
+                                android:text="Menú y textos fijos"
                                 android:textAppearance="@style/Boxi.Title" />
 
                             <TextView
@@ -107,26 +189,6 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Respuestas -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:text="Respuestas"
-                android:textAppearance="@style/TextAppearance.Material3.TitleLarge" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="@dimen/gap_small"
-                android:text="Toca una para editarla. Las que no tienen número no salen en el menú: solo responden a sus palabras clave."
-                android:textAppearance="@style/Boxi.Help" />
-
-            <LinearLayout
-                android:id="@+id/optionsList"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 

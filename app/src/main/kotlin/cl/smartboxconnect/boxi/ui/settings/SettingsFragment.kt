@@ -1,17 +1,16 @@
 package cl.smartboxconnect.boxi.ui.settings
 
 import android.os.Bundle
-import android.provider.ContactsContract
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import cl.smartboxconnect.boxi.Boxi
+import cl.smartboxconnect.boxi.R
+import cl.smartboxconnect.boxi.ui.MainActivity
 import cl.smartboxconnect.boxi.databinding.FragmentSettingsBinding
-import cl.smartboxconnect.boxi.databinding.ItemBlockedBinding
 import cl.smartboxconnect.boxi.engine.model.BotConfig
 import cl.smartboxconnect.boxi.ui.Setup
 import cl.smartboxconnect.boxi.ui.copyToClipboard
@@ -21,25 +20,11 @@ import cl.smartboxconnect.boxi.ui.toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 
-/** Ajustes agrupados por tema. Todo se guarda al instante. */
+/** Muestra un solo tema ([Section]). Todo se guarda al instante. */
 class SettingsFragment : Fragment() {
 
     private var _binding: FragmentSettingsBinding? = null
     private val binding get() = _binding!!
-
-    /** Elegir un contacto de la agenda para no responderle. */
-    private val pickContact = registerForActivityResult(ActivityResultContracts.PickContact()) { uri ->
-        if (uri == null) return@registerForActivityResult
-        val name = try {
-            requireContext().contentResolver
-                .query(uri, arrayOf(ContactsContract.Contacts.DISPLAY_NAME), null, null, null)
-                ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
-        } catch (e: Exception) {
-            null
-        }
-        if (name.isNullOrBlank()) requireContext().toast("No se pudo leer ese contacto. Escribe el nombre a mano.")
-        else block(name)
-    }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View {
         _binding = FragmentSettingsBinding.inflate(inflater, container, false)
@@ -47,12 +32,10 @@ class SettingsFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        val card = Section.valueOf(requireArguments().getString(SECTION)!!).card
+        for (s in Section.values()) view.findViewById<View>(s.card).isVisible = s.card == card
         fill(Boxi.config.get())
         bind()
-    }
-
-    override fun onHiddenChanged(hidden: Boolean) {
-        if (!hidden && _binding != null) renderBlocked()
     }
 
     override fun onDestroyView() {
@@ -70,6 +53,7 @@ class SettingsFragment : Fragment() {
         aiStatus.text = if (Boxi.brain.connected) "Código guardado. Toca «Probar conexión»." else "Falta el código de conexión."
         openAt.setText(c.openAt)
         closeAt.setText(c.closeAt)
+        saturdays.isChecked = c.saturdays
         sundays.isChecked = c.sundays
         noGroups.isChecked = !c.groups
         onlyUnsaved.isChecked = c.onlyUnsaved
@@ -87,7 +71,6 @@ class SettingsFragment : Fragment() {
         agendaTitle.setText(c.agendaTitle)
         agendaKeywords.setText(c.agendaKeywords)
         hoursPreview.text = "Clientes verán: «${c.hoursText()}»"
-        renderBlocked()
     }
 
     // ───────────── Guardar cambios ─────────────
@@ -120,6 +103,7 @@ class SettingsFragment : Fragment() {
 
         openAt.onTextChanged { v -> change { it.openAt = v.trim() } }
         closeAt.onTextChanged { v -> change { it.closeAt = v.trim() } }
+        saturdays.onToggle { v -> change { it.saturdays = v } }
         sundays.onToggle { v -> change { it.sundays = v } }
         noGroups.onToggle { v -> change { it.groups = !v } }
         onlyUnsaved.onToggle { v -> change { it.onlyUnsaved = v } }
@@ -137,19 +121,21 @@ class SettingsFragment : Fragment() {
         agendaTitle.onTextChanged { v -> change { it.agendaTitle = v } }
         agendaKeywords.onTextChanged { v -> change { it.agendaKeywords = v } }
 
-        blockAdd.setOnClickListener {
-            val name = blockName.text?.toString().orEmpty().trim()
-            if (name.isNotEmpty()) {
-                block(name)
-                blockName.setText("")
-            }
-        }
-        blockPick.setOnClickListener {
-            try {
-                pickContact.launch(null)
-            } catch (e: Exception) {
-                requireContext().toast("No se pudo abrir tus contactos. Escribe el nombre arriba.")
-            }
+        openNever.text = "Ver la lista «Nunca» (${Boxi.config.get().blocked.size})"
+        openNever.setOnClickListener { startActivity(MainActivity.openClients(requireContext(), R.id.segNever)) }
+        undoContent.isVisible = Boxi.config.canUndoContent
+        undoContent.setOnClickListener {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle("¿Volver a tus respuestas anteriores?")
+                .setMessage("Se quitan los precios, el horario y los pasos que cargaste, y lo que cambiaste después.")
+                .setPositiveButton("Volver atrás") { _, _ ->
+                    Boxi.config.undoContent()
+                    fill(Boxi.config.get())
+                    undoContent.isVisible = false
+                    requireContext().toast("Volvieron tus respuestas anteriores")
+                }
+                .setNegativeButton("Cancelar", null)
+                .show()
         }
 
         copyConfig.setOnClickListener {
@@ -199,29 +185,6 @@ class SettingsFragment : Fragment() {
             .show()
     }
 
-    // ───────────── Bloqueados ─────────────
-
-    private fun block(name: String) {
-        var added = false
-        Boxi.config.update { added = it.block(name) }
-        requireContext().toast(if (added) "Boxi ya no responderá a $name" else "$name ya estaba en la lista")
-        renderBlocked()
-    }
-
-    private fun renderBlocked() {
-        val list = Boxi.config.get().blocked
-        binding.blockedList.removeAllViews()
-        binding.blockedEmpty.isVisible = list.isEmpty()
-        for (name in list) {
-            val row = ItemBlockedBinding.inflate(layoutInflater, binding.blockedList, true)
-            row.name.text = "🚫  $name"
-            row.remove.setOnClickListener {
-                Boxi.config.update { it.unblock(name) }
-                renderBlocked()
-            }
-        }
-    }
-
     // ───────────── Ayudas ─────────────
 
     private fun MaterialSwitch.onToggle(onChange: (Boolean) -> Unit) =
@@ -230,4 +193,9 @@ class SettingsFragment : Fragment() {
     /** Campo numérico: si queda vacío o inválido usa [min]. */
     private fun EditText.onNumber(min: Int, onChange: (Int) -> Unit) =
         onTextChanged { v -> onChange((v.trim().toIntOrNull() ?: min).coerceAtLeast(min)) }
+
+    companion object {
+        private const val SECTION = "section"
+        fun of(s: Section) = SettingsFragment().apply { arguments = Bundle().apply { putString(SECTION, s.name) } }
+    }
 }

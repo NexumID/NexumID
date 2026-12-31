@@ -2,9 +2,9 @@
 <resources>
     <!-- Paleta oscura con azul neón -->
     <color name="boxi_bg">#070D1C</color>
-    <color name="boxi_surface">#0D1526</color>
-    <color name="boxi_surface_high">#13203A</color>
-    <color name="boxi_outline">#2B3446</color>
+    <color name="boxi_surface">#0B1832</color>
+    <color name="boxi_surface_high">#122548</color>
+    <color name="boxi_outline">#24406B</color>
     <color name="boxi_blue">#1B8CFF</color>
     <color name="boxi_blue_dark">#0E3B73</color>
     <color name="boxi_blue_soft">#A9C8EE</color>
@@ -13,8 +13,11 @@
     <color name="boxi_yellow">#FFC94A</color>
     <color name="boxi_yellow_dark">#3A2E0C</color>
     <color name="boxi_red">#FF6B6B</color>
-    <color name="boxi_text">#E1E6EE</color>
-    <color name="boxi_text_muted">#8A97AD</color>
+    <color name="boxi_text">#EEF4FF</color>
+    <color name="boxi_text_muted">#9DB2D3</color>
+    <color name="boxi_hero">#3AA0FF</color>
+    <color name="boxi_hero_off">#8FA3C4</color>
+    <color name="boxi_ink">#04101F</color>
     <color name="white">#FFFFFF</color>
     <color name="ic_launcher_background">#070D1C</color>
 </resources>

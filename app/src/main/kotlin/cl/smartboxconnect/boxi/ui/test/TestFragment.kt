@@ -88,7 +88,7 @@ class TestFragment : Fragment() {
                 var note = "Regla: ${ar.log} (prueba, no se guarda nada)"
                 if (ar.alert != null) note += "\nTe llegaría un aviso: ${ar.alert}"
                 if (ar.handoff) {
-                    sim = sim.copy(silenced = true)
+                    sim = sim.copy(silenced = true, attending = true)
                     note += "\nBoxi se calla ${cfg.pauseHours} h con este cliente."
                 }
                 if (ar.text == null) bubble(null, fromClient = false, note = "🔇 Boxi no responde · ${ar.log}")
@@ -118,7 +118,7 @@ class TestFragment : Fragment() {
                     bubble(Knowledge.withFooter(cfg, a.text), fromClient = false, note = "🧠 Respondió el cerebro en ${(now - start) / 1000} s")
                 }
                 is Brain.Answer.Person -> {
-                    sim = sim.copy(silenced = true, openSub = null)
+                    sim = sim.copy(silenced = true, attending = true, openSub = null)
                     bubble(Matcher.human(cfg, open).reply, fromClient = false, note = "🧠 Te pasa el cliente: ${a.reason}\nTe llega un aviso y Boxi se calla ${cfg.pauseHours} h.")
                 }
                 is Brain.Answer.Failed -> {
@@ -142,7 +142,7 @@ class TestFragment : Fragment() {
                 bubble(null, fromClient = false, note = "🔇 Boxi no responde · $why")
             }
             is Plan.Code -> {
-                sim = sim.copy(silenced = true, openSub = null)
+                sim = sim.copy(silenced = true, attending = true, openSub = null)
                 bubble(null, fromClient = false, note = "🔑 Parece un código: Boxi NO responde, te avisa y se calla ${cfg.pauseHours} h.")
             }
             is Plan.Send -> {
@@ -152,15 +152,15 @@ class TestFragment : Fragment() {
                 s = s.copy(openSub = r.openSub, subAskedAgain = r.kind == ReplyKind.SUB_AGAIN)
                 val after = when {
                     r.kind == ReplyKind.HUMAN -> {
-                        s = s.copy(silenced = true, lastHumanAck = now)
+                        s = s.copy(silenced = true, attending = true, lastHumanAck = now)
                         "\nTe llega un aviso y Boxi se calla ${cfg.pauseHours} h con este cliente."
                     }
                     r.quiet -> {
-                        s = s.copy(silenced = true)
+                        s = s.copy(silenced = true, attending = true)
                         "\nTe llega un aviso y Boxi NO le vuelve a responder hasta que toques «Ya lo atendí»."
                     }
                     r.handoff -> {
-                        s = s.copy(silenced = true)
+                        s = s.copy(silenced = true, attending = true)
                         "\nTe llega un aviso y Boxi se calla ${cfg.pauseHours} h con este cliente."
                     }
                     r.openSub != null -> "\nEspera que el cliente responda con un número."

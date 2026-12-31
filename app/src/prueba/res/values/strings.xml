@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Boxi Prueba IA</string>
+    <string name="watcher_label">Boxi Prueba IA: saber qué chat abro</string>
+</resources>

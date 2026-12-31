@@ -3,7 +3,6 @@ package cl.smartboxconnect.boxi.ui.home
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
-import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -11,15 +10,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import cl.smartboxconnect.boxi.Boxi
+import cl.smartboxconnect.boxi.R
+import cl.smartboxconnect.boxi.ui.ClientActions
 import cl.smartboxconnect.boxi.databinding.FragmentHomeBinding
 import cl.smartboxconnect.boxi.databinding.ItemLogBinding
-import cl.smartboxconnect.boxi.databinding.ItemWaitingBinding
-import cl.smartboxconnect.boxi.service.OwnerAlerts
-import cl.smartboxconnect.boxi.service.ReplySender
 import cl.smartboxconnect.boxi.ui.Setup
-import cl.smartboxconnect.boxi.ui.copyToClipboard
 import cl.smartboxconnect.boxi.ui.dayHourMinute
-import cl.smartboxconnect.boxi.ui.hourMinute
 import cl.smartboxconnect.boxi.ui.toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
@@ -27,6 +23,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 class HomeFragment : Fragment() {
 
     private var _binding: FragmentHomeBinding? = null
+    private var allLog = false
     private val binding get() = _binding!!
 
     private val refresh: () -> Unit = { activity?.runOnUiThread { if (_binding != null) render() } }
@@ -39,9 +36,13 @@ class HomeFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        binding.enabledSwitch.setOnCheckedChangeListener { _, on ->
-            if (on != Boxi.config.get().enabled) Boxi.config.update { it.enabled = on }
+        binding.toggleBoxi.setOnClickListener {
+            Boxi.config.update { it.enabled = !it.enabled }
             renderStatus()
+        }
+        binding.moreLog.setOnClickListener {
+            allLog = !allLog
+            renderLog()
         }
         binding.clearLog.setOnClickListener {
             MaterialAlertDialogBuilder(requireContext())
@@ -73,7 +74,6 @@ class HomeFragment : Fragment() {
     }
 
     private fun render() {
-        binding.enabledSwitch.isChecked = Boxi.config.get().enabled
         renderStatus()
         renderSetup()
         renderWaiting()
@@ -87,15 +87,18 @@ class HomeFragment : Fragment() {
         val cfg = Boxi.config.get()
         val missing = !Setup.hasNotificationAccess(ctx)
         binding.statusTitle.text = when {
-            !cfg.enabled -> "⏸️  Boxi está apagado"
-            missing -> "⚠️  Falta un paso"
-            else -> "✅  Boxi está respondiendo"
+            !cfg.enabled -> "Boxi está en pausa"
+            missing -> "Falta un paso"
+            else -> "Boxi está atendiendo"
         }
+        binding.toggleBoxi.text = if (cfg.enabled) "Pausar a Boxi" else "Volver a activar"
+        binding.statusCard.setCardBackgroundColor(ctx.getColor(if (cfg.enabled && !missing) R.color.boxi_hero else R.color.boxi_hero_off))
         binding.statusHelp.text = when {
-            !cfg.enabled -> "Enciéndelo para que conteste a tus clientes."
+            !cfg.enabled -> "No le contesta a nadie."
             missing -> "Dale permiso para leer las notificaciones."
+            cfg.testOnly -> "Modo prueba: solo responde a tus contactos de prueba."
             cfg.pauseWhenIOpen && !Setup.watcherOn(ctx) ->
-                "⚠️ No sabe qué chats abres: si atiendes a alguien, Boxi podría responderle igual."
+                "No sabe qué chats abres: si atiendes a alguien, Boxi podría responderle igual."
             cfg.pauseWhenIOpen -> watcherText()
             cfg.isOpen() -> "Horario de atención: ${cfg.hoursText()}"
             else -> "Fuera de horario (${cfg.hoursText()}). Boxi responde igual y avisa."
@@ -107,8 +110,8 @@ class HomeFragment : Fragment() {
         val (seenAt, chat, chatAt) = Boxi.state.watcherStatus()
         return when {
             seenAt == 0L -> "Detector de chats activo. Abre un chat de cliente para probarlo."
-            chat == null -> "⚠️ El detector ve WhatsApp, pero todavía no reconoce ningún chat. Abre el chat de un cliente que ya te haya escrito."
-            else -> "Detector de chats ✅ Último chat reconocido: $chat (${dayHourMinute(chatAt)}). Boxi se calla ${Boxi.config.get().openChatHours} h desde que lo abres."
+            chat == null -> "El detector ve WhatsApp, pero todavía no reconoce ningún chat. Abre el chat de un cliente que ya te haya escrito."
+            else -> "Último chat reconocido: $chat (${dayHourMinute(chatAt)}). Boxi se calla ${Boxi.config.get().openChatHours} h desde que lo abres."
         }
     }
 
@@ -188,63 +191,10 @@ class HomeFragment : Fragment() {
     // ───────────── Clientes que esperan ─────────────
 
     private fun renderWaiting() {
-        val waiting = Boxi.state.waiting().entries.sortedBy { it.value }
+        val waiting = Boxi.state.waiting().entries.filter { Boxi.state.needsYou(it.key) }.sortedBy { it.value }
         binding.waitingList.removeAllViews()
         binding.waitingEmpty.isVisible = waiting.isEmpty()
-        for ((name, until) in waiting) {
-            val row = ItemWaitingBinding.inflate(layoutInflater, binding.waitingList, true)
-            row.name.text = name
-            val forever = until - System.currentTimeMillis() > 30L * DateUtils.DAY_IN_MILLIS
-            row.detail.text = if (forever) {
-                "Boxi no le responde hasta que toques «Ya lo atendí»"
-            } else {
-                "Boxi vuelve a responderle a las ${hourMinute(until)}"
-            }
-            row.attended.setOnClickListener { attended(name) }
-            row.openChat.setOnClickListener {
-                if (!ReplySender.openChat(name)) requireContext().toast("Busca el chat de $name en WhatsApp")
-            }
-            row.never.setOnClickListener { neverReply(name) }
-        }
-    }
-
-    /** «Ya lo atendí»: Boxi vuelve a responderle y, si quieres, le manda un mensaje de cortesía. */
-    private fun attended(name: String) {
-        val ctx = requireContext()
-        val cfg = Boxi.config.get()
-        Boxi.state.unpause(name)
-        Boxi.state.clearSub(name)
-        Boxi.state.rest(name, cfg.afterAttendedHours)
-        OwnerAlerts.cancel(ctx, name)
-        var result = "Atendido · Boxi se calla ${cfg.afterAttendedHours} h"
-        val thanks = cfg.fill(cfg.thanks).trim()
-        if (cfg.thanksOn && thanks.isNotEmpty()) {
-            if (ReplySender.sendTo(ctx, name, thanks)) {
-                result += " · mensaje de cortesía enviado"
-                ctx.toast("Mensaje de cortesía enviado a $name")
-            } else {
-                ctx.copyToClipboard(thanks)
-                ReplySender.openChat(name)
-                ctx.toast("No pude enviarlo solo. Está copiado: mantén presionado y pégalo.")
-                result += " (copiado para pegar)"
-            }
-        }
-        Boxi.log.add(name, "", result)
-        render()
-    }
-
-    private fun neverReply(name: String) {
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle("¿No responderle nunca a $name?")
-            .setMessage("Puedes quitarlo después en Ajustes → A quién no responde.")
-            .setPositiveButton("No responderle") { _, _ ->
-                Boxi.config.update { it.block(name) }
-                Boxi.state.unpause(name)
-                requireContext().toast("Boxi ya no responderá a $name")
-                render()
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        for ((name, until) in waiting) ClientActions.addRow(layoutInflater, binding.waitingList, name, until) { render() }
     }
 
     // ───────────── Historial ─────────────
@@ -253,15 +203,21 @@ class HomeFragment : Fragment() {
         val entries = Boxi.log.all()
         binding.logList.removeAllViews()
         binding.logEmpty.isVisible = entries.isEmpty()
-        for (e in entries) {
+        binding.moreLog.isVisible = entries.size > SHORT_LOG
+        binding.moreLog.text = if (allLog) "Ver menos" else "Ver todo"
+        for (e in if (allLog) entries else entries.take(SHORT_LOG)) {
             val row = ItemLogBinding.inflate(layoutInflater, binding.logList, true)
             row.header.text = "${dayHourMinute(e.time)} · ${e.contact}"
             row.message.isVisible = e.message.isNotBlank()
             row.message.text = "«${e.message}»"
             row.result.text = "→ ${e.result}"
             if (e.contact.isNotBlank() && e.contact != "Boxi") {
-                row.root.setOnLongClickListener { neverReply(e.contact); true }
+                row.root.setOnLongClickListener { ClientActions.neverReply(requireContext(), e.contact) { render() }; true }
             }
         }
+    }
+
+    private companion object {
+        const val SHORT_LOG = 4
     }
 }

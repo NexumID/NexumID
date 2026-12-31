@@ -35,6 +35,7 @@ BoxiBot/
     └── ui/       Pantallas
         ├── home/       Inicio: estado, clientes que esperan, historial
         ├── answers/    Respuestas: lista, editor de cada respuesta, textos fijos
+        ├── clients/    Clientes: en pausa, visitas y «Nunca»
         ├── agenda/     Agenda: pedidos por confirmar, visitas, horas, lista de espera
         ├── test/       Probar: chat de prueba con las mismas reglas reales
         └── settings/   Ajustes: horario, bloqueados, avisos, respaldo, permisos
@@ -80,13 +81,18 @@ Las horas y visitas del Boxi anterior no se copian: cárgalas de nuevo en la pes
 4. Te llega un aviso. En **Agenda → Por confirmar** tocas *Confirmar* y Boxi le avisa al cliente.
 5. El cliente puede escribir CANCELAR o CAMBIAR HORA (hasta el día anterior). Si la visita es hoy, te avisa a ti.
 
-## Cerebro de Boxi (rama `boxi-cerebro-prueba`)
+## Versión 5.3
+
+- **Pausa:** si abres el chat o le escribes, Boxi no contesta nada (tampoco la agenda ni el «0»). Si el cliente quiere cancelar su visita, te avisa.
+- **Precios:** `Respuestas → Precios y servicios`. En cualquier respuesta, `{precios}` muestra la lista y `{horario}` el horario.
+- **Contenido de Smart Box Connect:** `core/engine/.../SbcContent.kt` (precios, pasos de la tienda, notas del cerebro).
+- **Dos APK:** `BoxiBot.apk` se instala encima de la de siempre; `BoxiPruebaIA.apk` es aparte y solo responde a los contactos de prueba.
+
+## Cerebro de Boxi 
 
 El menú, los códigos y la agenda siguen igual. Lo que el cliente escribe libremente va a `servidor/atencion.py`, que suma la
 memoria de ese cliente, consulta al modelo del notebook (Ollama) y revisa la respuesta: si trae un precio, número, enlace o promesa
 que no está en tus respuestas, no se envía y te avisa. Si el cerebro no contesta, Boxi sigue con el menú.
-
-Esta rama es una app aparte («Boxi Prueba IA») y parte respondiendo solo a los contactos de prueba.
 
 Servidor: `sudo bash servidor/instalar.sh`, y pega el código que entrega en *Ajustes → Cerebro de Boxi*.
 Pruebas: `python3 servidor/prueba_atencion.py`

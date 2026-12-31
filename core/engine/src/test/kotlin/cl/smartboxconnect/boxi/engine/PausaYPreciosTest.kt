@@ -1,0 +1,73 @@
+package cl.smartboxconnect.boxi.engine
+
+import cl.smartboxconnect.boxi.engine.agenda.Agenda
+import cl.smartboxconnect.boxi.engine.agenda.AgendaBot
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.Calendar
+
+class PausaYPreciosTest {
+
+    private val zone = ZoneId.of("America/Santiago")
+    private val now = LocalDateTime.of(2026, 12, 16, 16, 0).atZone(zone).toInstant().toEpochMilli()
+    private val cfg = Defaults.config().also { SbcContent.apply(it) }
+
+    private fun say(a: Agenda, msg: String, silenced: Boolean = false) = AgendaBot.handle(cfg, a, "Ana", msg, silenced, now, zone = zone)
+    private fun agenda() = Agenda().apply { addSlot("2026-12-17", "10:00", 1) }
+
+    @Test fun siLoAtiendesTuNoRespondeNiAlCero() {
+        for (t in listOf("0", "quiero hablar con un asesor", "precio", "hola"))
+            assertTrue(t, ReplyPlanner.plan(cfg, t, true, ContactState(silenced = true, attending = true), now) is Plan.Skip)
+    }
+
+    @Test fun laAgendaSeCallaAMitadDeReserva() {
+        val a = agenda()
+        assertNotNull(say(a, "agendar"))
+        assertNull(say(a, "1", silenced = true))
+    }
+
+    @Test fun siQuiereCancelarMientrasLoAtiendesTeAvisa() {
+        val a = agenda()
+        say(a, "agendar"); say(a, "1"); say(a, "Av. Libertad 123, Rengo"); say(a, "no prende la caja")
+        val r = say(a, "cancelar", silenced = true)!!
+        assertNull(r.text)
+        assertNotNull(r.alert)
+        assertNotNull(a.activeVisitOf("Ana"))
+    }
+
+    @Test fun unSoloLugarParaLosPrecios() {
+        val c = cfg.deepCopy()
+        c.services.first { it.name == "TV Box" }.price = "39990"
+        assertTrue(Matcher.match(c, "precio", true).reply.contains("\$39.990"))
+        assertTrue(Knowledge.text(c).contains("\$39.990"))
+        assertFalse(Knowledge.text(c).contains("34.990"))
+        assertEquals("\$34.990", cfg.services.first().priceText)
+    }
+
+    @Test fun mandaLosPasosDeLaTienda() {
+        for (t in listOf("INSTALAR TIENDA", "como instalar la tienda"))
+            assertTrue(t, Matcher.match(cfg, t, true).reply.contains("7561199"))
+    }
+
+    @Test fun cargarDosVecesNoDuplica() {
+        val c = cfg.deepCopy().also { SbcContent.apply(it) }
+        assertEquals(cfg.options.size, c.options.size)
+        assertEquals(cfg.services.size, c.services.size)
+        assertTrue(ConfigCheck.check(c).joinToString { it.text }, ConfigCheck.check(c).isEmpty())
+        assertTrue(Knowledge.text(c).length < Knowledge.MAX)
+    }
+
+    @Test fun conservaLaMensualidadIptv() = assertTrue(cfg.priceList().contains("*NexumID IPTV*: \$3.000"))
+
+    @Test fun sabadoCerrado() {
+        assertEquals("de lunes a viernes, 9:00 a 21:00", cfg.hoursText())
+        val sat = Calendar.getInstance().apply { set(2026, Calendar.DECEMBER, 19, 12, 0) }
+        assertFalse(cfg.isOpen(sat))
+    }
+}

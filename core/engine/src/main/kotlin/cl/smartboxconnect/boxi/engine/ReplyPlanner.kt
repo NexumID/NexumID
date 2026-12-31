@@ -6,6 +6,8 @@ import cl.smartboxconnect.boxi.engine.model.BotConfig
 data class ContactState(
     /** Boxi está callado con él (pidió persona, abriste su chat, o lo acabas de atender). */
     val silenced: Boolean = false,
+    /** Lo atiendes tú ahora: Boxi no contesta nada, ni siquiera si escribe 0. */
+    val attending: Boolean = false,
     /** Cuándo se le confirmó por última vez que una persona lo atenderá. */
     val lastHumanAck: Long? = null,
     /** Submenú abierto (id de la opción) o null. */
@@ -44,6 +46,8 @@ object ReplyPlanner {
 
     fun plan(cfg: BotConfig, text: String, open: Boolean, state: ContactState, now: Long): Plan {
         if (EchoGuard.isOwnReply(cfg, text)) return Plan.Skip(null)
+
+        if (state.attending) return Plan.Skip(null)
 
         val wantsHuman = Matcher.isHumanRequest(cfg, text)
         if (state.silenced) {

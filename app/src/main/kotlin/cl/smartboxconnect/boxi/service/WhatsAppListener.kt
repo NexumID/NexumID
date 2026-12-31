@@ -119,7 +119,7 @@ class WhatsAppListener : NotificationListenerService() {
 
             is Plan.Code -> {
                 pending.remove(name)?.let { handler.removeCallbacks(it) }
-                Boxi.state.pause(name, cfg.pauseHours)
+                Boxi.state.needYou(name, cfg.pauseHours)
                 Boxi.state.clearSub(name)
                 Boxi.log.add(name, text, plan.result.label + " · Boxi no respondió, te toca a ti")
                 if (cfg.alertMe) OwnerAlerts.show(this, "📩 $name te mandó un código", text, name, n.contentIntent)
@@ -183,7 +183,7 @@ class WhatsAppListener : NotificationListenerService() {
         pending.remove(name)
         val cfg = Boxi.config.get()
         val state = Boxi.state
-        if (r.kind != ReplyKind.HUMAN && state.isPaused(name)) {
+        if (state.isPaused(name)) {
             Boxi.log.add(name, text, "Abriste el chat antes de que Boxi respondiera · no respondió")
             return
         }
@@ -203,17 +203,17 @@ class WhatsAppListener : NotificationListenerService() {
         when {
             r.kind == ReplyKind.HUMAN -> {
                 state.setHumanAck(name)
-                state.pause(name, cfg.pauseHours)
+                state.needYou(name, cfg.pauseHours)
                 Boxi.log.add(name, text, r.label + " · te toca a ti")
                 if (cfg.alertMe) OwnerAlerts.show(this, "🙋 $name quiere hablar con una persona", text, name, chat)
             }
             r.quiet -> {
-                state.pause(name, FOREVER_HOURS)
+                state.needYou(name, FOREVER_HOURS)
                 Boxi.log.add(name, text, r.label + " · Boxi no le vuelve a responder")
                 if (cfg.alertMe) OwnerAlerts.show(this, "🙋 $name: $shortLabel", text, name, chat)
             }
             r.handoff -> {
-                state.pause(name, cfg.pauseHours)
+                state.needYou(name, cfg.pauseHours)
                 Boxi.log.add(name, text, r.label + " · te toca a ti")
                 if (cfg.alertMe) OwnerAlerts.show(this, "🙋 $name: $shortLabel", text, name, chat)
             }
@@ -223,10 +223,10 @@ class WhatsAppListener : NotificationListenerService() {
 
     private fun handleAgenda(cfg: BotConfig, name: String, text: String, ar: AgendaReply, n: Notification) {
         Boxi.state.clearSub(name)
-        if (ar.handoff) Boxi.state.pause(name, cfg.pauseHours)
         ar.alert?.let { if (cfg.alertMe) OwnerAlerts.show(this, it, text, name, n.contentIntent) }
         val reply = ar.text
         if (reply == null) {
+            if (ar.handoff || ar.alert != null) Boxi.state.needYou(name, cfg.pauseHours)
             Boxi.log.add(name, text, ar.log)
             return
         }
@@ -235,6 +235,11 @@ class WhatsAppListener : NotificationListenerService() {
         pending.remove(name)?.let { handler.removeCallbacks(it) }
         val job = Runnable {
             pending.remove(name)
+            if (Boxi.state.isPaused(name)) {
+                Boxi.log.add(name, text, "Abriste el chat antes de que Boxi respondiera · no respondió")
+                return@Runnable
+            }
+            if (ar.handoff) Boxi.state.needYou(name, cfg.pauseHours)
             Boxi.echo.rememberSent(reply)
             val ok = ReplySender.send(this, action, reply)
             lastBotAction[name] = System.currentTimeMillis()
@@ -280,7 +285,8 @@ class WhatsAppListener : NotificationListenerService() {
             val name = WhatsAppChat.contactOf(n.extras) ?: return
             if (cfg.skips(name) || Boxi.state.isPaused(name)) return
             // Si Boxi acaba de responder, WhatsApp borra la notificación por eso, no porque la abriste.
-            lastBotAction[name]?.let { if (System.currentTimeMillis() - it < 30_000) return }
+            // Si la tocaste tú, no hay duda.
+            if (reason != NotificationListenerService.REASON_CLICK) lastBotAction[name]?.let { if (System.currentTimeMillis() - it < 30_000) return }
 
             val hours = cfg.openChatHours
             val job = Runnable {

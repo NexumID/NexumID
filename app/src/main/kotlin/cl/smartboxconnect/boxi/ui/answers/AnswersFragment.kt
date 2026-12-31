@@ -11,6 +11,8 @@ import cl.smartboxconnect.boxi.Boxi
 import cl.smartboxconnect.boxi.databinding.FragmentAnswersBinding
 import cl.smartboxconnect.boxi.engine.ConfigCheck
 import cl.smartboxconnect.boxi.engine.model.BotOption
+import cl.smartboxconnect.boxi.ui.toast
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /** Lista compacta de respuestas. Cada una se edita en su propia pantalla. */
 class AnswersFragment : Fragment() {
@@ -25,6 +27,19 @@ class AnswersFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         binding.menuCard.setOnClickListener { startActivity(Intent(requireContext(), TextsActivity::class.java)) }
+        binding.pricesCard.setOnClickListener { startActivity(Intent(requireContext(), PricesActivity::class.java)) }
+        binding.loadContent.setOnClickListener {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle("¿Cargar precios, horario y pasos?")
+                .setMessage("Se guarda una copia de tus respuestas de ahora. A quién no responde y tu agenda no cambian.")
+                .setPositiveButton("Cargar") { _, _ ->
+                    Boxi.config.loadSbcContent()
+                    requireContext().toast("Listo. Pruébalo en la pestaña Probar.")
+                    render()
+                }
+                .setNegativeButton("Cancelar", null)
+                .show()
+        }
         binding.addOption.setOnClickListener { addOption() }
     }
 
@@ -45,6 +60,9 @@ class AnswersFragment : Fragment() {
     private fun render() {
         val cfg = Boxi.config.get()
         binding.menuPreview.text = cfg.menu()
+        binding.contentCard.isVisible = cfg.services.isEmpty()
+        binding.pricesDetail.text = if (cfg.services.isEmpty()) "Todavía no has cargado tus precios"
+        else "${cfg.services.size} servicios. Los cambias aquí y Boxi los usa en todas partes"
 
         val warnings = ConfigCheck.check(cfg)
         binding.warningsCard.isVisible = warnings.isNotEmpty()

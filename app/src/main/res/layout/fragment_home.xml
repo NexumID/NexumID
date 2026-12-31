@@ -12,42 +12,59 @@
 
         <!-- Estado -->
         <com.google.android.material.card.MaterialCardView
-            android:id="@+id/statusCard"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-
+            android:layout_height="wrap_content"
+            android:id="@+id/statusCard"
+            app:cardBackgroundColor="@color/boxi_hero"
+            app:cardCornerRadius="26dp"
+            app:strokeWidth="0dp">
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="@dimen/card_padding">
-
+                android:orientation="vertical"
+                android:padding="20dp">
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/statusTitle"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <ImageView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="✅  Boxi está respondiendo"
-                        android:textAppearance="@style/Boxi.Title" />
-
-                    <TextView
-                        android:id="@+id/statusHelp"
-                        android:layout_width="wrap_content"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/boxi_face" />
+                    <LinearLayout
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:textAppearance="@style/Boxi.Help" />
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:id="@+id/statusTitle"
+                            android:textColor="@color/boxi_ink"
+                            android:textSize="24sp"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:id="@+id/statusHelp"
+                            android:layout_marginTop="2dp"
+                            android:textColor="@color/boxi_ink"
+                            android:textSize="14sp" />
+                    </LinearLayout>
                 </LinearLayout>
-
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/enabledSwitch"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" />
+                <com.google.android.material.button.MaterialButton
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:id="@+id/toggleBoxi"
+                    android:layout_marginTop="@dimen/gap"
+                    android:backgroundTint="@color/boxi_ink"
+                    android:minHeight="52dp"
+                    android:textColor="@color/white"
+                    android:textSize="16sp"
+                    app:cornerRadius="16dp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -117,14 +134,14 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="🙋  Clientes que te esperan"
+                    android:text="Te esperan a ti"
                     android:textAppearance="@style/Boxi.Title" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Pidieron una persona o abriste su chat. Boxi no les responde mientras estén aquí."
+                    android:text="Pidieron una persona o mandaron un código. Boxi no les responde mientras estén aquí."
                     android:textAppearance="@style/Boxi.Help" />
 
                 <LinearLayout
@@ -139,7 +156,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/gap_small"
-                    android:text="Nadie por ahora 👌"
+                    android:text="Nadie por ahora."
                     android:textAppearance="@style/Boxi.Body" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -166,7 +183,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="🕘  Lo último que hizo Boxi"
+                        android:text="Lo último que hizo Boxi"
                         android:textAppearance="@style/Boxi.Title" />
 
                     <com.google.android.material.button.MaterialButton
@@ -188,6 +205,13 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical" />
+
+                <com.google.android.material.button.MaterialButton
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:id="@+id/moreLog"
+                    android:text="Ver todo" />
 
                 <TextView
                     android:id="@+id/logEmpty"

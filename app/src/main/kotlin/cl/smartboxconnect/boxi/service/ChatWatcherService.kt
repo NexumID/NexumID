@@ -2,6 +2,8 @@ package cl.smartboxconnect.boxi.service
 
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import cl.smartboxconnect.boxi.Boxi
@@ -17,6 +19,14 @@ import cl.smartboxconnect.boxi.engine.model.BotConfig
  */
 class ChatWatcherService : AccessibilityService() {
 
+    private val handler = Handler(Looper.getMainLooper())
+    private var lastPkg = ""
+    private val recheck = Runnable {
+        try {
+            if (rootInActiveWindow?.packageName?.toString() == lastPkg) onScreenChanged(lastPkg)
+        } catch (_: Exception) {
+        }
+    }
     private var lastCheck = 0L
     private var lastName: String? = null
     private var lastPause = 0L
@@ -39,10 +49,21 @@ class ChatWatcherService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
+    override fun onDestroy() {
+        handler.removeCallbacks(recheck)
+        super.onDestroy()
+    }
+
     /** Abriste un chat (o sigues en él). */
     private fun onScreenChanged(pkg: String) {
+        lastPkg = pkg
         val now = System.currentTimeMillis()
-        if (now - lastCheck < 1_500) return
+        if (now - lastCheck < CHECK_EVERY_MS) {
+            // Muy seguido: se mira de nuevo al terminar la espera, para no perder el chat que acabas de abrir.
+            handler.removeCallbacks(recheck)
+            handler.postDelayed(recheck, CHECK_EVERY_MS - (now - lastCheck))
+            return
+        }
         lastCheck = now
         val name = openChatName(rootInActiveWindow ?: return, pkg)
         if (name == null) {
@@ -157,6 +178,7 @@ class ChatWatcherService : AccessibilityService() {
     }
 
     private companion object {
+        const val CHECK_EVERY_MS = 700L
         val NAME_IDS = listOf("conversation_contact_name", "conversation_contact_name_text", "conversation_title")
         val ENTRY_IDS = listOf("entry", "conversation_entry", "text_entry")
         /** La barra con el nombre del chat está en el primer 18 % de la pantalla. */

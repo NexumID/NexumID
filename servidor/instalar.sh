@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Instala el cerebro de Boxi para clientes en el servidor "nube".
 # No toca BoxiHub, Immich ni Nextcloud. Se puede repetir: conserva clave y memoria.
-# Uso: sudo bash instalar.sh [dirección del notebook, por ejemplo 192.168.1.50]
+# Uso: sudo bash instalar.sh [dirección del notebook, por ejemplo 192.168.1.50] [modelo, por ejemplo qwen2.5:7b]
 set -euo pipefail
 export LC_ALL=C.UTF-8
 DESTINO="${BOXI_DESTINO:-/srv/nexumid/boxi-atencion}"
@@ -24,7 +24,11 @@ NOTEBOOK="${1:-}"
 [[ "$NOTEBOOK" == *://* ]] || NOTEBOOK="http://$NOTEBOOK"
 [[ "$NOTEBOOK" =~ :[0-9]+$ ]] || NOTEBOOK="$NOTEBOOK:11434"
 [[ "$NOTEBOOK" =~ ^https?://[A-Za-z0-9.-]+:[0-9]+$ ]] || morir "La dirección del notebook no se entiende: $NOTEBOOK"
-MODELO="$(hub modelo)"; MODELO="${MODELO:-$(viejo MODELO)}"; MODELO="${MODELO:-qwen3:8b}"
+MODELO="${2:-}"; MODELO="${MODELO:-$(hub modelo)}"; MODELO="${MODELO:-$(viejo MODELO)}"; MODELO="${MODELO:-qwen3:8b}"
+# Si el modelo elegido no está en el notebook, se usa qwen2.5:7b cuando sí está.
+HAY="$(curl -fsS -m 8 "$NOTEBOOK/api/tags" 2>/dev/null || true)"
+[ -n "$HAY" ] || printf '\n[AVISO] El notebook no responde en %s. Revisa que esté encendido y que Ollama acepte conexiones de la red.\n' "$NOTEBOOK"
+if [ -n "$HAY" ] && ! grep -qF "\"$MODELO\"" <<<"$HAY" && grep -qF '"qwen2.5:7b"' <<<"$HAY"; then MODELO=qwen2.5:7b; fi
 CLAVE="$(viejo CLAVE)"; CLAVE="${CLAVE:-$(od -An -N20 -tx1 /dev/urandom | tr -d ' \n')}"
 
 mkdir -p "$DESTINO/datos"

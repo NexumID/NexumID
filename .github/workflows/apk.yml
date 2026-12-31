@@ -1,6 +1,6 @@
 name: Compilar Boxi Bot
 
-# Compila Boxi Bot 5 y deja la APK firmada en apk/BoxiPruebaIA.apk de esta misma rama.
+# Compila Boxi Bot 5 y deja la APK firmada en apk/ de esta misma rama.
 # Firma: secretos BOXI_KEYSTORE_B64 / BOXI_KEYSTORE_PASS (alias "boxi").
 # Si no existen usa CODIGOS_KEYSTORE_B64 / CODIGOS_KEYSTORE_PASS (alias "codigos").
 # Sin ninguno queda con la firma de depuración (instala, pero cada versión nueva
@@ -8,7 +8,7 @@ name: Compilar Boxi Bot
 on:
   workflow_dispatch:
   push:
-    branches: ['boxi-cerebro-prueba']
+    branches: ['boxi-5.3']
     paths-ignore:
       - 'apk/**'
 
@@ -53,7 +53,9 @@ jobs:
           PY
 
       - name: Compilar
-        run: ./gradlew assembleDebug --stacktrace --no-daemon
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --no-daemon 2>&1 | tee compilar.log
 
       - name: Firmar
         env:
@@ -66,7 +68,6 @@ jobs:
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BT="$SDK/build-tools/$(ls "$SDK/build-tools" | sort -V | tail -1)"
           mkdir -p out
-          cp app/build/outputs/apk/debug/app-debug.apk out/BoxiPruebaIA.apk
           if [ -n "$B_B64" ] && [ -n "$B_PASS" ]; then
             echo "$B_B64" | base64 -d > "$RUNNER_TEMP/k.jks"; KS_PASS="$B_PASS"; ALIAS=boxi
           elif [ -n "$C_B64" ] && [ -n "$C_PASS" ]; then
@@ -77,26 +78,51 @@ jobs:
           fi
           if [ -n "$ALIAS" ]; then
             export KS_PASS
-            "$BT/zipalign" -f -p 4 out/BoxiPruebaIA.apk out/aligned.apk
-            "$BT/apksigner" sign --ks "$RUNNER_TEMP/k.jks" --ks-key-alias "$ALIAS" \
-              --ks-pass env:KS_PASS --key-pass env:KS_PASS --out out/BoxiPruebaIA.apk out/aligned.apk
-            rm -f "$RUNNER_TEMP/k.jks" out/aligned.apk
           fi
-          "$BT/apksigner" verify out/BoxiPruebaIA.apk
-          "$BT/aapt2" dump badging out/BoxiPruebaIA.apk | head -3
+          for F in normal:BoxiBot prueba:BoxiPruebaIA; do
+            SRC="app/build/outputs/apk/${F%%:*}/debug/app-${F%%:*}-debug.apk"; OUT="out/${F##*:}.apk"
+            if [ -n "$ALIAS" ]; then
+              "$BT/zipalign" -f -p 4 "$SRC" out/aligned.apk
+              "$BT/apksigner" sign --ks "$RUNNER_TEMP/k.jks" --ks-key-alias "$ALIAS" \
+                --ks-pass env:KS_PASS --key-pass env:KS_PASS --out "$OUT" out/aligned.apk
+              rm -f out/aligned.apk
+            else
+              cp "$SRC" "$OUT"
+            fi
+            "$BT/apksigner" verify --print-certs "$OUT" | head -2 | tee -a out/firmas.txt
+            "$BT/aapt2" dump badging "$OUT" | head -1 | tee -a out/firmas.txt
+          done
+          rm -f "$RUNNER_TEMP/k.jks" out/*.idsig
+          # La firma tiene que ser la misma del Boxi de siempre, o no se instala encima.
+          git fetch -q --depth 1 origin boxibot
+          git show FETCH_HEAD:apk/BoxiBot.apk > "$RUNNER_TEMP/actual.apk"
+          huella() { "$BT/apksigner" verify --print-certs "$1" | grep -m1 'SHA-256'; }
+          if [ "$(huella "$RUNNER_TEMP/actual.apk")" = "$(huella out/BoxiBot.apk)" ]; then echo "misma firma que el Boxi actual: SI"; else echo "misma firma que el Boxi actual: NO"; fi | tee -a out/firmas.txt
 
       - uses: actions/upload-artifact@v4
         with:
-          name: BoxiPruebaIA-apk
-          path: out/BoxiPruebaIA.apk
+          name: Boxi-apk
+          path: out/
 
       - name: Guardar la APK en la rama
         run: |
           set -euo pipefail
           mkdir -p apk
-          cp out/BoxiPruebaIA.apk apk/BoxiPruebaIA.apk
+          cp out/BoxiBot.apk out/BoxiPruebaIA.apk out/firmas.txt apk/
+          git rm -q --ignore-unmatch apk/error.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f apk/BoxiPruebaIA.apk
-          git commit -qm "APK Boxi Prueba IA (compilación ${{ github.run_number }}) [skip ci]"
+          git add -f apk/
+          git commit -qm "APK Boxi Bot 5.3 (compilación ${{ github.run_number }}) [skip ci]"
           git push -q origin HEAD:${{ github.ref_name }}
+
+      - name: Guardar el error en la rama
+        if: failure()
+        run: |
+          mkdir -p apk
+          { grep -E '^(e:|w: .*error)|error:|FAILURE|went wrong|AAPT' -A3 compilar.log | head -80
+            grep -hoE '<failure message="[^"]{0,400}|testcase name="[^"]*"' core/engine/build/test-results/test/*.xml | grep -B1 '<failure'; } > apk/error.txt 2>&1 || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f apk/error.txt
+          git commit -qm "Error de compilación ${{ github.run_number }} [skip ci]" && git push -q origin HEAD:${{ github.ref_name }}

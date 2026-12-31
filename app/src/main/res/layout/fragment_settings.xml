@@ -11,6 +11,7 @@
         android:padding="@dimen/screen_padding">
 
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/secTest"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/gap">
@@ -25,7 +26,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="🧪  Modo prueba"
+                    android:text="Modo prueba"
                     android:textAppearance="@style/Boxi.Title" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
@@ -54,13 +55,14 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Escríbelos como salen en WhatsApp. En el Boxi Bot de siempre agrégalos a «A quién no responde», para que no contesten los dos."
+                    android:text="Escríbelos como salen en WhatsApp. En el Boxi Bot de siempre agrégalos a «Nunca», para que no contesten los dos."
                     android:textAppearance="@style/Boxi.Help" />
 
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/secBrain"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/gap">
@@ -75,7 +77,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="🧠  Cerebro de Boxi"
+                    android:text="Cerebro de Boxi"
                     android:textAppearance="@style/Boxi.Title" />
 
                 <TextView
@@ -144,6 +146,7 @@
 
         <!-- 🕘  Horario de atención -->
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/secHours"
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
@@ -156,7 +159,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="🕘  Horario de atención"
+                    android:text="Horario de atención"
                     android:textAppearance="@style/Boxi.Title" />
 
                 <TextView
@@ -207,6 +210,14 @@
                 </LinearLayout>
 
                 <com.google.android.material.materialswitch.MaterialSwitch
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:id="@+id/saturdays"
+                    android:layout_marginTop="8dp"
+                    android:text="Atiendo también los sábados"
+                    android:textColor="@color/boxi_text" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/sundays"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -227,6 +238,7 @@
 
         <!-- 🚫  A quién no responde -->
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/secWho"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/gap">
@@ -240,7 +252,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="🚫  A quién no responde"
+                    android:text="A quién no responde"
                     android:textAppearance="@style/Boxi.Title" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
@@ -265,72 +277,20 @@
                     android:text="Útil si en este WhatsApp también te escriben familia y amigos."
                     android:textAppearance="@style/Boxi.Help" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/gap"
-                    android:text="Personas a las que nunca responde"
-                    android:textColor="@color/boxi_text"
-                    android:textStyle="bold" />
-
-                <LinearLayout
-                    android:id="@+id/blockedList"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical" />
-
-                <TextView
-                    android:id="@+id/blockedEmpty"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Nadie todavía."
-                    android:textAppearance="@style/Boxi.Help" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Boxi.Field"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/gap"
-                    android:hint="Nombre como sale en WhatsApp">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/blockName"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:inputType="textPersonName" />
-                </com.google.android.material.textfield.TextInputLayout>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/blockAdd"
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:layout_marginTop="6dp"
-                        android:text="Agregar" />
-                </LinearLayout>
-
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/blockPick"
-                    style="@style/Widget.Material3.Button.TextButton"
+                    style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Elegir de mis contactos" />
+                    android:id="@+id/openNever"
+                    android:layout_marginTop="@dimen/gap"
+                    android:minHeight="52dp" />
 
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <!-- Agenda -->
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/secAgenda"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/gap">
@@ -344,7 +304,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="📅  Agenda de visitas"
+                    android:text="Agenda de visitas"
                     android:textAppearance="@style/Boxi.Title" />
 
                 <TextView
@@ -417,6 +377,7 @@
 
         <!-- 🙋  Cuando piden una persona -->
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/secAlerts"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/gap">
@@ -430,7 +391,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="🙋  Cuando piden una persona"
+                    android:text="Cuando piden una persona"
                     android:textAppearance="@style/Boxi.Title" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
@@ -463,6 +424,7 @@
 
         <!-- ✅  Cuando tocas «Ya lo atendí» -->
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/secDone"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/gap">
@@ -476,7 +438,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="✅  Cuando tocas «Ya lo atendí»"
+                    android:text="Cuando tocas «Ya lo atendí»"
                     android:textAppearance="@style/Boxi.Title" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
@@ -525,6 +487,7 @@
 
         <!-- ⚙️  Automático -->
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/secPause"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/gap">
@@ -538,7 +501,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="⚙️  Automático"
+                    android:text="Cuando entro yo"
                     android:textAppearance="@style/Boxi.Title" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
@@ -595,6 +558,7 @@
 
         <!-- 💾  Respaldo -->
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/secBackup"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/gap">
@@ -608,7 +572,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="💾  Respaldo"
+                    android:text="Respaldo"
                     android:textAppearance="@style/Boxi.Title" />
 
                 <TextView
@@ -635,6 +599,14 @@
                     android:text="Pegar configuración copiada" />
 
                 <com.google.android.material.button.MaterialButton
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:id="@+id/undoContent"
+                    android:text="Volver a mis respuestas anteriores"
+                    android:visibility="gone" />
+
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/restoreDefaults"
                     style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="match_parent"
@@ -648,6 +620,7 @@
 
         <!-- 🔐  Permisos -->
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/secPerms"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/gap">
@@ -661,7 +634,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="🔐  Permisos"
+                    android:text="Permisos"
                     android:textAppearance="@style/Boxi.Title" />
 
                 <com.google.android.material.button.MaterialButton
