@@ -10,6 +10,138 @@
         android:orientation="vertical"
         android:padding="@dimen/screen_padding">
 
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/gap">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/card_padding">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="🧪  Modo prueba"
+                    android:textAppearance="@style/Boxi.Title" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/testOnly"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Responder solo a estos contactos"
+                    android:textColor="@color/boxi_text" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Boxi.Field"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/gap"
+                    android:hint="Nombres o números, separados por coma">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/testContacts"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textCapWords" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Escríbelos como salen en WhatsApp. En el Boxi Bot de siempre agrégalos a «A quién no responde», para que no contesten los dos."
+                    android:textAppearance="@style/Boxi.Help" />
+
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/gap">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/card_padding">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="🧠  Cerebro de Boxi"
+                    android:textAppearance="@style/Boxi.Title" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Contesta lo que el menú no entiende, usando tus respuestas y estas notas. Si no sabe, te avisa."
+                    android:textAppearance="@style/Boxi.Help" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/aiOn"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Usar el cerebro"
+                    android:textColor="@color/boxi_text" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Boxi.Field"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/gap"
+                    android:hint="Código de conexión">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/aiCode"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textVisiblePassword"
+                        android:importantForAutofill="no" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/aiConnect"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Probar conexión" />
+
+                <TextView
+                    android:id="@+id/aiStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text=""
+                    android:textAppearance="@style/Boxi.Help" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Boxi.Field"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/gap"
+                    android:hint="Lo que Boxi debe saber">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/aiNotes"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textCapSentences|textMultiLine"
+                        android:minLines="3" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <!-- 🕘  Horario de atención -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"

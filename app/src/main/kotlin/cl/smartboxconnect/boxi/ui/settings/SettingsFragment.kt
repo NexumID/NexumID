@@ -63,6 +63,11 @@ class SettingsFragment : Fragment() {
     // ───────────── Mostrar valores ─────────────
 
     private fun fill(c: BotConfig) = with(binding) {
+        testOnly.isChecked = c.testOnly
+        testContacts.setText(c.testContacts)
+        aiOn.isChecked = c.aiOn
+        aiNotes.setText(c.aiNotes)
+        aiStatus.text = if (Boxi.brain.connected) "Código guardado. Toca «Probar conexión»." else "Falta el código de conexión."
         openAt.setText(c.openAt)
         closeAt.setText(c.closeAt)
         sundays.isChecked = c.sundays
@@ -88,6 +93,31 @@ class SettingsFragment : Fragment() {
     // ───────────── Guardar cambios ─────────────
 
     private fun bind() = with(binding) {
+        testOnly.setOnClickListener {
+            if (testOnly.isChecked) change { it.testOnly = true }
+            else MaterialAlertDialogBuilder(requireContext())
+                .setTitle("¿Responder a todos tus clientes?")
+                .setMessage("Esta app empezará a contestarle a cualquiera que escriba. Antes apaga el otro Boxi Bot: si están los dos, el cliente recibe dos respuestas.")
+                .setPositiveButton("Responder a todos") { _, _ -> change { it.testOnly = false } }
+                .setNegativeButton("Cancelar") { _, _ -> testOnly.isChecked = true }
+                .setOnCancelListener { testOnly.isChecked = true }
+                .show()
+        }
+        testContacts.onTextChanged { v -> change { it.testContacts = v } }
+        aiOn.onToggle { v -> change { it.aiOn = v } }
+        aiNotes.onTextChanged { v -> change { it.aiNotes = v } }
+        aiConnect.setOnClickListener {
+            val code = aiCode.text?.toString().orEmpty().trim()
+            val error = if (code.isNotEmpty()) Boxi.brain.connect(code) else null
+            if (error != null) {
+                aiStatus.text = error
+            } else {
+                aiCode.setText("")
+                aiStatus.text = "Probando…"
+                Boxi.brain.status { t -> _binding?.aiStatus?.text = t }
+            }
+        }
+
         openAt.onTextChanged { v -> change { it.openAt = v.trim() } }
         closeAt.onTextChanged { v -> change { it.closeAt = v.trim() } }
         sundays.onToggle { v -> change { it.sundays = v } }

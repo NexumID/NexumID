@@ -79,3 +79,14 @@ Las horas y visitas del Boxi anterior no se copian: cárgalas de nuevo en la pes
 3. Boxi le guarda esa hora 15 minutos mientras deja dirección, ubicación y qué hay que revisar.
 4. Te llega un aviso. En **Agenda → Por confirmar** tocas *Confirmar* y Boxi le avisa al cliente.
 5. El cliente puede escribir CANCELAR o CAMBIAR HORA (hasta el día anterior). Si la visita es hoy, te avisa a ti.
+
+## Cerebro de Boxi (rama `boxi-cerebro-prueba`)
+
+El menú, los códigos y la agenda siguen igual. Lo que el cliente escribe libremente va a `servidor/atencion.py`, que suma la
+memoria de ese cliente, consulta al modelo del notebook (Ollama) y revisa la respuesta: si trae un precio, número, enlace o promesa
+que no está en tus respuestas, no se envía y te avisa. Si el cerebro no contesta, Boxi sigue con el menú.
+
+Esta rama es una app aparte («Boxi Prueba IA») y parte respondiendo solo a los contactos de prueba.
+
+Servidor: `sudo bash servidor/instalar.sh`, y pega el código que entrega en *Ajustes → Cerebro de Boxi*.
+Pruebas: `python3 servidor/prueba_atencion.py`

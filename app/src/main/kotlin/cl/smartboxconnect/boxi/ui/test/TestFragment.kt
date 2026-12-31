@@ -10,15 +10,19 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import cl.smartboxconnect.boxi.Boxi
 import cl.smartboxconnect.boxi.R
+import cl.smartboxconnect.boxi.data.Brain
 import cl.smartboxconnect.boxi.databinding.FragmentTestBinding
 import cl.smartboxconnect.boxi.databinding.ItemBubbleBinding
 import cl.smartboxconnect.boxi.engine.ContactState
 import cl.smartboxconnect.boxi.engine.EchoGuard
+import cl.smartboxconnect.boxi.engine.Knowledge
+import cl.smartboxconnect.boxi.engine.Matcher
 import cl.smartboxconnect.boxi.engine.Plan
 import cl.smartboxconnect.boxi.engine.ReplyKind
 import cl.smartboxconnect.boxi.engine.ReplyPlanner
 import cl.smartboxconnect.boxi.engine.agenda.Agenda
 import cl.smartboxconnect.boxi.engine.agenda.AgendaBot
+import cl.smartboxconnect.boxi.engine.model.BotConfig
 
 /**
  * Chat de prueba: usa exactamente el mismo [ReplyPlanner] que el servicio de WhatsApp,
@@ -30,6 +34,7 @@ class TestFragment : Fragment() {
     private val binding get() = _binding!!
 
     private var sim = ContactState()
+    private var asking = 0
 
     /** Copia de la agenda solo para la prueba: lo que se agende aquí no se guarda. */
     private var testAgenda: Agenda? = null
@@ -53,6 +58,8 @@ class TestFragment : Fragment() {
     }
 
     private fun reset() {
+        asking++
+        if (Boxi.brain.connected) Boxi.brain.forget(TEST_CONTACT)
         sim = ContactState()
         testAgenda = null
         val hint = binding.hint
@@ -69,6 +76,7 @@ class TestFragment : Fragment() {
         bubble(text, fromClient = true, note = null)
 
         val cfg = Boxi.config.get()
+        asking++
         val now = System.currentTimeMillis()
         val open = !binding.closedSwitch.isChecked
 
@@ -90,7 +98,41 @@ class TestFragment : Fragment() {
             }
         }
 
-        when (val plan = ReplyPlanner.plan(cfg, text, open, sim, now)) {
+        show(cfg, text, open, now, ReplyPlanner.plan(cfg, text, open, sim, now))
+    }
+
+    private fun ask(cfg: BotConfig, text: String, open: Boolean, plan: Plan.Ask) {
+        val id = asking
+        bubble(null, fromClient = false, note = "🧠 Pensando…")
+        val thinking = binding.chat.getChildAt(binding.chat.childCount - 1)
+        val start = System.currentTimeMillis()
+        Boxi.brain.ask(TEST_CONTACT, text, Knowledge.text(cfg), cfg.hoursText(), open) reply@{ a ->
+            if (_binding == null) return@reply
+            binding.chat.removeView(thinking)
+            if (id != asking) return@reply
+            val now = System.currentTimeMillis()
+            when (a) {
+                is Brain.Answer.Reply -> {
+                    Boxi.brain.confirm(a.turn)
+                    sim = sim.copy(openSub = null, subAskedAgain = false, lastAi = now)
+                    bubble(Knowledge.withFooter(cfg, a.text), fromClient = false, note = "🧠 Respondió el cerebro en ${(now - start) / 1000} s")
+                }
+                is Brain.Answer.Person -> {
+                    sim = sim.copy(silenced = true, openSub = null)
+                    bubble(Matcher.human(cfg, open).reply, fromClient = false, note = "🧠 Te pasa el cliente: ${a.reason}\nTe llega un aviso y Boxi se calla ${cfg.pauseHours} h.")
+                }
+                is Brain.Answer.Failed -> {
+                    bubble(null, fromClient = false, note = "🧠 El cerebro no contestó: ${a.reason}. Sigue el menú:")
+                    show(cfg, text, open, now, plan.fallback)
+                }
+            }
+            binding.scroll.post { _binding?.scroll?.fullScroll(View.FOCUS_DOWN) }
+        }
+    }
+
+    private fun show(cfg: BotConfig, text: String, open: Boolean, now: Long, plan: Plan) {
+        when (plan) {
+            is Plan.Ask -> ask(cfg, text, open, plan)
             is Plan.Skip -> {
                 val why = when {
                     sim.silenced -> "Boxi está callado con este cliente (pidió una persona o le toca a un humano)."

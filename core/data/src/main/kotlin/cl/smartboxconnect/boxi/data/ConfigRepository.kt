@@ -49,6 +49,10 @@ class ConfigRepository(context: Context) {
         save(Defaults.config().also {
             it.blocked.addAll(current.blocked)
             it.enabled = current.enabled
+            it.aiOn = current.aiOn
+            it.aiNotes = current.aiNotes
+            it.testOnly = current.testOnly
+            it.testContacts = current.testContacts
         })
     }
 

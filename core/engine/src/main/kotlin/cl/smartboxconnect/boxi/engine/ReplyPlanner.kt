@@ -14,6 +14,8 @@ data class ContactState(
     val subAskedAgain: Boolean = false,
     /** Cuándo se le mandó el menú por última vez. */
     val lastMenu: Long = 0,
+    /** Cuándo le respondió por última vez el cerebro. */
+    val lastAi: Long = 0,
 )
 
 /** La decisión final para un mensaje. */
@@ -23,6 +25,9 @@ sealed class Plan {
 
     /** Mandó un código: no se responde, se calla y te avisa. */
     data class Code(val result: MatchResult) : Plan()
+
+    /** Preguntarle al cerebro. Si no contesta, se hace [fallback]: lo mismo que sin cerebro. */
+    data class Ask(val fallback: Plan) : Plan()
 
     /** Responder. Si [closeSub] es true, se cierra el submenú antes de seguir. */
     data class Send(val result: MatchResult, val closeSub: Boolean = false) : Plan()
@@ -57,13 +62,38 @@ object ReplyPlanner {
         }
         if (wantsHuman) result = Matcher.human(cfg, open)
 
-        return when {
+        val normal = when {
             result.kind == ReplyKind.IGNORE -> Plan.Skip(result.label)
             result.kind == ReplyKind.CODE -> Plan.Code(result)
             result.kind == ReplyKind.MENU && now - state.lastMenu < cfg.menuCooldownMin * 60_000L ->
                 Plan.Skip("Menú ya enviado hace poco")
             result.reply.isBlank() -> Plan.Skip(result.label)
             else -> Plan.Send(result, closeSub)
+        }
+        return if (cfg.aiOn && isForAi(text, result, state, now)) Plan.Ask(normal) else normal
+    }
+
+    private const val AI_TALK_MS = 20 * 60_000L
+    private val SHORT_ANSWERS = setOf("si", "no", "ya", "listo", "dale", "bueno", "ok", "ninguno", "ninguna")
+    private val GREETING = Regex(
+        "(hola|holi|holis|buenas|buen dia|buenos dias|buenas tardes|buenas noches|hi|hello|alo|saludos)( (hola|boxi|amigo|amiga|que tal|como estas?|como estan|buenas|buen dia|buenos dias|buenas tardes|buenas noches))*"
+    )
+
+    /**
+     * Al cerebro va solo lo escrito libremente. Números del menú, códigos, «menu», saludos
+     * solos y pedir una persona siguen con las reglas de siempre, que son inmediatas.
+     */
+    private fun isForAi(text: String, r: MatchResult, state: ContactState, now: Long): Boolean {
+        val msg = Text.norm(text)
+        val talking = now - state.lastAi < AI_TALK_MS
+        if (msg.isEmpty()) return false
+        return when (r.kind) {
+            ReplyKind.MENU, ReplyKind.SUB_AGAIN -> !Text.isDigits(msg) && !msg.matches(GREETING)
+            // Una pregunta corta («precio») tiene su respuesta fija; una explicación larga, no.
+            ReplyKind.ANSWER, ReplyKind.SUBMENU -> !r.handoff && !r.quiet && msg.split(' ').size > (if (talking) 2 else 5)
+            // «sí» o «ya» después de una pregunta del cerebro es una respuesta, no un agradecimiento.
+            ReplyKind.IGNORE -> talking && msg in SHORT_ANSWERS
+            else -> false
         }
     }
 }

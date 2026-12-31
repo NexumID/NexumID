@@ -1,0 +1,34 @@
+package cl.smartboxconnect.boxi.engine
+
+import cl.smartboxconnect.boxi.engine.model.AfterReply
+import cl.smartboxconnect.boxi.engine.model.BotConfig
+import cl.smartboxconnect.boxi.engine.model.BotOption
+
+/** Lo que el cerebro puede afirmar: tus respuestas y tus notas. Si cambias un precio ahí, cambia aquí. */
+object Knowledge {
+
+    const val MAX = 12_000
+
+    fun text(cfg: BotConfig): String = buildString {
+        for (o in cfg.options) {
+            add(cfg, o.displayName, o)
+            for (s in o.subs) add(cfg, "${o.displayName} › ${s.displayName}", s)
+        }
+        if (cfg.agendaOn) append("## Visita técnica a domicilio\nPara agendar, el cliente escribe *agendar*.\n\n")
+        append("## Hablar con una persona\nEl cliente escribe *${cfg.humanCode().ifEmpty { "persona" }}*.\n\n")
+        val notes = cfg.fill(cfg.aiNotes).trim()
+        if (notes.isNotEmpty()) append("## Notas de Gerardo\n").append(notes)
+    }.trim().take(MAX)
+
+    private fun StringBuilder.add(cfg: BotConfig, title: String, o: BotOption) {
+        val reply = cfg.fill(o.reply).trim()
+        if (reply.isEmpty()) return
+        append("## ").append(title).append('\n').append(reply)
+        if (o.mode != AfterReply.CONTINUE) append("\n(Esto lo termina una persona.)")
+        append("\n\n")
+    }
+
+    /** Lo que se envía: siempre avisa que es automático y cómo llegar a una persona. */
+    fun withFooter(cfg: BotConfig, reply: String): String =
+        listOf(reply.trim(), cfg.fill(cfg.footer).trim()).filter { it.isNotEmpty() }.joinToString("\n\n")
+}

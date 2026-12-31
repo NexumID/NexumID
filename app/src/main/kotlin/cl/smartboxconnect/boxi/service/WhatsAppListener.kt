@@ -10,8 +10,11 @@ import android.os.Parcelable
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import cl.smartboxconnect.boxi.Boxi
+import cl.smartboxconnect.boxi.data.Brain
 import cl.smartboxconnect.boxi.engine.EchoGuard
+import cl.smartboxconnect.boxi.engine.Knowledge
 import cl.smartboxconnect.boxi.engine.MatchResult
+import cl.smartboxconnect.boxi.engine.Matcher
 import cl.smartboxconnect.boxi.engine.Plan
 import cl.smartboxconnect.boxi.engine.ReplyKind
 import cl.smartboxconnect.boxi.engine.ReplyPlanner
@@ -30,6 +33,8 @@ class WhatsAppListener : NotificationListenerService() {
     private val seen = LinkedHashSet<String>()
     private val lastBotAction = HashMap<String, Long>()
     private val pending = HashMap<String, Runnable>()
+    /** Última pregunta al cerebro por cliente: si escribe de nuevo, la anterior ya no vale. */
+    private val asking = HashMap<String, Long>()
     private val pendingPause = HashMap<String, Runnable>()
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -90,6 +95,7 @@ class WhatsAppListener : NotificationListenerService() {
         if (!seen.add(key)) return
         while (seen.size > 300) seen.remove(seen.first())
 
+        asking.remove(name)
         val state = Boxi.state.stateOf(name)
 
         // Agenda de visitas: si el mensaje es de agendar (o el cliente está agendando), responde ella.
@@ -101,8 +107,15 @@ class WhatsAppListener : NotificationListenerService() {
             }
         }
 
-        when (val plan = ReplyPlanner.plan(cfg, text, cfg.isOpen(), state, now)) {
+        follow(cfg, name, text, ReplyPlanner.plan(cfg, text, cfg.isOpen(), state, now), n)
+    }
+
+    private fun follow(cfg: BotConfig, name: String, text: String, plan: Plan, n: Notification) {
+        val now = System.currentTimeMillis()
+        when (plan) {
             is Plan.Skip -> Unit
+
+            is Plan.Ask -> ask(cfg, name, text, plan, n)
 
             is Plan.Code -> {
                 pending.remove(name)?.let { handler.removeCallbacks(it) }
@@ -121,6 +134,47 @@ class WhatsAppListener : NotificationListenerService() {
                 pending[name] = job
                 // Una pausa corta: si abres el chat justo ahora, Boxi no se mete.
                 handler.postDelayed(job, REPLY_DELAY_MS)
+            }
+        }
+    }
+
+    /** Le pregunta al cerebro sin detener a Boxi. Si falla, sigue con la respuesta normal. */
+    private fun ask(cfg: BotConfig, name: String, text: String, plan: Plan.Ask, n: Notification) {
+        val action = ReplySender.replyAction(n) ?: return
+        val id = System.nanoTime()
+        asking[name] = id
+        lastBotAction[name] = System.currentTimeMillis()
+        pending.remove(name)?.let { handler.removeCallbacks(it) }
+        // El identificador de WhatsApp no mezcla a dos clientes con el mismo nombre.
+        val client = WhatsAppChat.shortcutId(n) ?: name
+        Boxi.brain.ask(client, text, Knowledge.text(cfg), cfg.hoursText(), cfg.isOpen()) reply@{ a ->
+            if (asking[name] != id) return@reply // escribió otra cosa mientras tanto
+            asking.remove(name)
+            val current = Boxi.config.get()
+            when {
+                !current.enabled || current.skips(name) -> Unit
+                Boxi.state.isPaused(name) -> Boxi.log.add(name, text, "Abriste el chat antes de que Boxi respondiera · no respondió")
+                a is Brain.Answer.Reply -> {
+                    val reply = Knowledge.withFooter(current, a.text)
+                    Boxi.echo.rememberSent(reply)
+                    lastBotAction[name] = System.currentTimeMillis()
+                    if (ReplySender.send(this, action, reply)) {
+                        Boxi.brain.confirm(a.turn)
+                        Boxi.state.clearSub(name)
+                        Boxi.state.setAi(name)
+                        Boxi.log.add(name, text, "🧠 Respondió el cerebro: ${a.text}")
+                    } else {
+                        Boxi.log.add(name, text, "No se pudo responder")
+                    }
+                }
+                a is Brain.Answer.Person -> {
+                    val r = MatchResult(ReplyKind.ANSWER, Matcher.human(current, current.isOpen()).reply, "🧠 ${a.reason}", handoff = true)
+                    deliver(name, r, text, action, n.contentIntent)
+                }
+                a is Brain.Answer.Failed -> {
+                    Boxi.log.add(name, text, "🧠 El cerebro no contestó (${a.reason}) · siguió el menú")
+                    follow(current, name, text, plan.fallback, n)
+                }
             }
         }
     }

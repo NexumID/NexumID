@@ -50,6 +50,15 @@ data class BotConfig(
     var agendaTitle: String = "Agendar visita técnica a domicilio",
     var agendaKeywords: String = "agendar, agenda, agendar hora, tomar hora, reservar hora, reservar una hora, visita a domicilio, tecnico a domicilio, asistencia a domicilio, visita tecnica",
 
+    // ── Cerebro (IA) ──
+    /** El cerebro contesta lo que el menú no entiende. */
+    var aiOn: Boolean = false,
+    /** Lo que Boxi debe saber además de las respuestas. */
+    var aiNotes: String = "",
+    /** Versión de prueba: solo se responde a [testContacts]. */
+    var testOnly: Boolean = true,
+    var testContacts: String = "",
+
     /** Campos de versiones anteriores (agenda, etc.) que esta versión guarda sin tocar. */
     var legacyJson: String = "{}",
 ) {
@@ -120,7 +129,9 @@ data class BotConfig(
 
     /** ¿Boxi debe ignorar este chat? (bloqueado, o contacto guardado si solo atiende números nuevos) */
     fun skips(name: String?): Boolean =
-        isBlocked(name) || (onlyUnsaved && !looksLikeNumber(name))
+        isBlocked(name) || (testOnly && !isTestContact(name)) || (!testOnly && onlyUnsaved && !looksLikeNumber(name))
+
+    fun isTestContact(name: String?): Boolean = Text.splitList(testContacts).any { sameContact(it, name) }
 
     fun block(name: String): Boolean {
         val n = name.trim()

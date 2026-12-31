@@ -75,6 +75,8 @@ class ChatStateStore(context: Context) {
 
     fun setHumanAck(name: String) = prefs.edit().putLong(HUMAN + name, now()).apply()
 
+    fun setAi(name: String) = prefs.edit().putLong(AI + name, now()).apply()
+
     /** Todo lo que el motor necesita saber de este cliente. */
     fun stateOf(name: String): ContactState {
         val s = sub(name)
@@ -84,6 +86,7 @@ class ChatStateStore(context: Context) {
             openSub = s?.first,
             subAskedAgain = s?.second ?: false,
             lastMenu = prefs.getLong(MENU + name, 0),
+            lastAi = prefs.getLong(AI + name, 0),
         )
     }
 
@@ -149,6 +152,7 @@ class ChatStateStore(context: Context) {
         const val SUB = "sub:"
         const val MENU = "menu:"
         const val HUMAN = "human:"
+        const val AI = "ai:"
         const val KNOWN = "known_contacts"
         const val WATCH_AT = "watch_at"
         const val WATCH_CHAT = "watch_chat"

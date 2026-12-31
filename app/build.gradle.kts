@@ -9,11 +9,11 @@ android {
 
     defaultConfig {
         // Distinto al Boxi Bot 4.x para poder instalar los dos y pasar la configuración.
-        applicationId = "cl.smartboxconnect.boxi"
+        applicationId = "cl.smartboxconnect.boxi.prueba"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 512
-        versionName = "5.1.2"
+        versionCode = 520
+        versionName = "5.2.0-prueba"
     }
 
     buildTypes {

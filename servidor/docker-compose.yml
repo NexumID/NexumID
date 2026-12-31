@@ -1,0 +1,20 @@
+# Cerebro de Boxi para clientes. Separado de BoxiHub, Immich y Nextcloud.
+name: boxi-atencion
+
+services:
+  atencion:
+    container_name: boxi_atencion
+    image: docker.io/library/python:3.13-alpine
+    restart: always
+    mem_limit: 200m
+    user: '1000:1000'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    command: ['python', '-u', '/app/atencion.py']
+    ports:
+      - '8092:8092'
+    env_file: .env
+    volumes:
+      - ./atencion.py:/app/atencion.py:ro
+      - ./datos:/datos
