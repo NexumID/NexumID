@@ -8,11 +8,12 @@ class M(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.send_response(200); self.end_headers()
-        self.wfile.write(json.dumps({'models': [{'name': 'qwen3:8b'}]}).encode())
+        self.wfile.write(json.dumps({'models': [{'name': 'qwen3:8b'}, {'name': 'dolphin3:latest'}]}).encode())
 
     def do_POST(self):
         q = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         assert q['messages'][0]['role'] == 'system' and q['think'] is False
+        assert q['model'].startswith('dolphin3') == ('asistente personal' in q['messages'][0]['content'])
         u = q['messages'][-1]['content']
         self.send_response(200); self.end_headers()
         for t in ('Hola, ', 'recibí: ', u, f" (memoria {len(q['messages']) - 2})"):

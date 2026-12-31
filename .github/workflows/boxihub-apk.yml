@@ -6,7 +6,7 @@ name: Compilar BoxiHub
 on:
   workflow_dispatch:
   push:
-    branches: ['boxihub', 'preparar-equipo', 'boxihub-tailscale']
+    branches: ['boxihub', 'preparar-equipo', 'boxihub-tailscale', 'boxihub-libre']
     paths: ['boxihub/**', '.github/workflows/boxihub-apk.yml']
 
 permissions:
@@ -181,7 +181,7 @@ jobs:
         with: { name: 'capturas-preparar-${{ matrix.api }}', path: capturas, if-no-files-found: ignore }
 
   notebook:
-    if: github.ref_name != 'boxihub-tailscale'
+    if: github.ref_name == 'boxihub'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -201,7 +201,7 @@ jobs:
 
   entregar:
     needs: [compilar, probar, preparar]
-    if: always() && needs.compilar.result == 'success' && needs.preparar.result == 'success' && (github.ref_name == 'boxihub' || (github.ref_name == 'boxihub-tailscale' && needs.probar.result == 'success'))
+    if: always() && needs.compilar.result == 'success' && needs.preparar.result == 'success' && (github.ref_name == 'boxihub' || (github.ref_name != 'boxihub' && needs.probar.result == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

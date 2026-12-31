@@ -304,11 +304,11 @@ public class Principal extends Activity {
             });
         }
 
-        @JavascriptInterface public void charla(String id, String texto) {
+        @JavascriptInterface public void charla(String id, String texto, String modo) {
             en(id, () -> {
                 HttpURLConnection c = Red.abrir("POST", datos.servicio(8090) + "/chat", sesion(), 260000);
                 try {
-                    Red.escribir(c, new JSONObject().put("texto", texto).toString());
+                    Red.escribir(c, new JSONObject().put("texto", texto).put("modo", modo).toString());
                     if (Red.codigo(c) != 200) { Red.Respuesta r = Red.leer(c, 1 << 16); responde(id, r.estado, r.texto()); return; }
                     boolean fin = false;
                     try (BufferedReader l = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) {

@@ -26,6 +26,11 @@ Usa solo los datos de abajo para hablar de apps, versiones, precios o clientes. 
 No puedes ejecutar acciones, publicar apps ni generar códigos: para eso están las tarjetas de BoxiHub.'''
 
 
+# Chat personal: otra conversación, otro modelo y sin los datos del negocio
+LIBRE = '''Eres el asistente personal de Gerardo. Respondes en español de Chile, claro, directo y completo, sobre cualquier tema: programación, tecnología, ideas, textos, estudio o conversación.
+Ve al grano, sin rodeos ni advertencias innecesarias. Si no estás seguro de algo, dilo en vez de inventarlo. El código va completo y listo para usar.'''
+
+
 def ajuste(clave, valor=None):
     with candado:
         if valor is not None:
@@ -33,7 +38,7 @@ def ajuste(clave, valor=None):
             db.commit()
             return valor
         f = db.execute('SELECT valor FROM ajustes WHERE clave=?', (clave,)).fetchone()
-    return f[0] if f else {'ollama': os.environ.get('OLLAMA', ''), 'modelo': os.environ.get('MODELO', 'qwen3:8b')}.get(clave, '')
+    return f[0] if f else {'ollama': os.environ.get('OLLAMA', ''), 'modelo': os.environ.get('MODELO', 'qwen3:8b'), 'libre': 'dolphin3'}.get(clave, '')
 
 
 def pedir(url, cabeceras=None, cuerpo=None, espera=10):
@@ -90,15 +95,19 @@ def sistema():
     return '\n\n'.join(p)
 
 
+def tiene(modelos, m):
+    return m in modelos or m + ':latest' in modelos
+
+
 def notebook():
-    url, modelo = ajuste('ollama'), ajuste('modelo')
-    r = {'direccion': url, 'modelo': modelo, 'encendido': False, 'listo': False, 'modelos': []}
+    url, modelo, libre = ajuste('ollama'), ajuste('modelo'), ajuste('libre')
+    r = {'direccion': url, 'modelo': modelo, 'encendido': False, 'listo': False, 'modelos': [], 'libre': libre, 'libreListo': False}
     if url:
         try:
             with pedir(url + '/api/tags', espera=4) as x:
                 r['modelos'] = [m['name'] for m in json.load(x).get('models', [])]
             r['encendido'] = True
-            r['listo'] = modelo in r['modelos'] or modelo + ':latest' in r['modelos']
+            r['listo'], r['libreListo'] = tiene(r['modelos'], modelo), tiene(r['modelos'], libre)
         except (OSError, ValueError, KeyError):
             pass
     return r
@@ -154,7 +163,8 @@ class Manejador(BaseHTTPRequestHandler):
         except ValueError:
             return self.responder(400, {'message': 'Mensaje inválido.'})
         f = {('GET', '/estado'): lambda: self.responder(200, estado()),
-             ('GET', '/historial'): self.historial, ('DELETE', '/historial'): self.olvidar,
+             ('GET', '/historial'): lambda: self.historial('gerardo'), ('DELETE', '/historial'): lambda: self.olvidar('gerardo'),
+             ('GET', '/libre'): lambda: self.historial('libre'), ('DELETE', '/libre'): lambda: self.olvidar('libre'), ('PUT', '/libre'): lambda: self.modelo_libre(q),
              ('GET', '/notas'): lambda: self.responder(200, {'notas': ajuste('notas')}),
              ('PUT', '/notas'): lambda: self.notas(q), ('PUT', '/notebook'): lambda: self.cambiar(q),
              ('POST', '/chat'): lambda: self.chat(q)}.get((self.command, self.path))
@@ -162,16 +172,23 @@ class Manejador(BaseHTTPRequestHandler):
 
     do_GET = do_POST = do_PUT = do_DELETE = atender
 
-    def historial(self):
+    def historial(self, hilo):
         with candado:
-            f = db.execute("SELECT rol,texto FROM mensajes WHERE hilo='gerardo' ORDER BY id DESC LIMIT 40").fetchall()
+            f = db.execute("SELECT rol,texto FROM mensajes WHERE hilo=? ORDER BY id DESC LIMIT 40", (hilo,)).fetchall()
         self.responder(200, [{'rol': a, 'texto': b} for a, b in reversed(f)])
 
-    def olvidar(self):
+    def olvidar(self, hilo):
         with candado:
-            db.execute("DELETE FROM mensajes WHERE hilo='gerardo'")
+            db.execute("DELETE FROM mensajes WHERE hilo=?", (hilo,))
             db.commit()
         self.responder(200, {'ok': True})
+
+    def modelo_libre(self, q):
+        m = str(q.get('modelo', '')).strip()
+        if not re.fullmatch(r'[A-Za-z0-9._:/-]{2,100}', m):
+            return self.responder(400, {'message': 'Nombre de modelo inválido.'})
+        ajuste('libre', m)
+        self.responder(200, notebook())
 
     def notas(self, q):
         t = str(q.get('notas', ''))
@@ -195,23 +212,28 @@ class Manejador(BaseHTTPRequestHandler):
         self.responder(200, notebook())
 
     def chat(self, q):
+        libre = q.get('modo') == 'libre'
+        hilo, modelo, largo = ('libre', ajuste('libre'), 12000) if libre else ('gerardo', ajuste('modelo'), 4000)
         texto = str(q.get('texto', '')).strip()
-        if not texto or len(texto) > 4000:
-            return self.responder(400, {'message': 'Escribe un mensaje de hasta 4000 letras.'})
+        if not texto or len(texto) > largo:
+            return self.responder(400, {'message': f'Escribe un mensaje de hasta {largo} letras.'})
         url = ajuste('ollama')
         if not url:
             return self.responder(503, {'message': 'Falta conectar el notebook. Ponlo en Ajustes.'})
         with candado:
-            previos = db.execute("SELECT rol,texto FROM mensajes WHERE hilo='gerardo' ORDER BY id DESC LIMIT ?", (TURNOS,)).fetchall()
-        msgs = [{'role': 'system', 'content': sistema()}] + [{'role': a, 'content': b} for a, b in reversed(previos)] + [{'role': 'user', 'content': texto}]
+            previos = db.execute("SELECT rol,texto FROM mensajes WHERE hilo=? ORDER BY id DESC LIMIT ?", (hilo, TURNOS)).fetchall()
+        msgs = [{'role': 'system', 'content': LIBRE if libre else sistema()}] + [{'role': a, 'content': b} for a, b in reversed(previos)] + [{'role': 'user', 'content': texto}]
+        # Un historial largo no cabe en la memoria del modelo: se quitan los mensajes más antiguos
+        while len(msgs) > 2 and sum(len(m['content']) for m in msgs) > 18000:
+            msgs.pop(1)
         if not turno.acquire(timeout=5):
             return self.responder(429, {'message': 'Todavía estoy respondiendo lo anterior.'})
         try:
             try:
-                r = pedir(url + '/api/chat', cuerpo={'model': ajuste('modelo'), 'messages': msgs, 'stream': True, 'think': False,
-                                                     'keep_alive': '30m', 'options': {'num_ctx': 8192, 'num_predict': 700}}, espera=240)
+                r = pedir(url + '/api/chat', cuerpo={'model': modelo, 'messages': msgs, 'stream': True, 'think': False,
+                                                     'keep_alive': '30m', 'options': {'num_ctx': 8192, 'num_predict': 2500 if libre else 700}}, espera=240)
             except urllib.error.HTTPError as e:
-                return self.responder(502, {'message': 'Al notebook le falta descargar el modelo ' + ajuste('modelo') if e.code == 404 else f'El notebook respondió con error {e.code}.'})
+                return self.responder(502, {'message': 'Al notebook le falta descargar el modelo ' + modelo if e.code == 404 else f'El notebook respondió con error {e.code}.'})
             except OSError:
                 return self.responder(503, {'message': 'El notebook no responde. Revisa que esté encendido.'})
             self.close_connection = True
@@ -242,8 +264,8 @@ class Manejador(BaseHTTPRequestHandler):
             total = total.strip()
             if completo and total:
                 with candado:
-                    db.executemany("INSERT INTO mensajes(hilo,rol,texto,fecha) VALUES('gerardo',?,?,?)", [('user', texto, time.time()), ('assistant', total, time.time())])
-                    db.execute("DELETE FROM mensajes WHERE hilo='gerardo' AND id NOT IN (SELECT id FROM mensajes WHERE hilo='gerardo' ORDER BY id DESC LIMIT 400)")
+                    db.executemany("INSERT INTO mensajes(hilo,rol,texto,fecha) VALUES(?,?,?,?)", [(hilo, 'user', texto, time.time()), (hilo, 'assistant', total, time.time())])
+                    db.execute("DELETE FROM mensajes WHERE hilo=? AND id NOT IN (SELECT id FROM mensajes WHERE hilo=? ORDER BY id DESC LIMIT 400)", (hilo, hilo))
                     db.commit()
                 self.linea({'fin': True})
             else:
