@@ -9,19 +9,24 @@ import cl.smartboxconnect.boxi.engine.model.Service
 object SbcContent {
 
     /** Súbelo cuando cambie el contenido: la app ofrece cargarlo de nuevo. */
-    const val VERSION = 2
+    const val VERSION = 3
+
+    private const val OLD_ACCESS_NOTE = "pago único, la instala usted con nuestros pasos"
+    private const val ACCESS_NOTE = "pago único, la instala usted con nuestros pasos; gratis si su equipo es de Smart Box Connect"
+
+    private const val FREE = "✅ *¿Ya es cliente y tiene un equipo comprado con nosotros?* El acceso a la tienda es *gratis, sin costo*."
 
     fun services() = mutableListOf(
         Service("TV Box", "modelo disponible se consulta por WhatsApp", "34990"),
         Service("Instalación de apps", "no incluye soporte posventa", "6000"),
-        Service("Solo acceso a la tienda", "pago único, la instala usted con nuestros pasos", "5000"),
+        Service("Solo acceso a la tienda", ACCESS_NOTE, "5000"),
         Service("Tienda de aplicaciones", "la instalamos y le enseñamos a usarla", "10000"),
         Service("Tienda + soporte remoto", "con ayuda técnica a distancia", "20000"),
         Service("Sistema completo SBC", "sistema optimizado, apps, tienda y soporte remoto", "30000"),
     )
 
     private const val PRICES = "Estos son nuestros precios:\n\n{precios}\n\n" +
-        "✅ Si su equipo lo compró con Smart Box Connect, la tienda es gratis.\n" +
+        FREE + "\n" +
         "🏠 La visita a domicilio se cobra aparte y el valor se acuerda según el sector.\n\n" +
         "¿No sabe cuál le conviene? Escriba *0* y le ayudamos."
 
@@ -31,9 +36,11 @@ object SbcContent {
         "*¿Tiene instalada nuestra tienda?*\n" +
         "• *Sí:* abra la tienda, busque la aplicación y presione Actualizar. Después ábrala de nuevo.\n" +
         "• *No, o no sabe:* escriba *INSTALAR TIENDA* y le mandamos los pasos.\n\n" +
+        FREE + "\n\n" +
         "Si actualizó y sigue igual, escriba *0* y le atiende un técnico."
 
-    const val INSTALL = "Le explico paso a paso 👇\n\n" +
+    const val INSTALL = FREE + "\nSi no, el acceso tiene un pago único: escriba *PRECIOS* para ver el valor.\n\n" +
+        "Le explico paso a paso cómo instalarla 👇\n\n" +
         "*Parte 1: instalar Downloader*\n_Es una aplicación gratuita que sirve para descargar nuestra tienda._\n" +
         "1. Encienda su TV Box y revise que tenga internet.\n" +
         "2. Abra la Play Store.\n" +
@@ -64,7 +71,7 @@ object SbcContent {
 
     const val NOTES = "TIENDA\n" +
         "Es como la Play Store, pero nuestra: ahí se encuentran nuestras aplicaciones y se actualizan.\n" +
-        "Es gratis si el equipo lo compró con Smart Box Connect. Si no, se paga. Antes de dar el precio, pregunta: ¿Su equipo lo compró con nosotros?\n" +
+        "REGLA: cada vez que hables de la tienda o de su precio, di que si ya es cliente y tiene un equipo comprado con nosotros, el acceso es gratis, sin costo. Si no, se paga. Antes de dar el precio, pregunta: ¿Su equipo lo compró con nosotros?\n" +
         "Si necesita instalarla, pídele que escriba *INSTALAR TIENDA*: recibirá los pasos completos.\n" +
         "7561199 es solo para descargar la tienda en Downloader. El código de acceso es otro, sirve para un solo equipo y lo entrega una persona.\n\n" +
         "QUÉ RECOMENDAR\n" +
@@ -99,6 +106,7 @@ object SbcContent {
             // La mensualidad que ya tenías escrita en tu respuesta de precios se conserva.
             if (iptv != null) c.services.add(Service("NexumID IPTV", "mensual", iptv.filter { it.isDigit() }))
         }
+        c.services.filter { it.note == OLD_ACCESS_NOTE }.forEach { it.note = ACCESS_NOTE }
         c.openAt = "9:00"; c.closeAt = "21:00"; c.saturdays = false; c.sundays = false
 
         if (prices != null) prices.reply = PRICES

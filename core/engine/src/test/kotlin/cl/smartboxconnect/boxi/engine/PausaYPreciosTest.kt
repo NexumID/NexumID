@@ -55,6 +55,13 @@ class PausaYPreciosTest {
             assertTrue(t, Matcher.match(cfg, t, true).reply.contains("7561199"))
     }
 
+    @Test fun siempreDiceQueParaClientesEsGratis() {
+        for (t in listOf("precio", "instalar tienda")) assertTrue(t, Matcher.match(cfg, t, true).reply.contains("gratis, sin costo"))
+        assertTrue(Matcher.match(cfg, "3", true, "1").reply.contains("gratis, sin costo"))
+        assertTrue(Knowledge.text(cfg).contains("gratis, sin costo"))
+        assertTrue(Matcher.match(cfg, "PRECIOS", true).reply.contains("\$5.000"))
+    }
+
     @Test fun downloaderNoCargaTieneSuSolucion() {
         for (t in listOf("no me carga el downloader", "DOWNLOADER NO CARGA", "se queda conectando", "el downloader se queda pegado"))
             assertTrue(t, Matcher.match(cfg, t, true).reply.contains("Actualice Downloader"))

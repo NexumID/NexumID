@@ -12,8 +12,8 @@ android {
         applicationId = "cl.smartboxconnect.boxi"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 531
-        versionName = "5.3.1"
+        versionCode = 532
+        versionName = "5.3.2"
     }
 
     // «normal» se instala encima de tu Boxi de siempre. «prueba» es una app aparte
