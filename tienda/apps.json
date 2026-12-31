@@ -1,6 +1,6 @@
 {
   "tienda": "Smart Box Connect",
-  "actualizado": "2026-12-30",
+  "actualizado": "2026-12-31",
   "apps": [
     {
       "id": "sbc-tienda",
@@ -514,6 +514,23 @@
       "tamano": "25.0 MB",
       "sha256": "64e5a0cc5464e420f359138b28bcfc30cdbf3094a7f7dee65bee487f28bad188",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/cine-sbc-tv.png?v=1798602642959"
+    },
+    {
+      "id": "telelatino-sbc",
+      "nombre": "telelatino SBC",
+      "version": "5.46.10",
+      "descripcion": "App modificada por Smartboxconnect",
+      "categoria": "Otras",
+      "plataforma": "tv",
+      "paquete": "cl.sbc.tlatino",
+      "destacada": true,
+      "actualizado": "2026-12-31",
+      "versionCode": 54610,
+      "archivo": "telelatino-SBC.apk",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/telelatino-SBC.apk?v=dbc68b9ca1ba",
+      "tamano": "34.1 MB",
+      "sha256": "dbc68b9ca1ba307047bfb402a73da3196ab95a09e05eca959bae69b2bf19ba5f",
+      "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/telelatino-sbc.png?v=1798724581582"
     }
   ],
   "soporte": {
