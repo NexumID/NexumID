@@ -9,7 +9,7 @@ import cl.smartboxconnect.boxi.engine.model.Service
 object SbcContent {
 
     /** Súbelo cuando cambie el contenido: la app ofrece cargarlo de nuevo. */
-    const val VERSION = 4
+    const val VERSION = 5
 
     private const val OLD_ACCESS_NOTE = "pago único, la instala usted con nuestros pasos"
     private const val ACCESS_NOTE = "pago único, la instala usted con nuestros pasos; gratis si su equipo es de Smart Box Connect"
@@ -72,9 +72,24 @@ object SbcContent {
         "*3. Si sigue igual*\n" +
         "Escriba *0* y le atiende un técnico."
 
-    const val NOTES = "TIENDA\n" +
+    private const val APPS = "Sí. Todas nuestras aplicaciones están en la tienda: ahí las ve, las instala y las actualiza usted mismo.\n\n" +
+        FREE + "\n\n" +
+        "Para instalarla escriba *INSTALAR TIENDA*. Si busca una aplicación en particular, díganos cuál y se lo confirma un técnico."
+
+    const val NOTES = "SI FALLA UNA APLICACIÓN (es lo que más preguntan)\n" +
+        "Vale para cualquier aplicación que nombre el cliente, aunque no la conozcas (Xuper, IPTV, películas, deportes): no funciona, no abre, no carga, se cae, se pega o pide actualizar.\n" +
+        "Todas nuestras aplicaciones están en la tienda, y casi siempre se arregla actualizándola ahí. Sigue este orden:\n" +
+        "1. Lo primero es preguntar: ¿Tiene instalada nuestra tienda en el equipo?\n" +
+        "2. Si la tiene: que la abra, busque esa aplicación, la actualice y la abra de nuevo.\n" +
+        "3. Si no la tiene o no sabe: que escriba *INSTALAR TIENDA*.\n" +
+        "4. Si ya la actualizó y sigue igual: lo ve una persona.\n" +
+        "En este caso no hables de Downloader ni de códigos.\n" +
+        "Ejemplo. Cliente: hola, xuper no me funciona hace 2 semanas. Respuesta: Lamento el inconveniente. Lo más probable es que Xuper necesite una actualización, y eso se hace desde nuestra tienda. ¿Tiene instalada nuestra tienda en el equipo?\n\n" +
+        "SI PREGUNTAN QUÉ APLICACIONES HAY O SI HAY OTRAS\n" +
+        "Sí hay más: todas están en la tienda, y ahí mismo se instalan y se actualizan. Si pregunta por una en particular que no aparece aquí, no digas que está ni que no está: lo confirma una persona.\n\n" +
+        "TIENDA\n" +
         "Es como la Play Store, pero nuestra: ahí se encuentran nuestras aplicaciones y se actualizan.\n" +
-        "REGLA: cada vez que hables de la tienda o de su precio, di que si ya es cliente y tiene un equipo comprado con nosotros, el acceso es gratis, sin costo. Si no, se paga. Antes de dar el precio, pregunta: ¿Su equipo lo compró con nosotros?\n" +
+        "REGLA: cuando hables del precio, del acceso o de cómo instalarla, di que si ya es cliente y tiene un equipo comprado con nosotros, el acceso es gratis, sin costo. Si no, se paga. Antes de dar el precio, pregunta: ¿Su equipo lo compró con nosotros?\n" +
         "Si necesita instalarla, pídele que escriba *INSTALAR TIENDA*: recibirá los pasos completos.\n" +
         "7561199 es solo para descargar la tienda en Downloader. El código de acceso es otro, sirve para un solo equipo y lo entrega una persona.\n\n" +
         "QUÉ RECOMENDAR\n" +
@@ -88,8 +103,6 @@ object SbcContent {
         "Los modelos van cambiando: el disponible lo confirma una persona. Los equipos comprados con nosotros tienen garantía con soporte de nuestras aplicaciones y nuestra tienda.\n\n" +
         "DOMICILIO\n" +
         "Se cobra aparte y el valor se acuerda según el sector: no des un monto. Zona habitual: de Rengo a San Francisco de Mostazal. Fuera de esa zona depende de la disponibilidad del técnico. Pregunta la comuna.\n\n" +
-        "SI FALLA UNA APLICACIÓN\n" +
-        "Casi siempre está desactualizada. Pregunta si tiene nuestra tienda. Si la tiene, que la abra, busque la aplicación y la actualice. Si actualizó y sigue fallando, lo ve una persona.\n\n" +
         "SI DOWNLOADER SE QUEDA CONECTANDO O NO CARGA\n" +
         "No hables de aplicaciones desconocidas: ese permiso es para instalar, no para descargar. Sigue este orden, un paso a la vez, y pregunta si funcionó. " +
         "Primero: ver en la Play Store si Downloader tiene una actualización pendiente y actualizarlo. " +
@@ -131,6 +144,10 @@ object SbcContent {
             c.options.add(BotOption("", "Downloader no carga",
                 "downloader no carga, downloader no me carga, no carga downloader, no carga el downloader, no me carga downloader, no me carga el downloader, " +
                     "downloader se queda, downloader queda conectando, se queda conectando, queda conectando, no descarga la tienda, no baja la tienda", STUCK))
+        }
+        if (c.options.none { Text.norm(it.title) == "que aplicaciones hay" }) {
+            c.options.add(BotOption("", "Qué aplicaciones hay",
+                "que aplicaciones tienen, que aplicaciones hay, que apps tienen, que apps hay, otras aplicaciones, otras apps, mas aplicaciones, mas apps", APPS))
         }
         c.aiNotes = NOTES
 

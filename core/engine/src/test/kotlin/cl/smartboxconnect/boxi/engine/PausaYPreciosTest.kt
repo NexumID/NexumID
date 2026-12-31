@@ -67,6 +67,20 @@ class PausaYPreciosTest {
         assertTrue(Knowledge.text(cfg).contains("viene con todo instalado"))
     }
 
+    @Test fun lePreguntanPorOtrasAplicaciones() {
+        for (t in listOf("hay otras aplicaciones?", "que apps tienen")) assertTrue(t, Matcher.match(cfg, t, true).reply.contains("están en la tienda"))
+    }
+
+    /** El cerebro recibe primero qué hacer si falla una app, y no los pasos largos que lo confundían. */
+    @Test fun elCerebroNoRecibeLosPasosLargos() {
+        val k = Knowledge.text(cfg)
+        assertTrue(k.indexOf("SI FALLA UNA APLICACIÓN") in 0..60)
+        assertFalse(k.contains("En el cuadro de texto escriba"))
+        assertTrue(k.contains("pídele que escriba *INSTALAR LA TIENDA*"))
+        java.io.File("build").mkdirs()
+        java.io.File("build/sabe.txt").writeText(k)
+    }
+
     @Test fun downloaderNoCargaTieneSuSolucion() {
         for (t in listOf("no me carga el downloader", "DOWNLOADER NO CARGA", "se queda conectando", "el downloader se queda pegado"))
             assertTrue(t, Matcher.match(cfg, t, true).reply.contains("Actualice Downloader"))
