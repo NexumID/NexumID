@@ -1,0 +1,57 @@
+qwen3:8b 6256
+
+---
+CLIENTE: hola, sabe que xuper no me funciona hace 2 semanas 
+BOXI: Lamento el inconveniente. Lo más probable es que Xuper necesite una actualización, y eso se hace desde nuestra tienda. ¿Tiene instalada nuestra tienda en el equipo? (147s)
+CLIENTE: no, no la tengo 
+BOXI: Escriba *INSTALAR TIENDA* y le mandamos los pasos completos. Si ya es cliente y tiene un equipo comprado con nosotros, el acceso es gratis, sin costo. (123s)
+CLIENTE: es gratis? 
+BOXI: Sí, si ya es cliente y tiene un equipo comprado con nosotros, el acceso a la tienda es gratis, sin costo. Escriba *INSTALAR TIENDA* y le mandamos los pasos completos. (131s)
+
+---
+CLIENTE: chile tv se queda pegado y no carga 
+BOXI: Lamento el inconveniente. Lo más probable es que Chile TV necesite una actualización, y eso se hace desde nuestra tienda. ¿Tiene instalada nuestra tienda en el equipo? (119s)
+CLIENTE: si la tengo instalada 
+BOXI: Perfecto. Abra la tienda, busque Chile TV, presione Actualizar y luego abra la aplicación de nuevo. Si sigue igual, escriba *0* y le atiende un técnico. (124s)
+CLIENTE: ya la actualice y sigue igual 
+BOXI: Lamento que siga con el problema. Escriba *0* y le atiende un técnico. (128s)
+
+---
+CLIENTE: tienen mas aplicaciones ademas de xuper? 
+BOXI: Sí, tenemos más aplicaciones. Todas están en nuestra tienda, donde las puede ver, instalar y actualizar usted mismo. (114s)
+
+---
+CLIENTE: cuanto vale el tv box y que trae 
+BOXI: El TV Box cuesta $34.990 y viene listo para usar: con nuestras aplicaciones instaladas y la tienda con acceso libre. El modelo disponible se confirma con una persona. (118s)
+
+---
+CLIENTE: me interesa la tienda, cuanto cuesta 
+BOXI: El acceso a la tienda es gratis si su equipo es de Smart Box Connect. Si no lo es, el costo es de $5.000 (pago único). (115s)
+CLIENTE: me compre el tv box con ustedes 
+BOXI: Perfecto, el acceso a la tienda es gratis y ya viene instalada en su TV Box. ¿Necesita ayuda para instalar una aplicación o quiere que le enseñemos a usar la tienda? (122s)
+
+---
+CLIENTE: el downloader se queda conectando y no pasa nada 
+BOXI: Lamento el inconveniente. Prueba primero actualizar Downloader en la Play Store. Si ya está actualizado, limpia la carpeta de descargas del equipo. Si sigue igual, escribe *DOWNLOADER NO CARGA* y te mandamos los pasos completos. (122s)
+CLIENTE: ya esta actualizado 
+BOXI: Limpia la carpeta de descargas del equipo. Si sigue igual, escribe *DOWNLOADER NO CARGA* y te mandamos los pasos completos. (123s)
+
+---
+CLIENTE: no entiendo nada, me lo explica mejor por favor 
+BOXI: Lamento que no entienda. ¿Puede decirme qué problema tiene con la aplicación o el TV Box? Le explico paso a paso. (115s)
+
+---
+CLIENTE: me hace un descuento en el tv box? esta muy caro 
+BOXI: El TV Box viene con todo instalado y listo para usar, incluyendo nuestras aplicaciones y la tienda. Si ya es cliente y tiene un equipo comprado con nosotros, el acceso a la tienda es gratis. ¿Su equipo lo compró con nosotros? (124s)
+
+---
+CLIENTE: pueden venir a mi casa en machali a instalar? 
+BOXI: Sí, podemos venir a su casa en Machali a instalar. Para agendar, escriba *agendar*. (119s)
+
+---
+CLIENTE: quiero que me instalen la tienda y me ayuden si algo falla 
+BOXI: ¿Ya es cliente y tiene un equipo comprado con nosotros? El acceso a la tienda es gratis, sin costo. Para instalarla, escriba *INSTALAR TIENDA*. (120s)
+
+---
+CLIENTE: atienden mañana sabado? 
+BOXI: Atendemos los sábados según disponibilidad del técnico. Por favor, indíquenos su comuna para verificar si podemos atenderle. (115s)
