@@ -1,0 +1,9 @@
+{
+  "enabled": true,
+  "packageName": "cl.sbc.tlatino",
+  "versionCode": 54610,
+  "versionName": "5.46.10",
+  "url": "https://github.com/NexumID/NexumID/releases/download/telelatino-5.46.10/Telelatino-SBC-AutoUpdate-cl.sbc.tlatino-LAB9.apk",
+  "sha256": "dbc68b9ca1ba307047bfb402a73da3196ab95a09e05eca959bae69b2bf19ba5f",
+  "notes": "Actualizador SBC habilitado. Fondo azul, BoxiLink ajustado y QR directo para donaciones PayPal."
+}
