@@ -1,0 +1,18 @@
+0 nube 100.64.0.1 clave 40
+21 Performing Streamed Install
+Success
+
+56 OK No conecta
+65 OK Autorizar este teléfono
+67 pagina True
+68 Node boxibot-sdk-gphone64-x86-64 registered
+
+77 OK Cerebro conectado y listo
+109 enviar [(925, 1881, 1058, 2014), (939, 2098, 1005, 2164)]
+112 OK el cerebro en
+115 actualizar Performing Streamed Install
+Success
+
+132 OK Código guardado
+135 OK Cerebro conectado y listo
+137 
