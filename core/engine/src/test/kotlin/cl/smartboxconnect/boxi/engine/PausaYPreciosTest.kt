@@ -101,7 +101,10 @@ class PausaYPreciosTest {
             assertTrue(steps, steps.contains("7561199") && !steps.contains("Soy *Boxi*") && !steps.contains("*menu*"))
             st = saved
             assertTrue(say("si la tengo").reply.contains("Presione Actualizar"))
+            val asked = st
             assertEquals(ReplyKind.HUMAN, say("no").kind)
+            st = asked
+            assertEquals(ReplyKind.HUMAN, say("ya la actualicé y sigue igual").kind)
         }
     }
 

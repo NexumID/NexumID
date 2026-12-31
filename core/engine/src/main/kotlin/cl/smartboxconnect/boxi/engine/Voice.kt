@@ -17,6 +17,7 @@ object Voice {
     private val STRUGGLING = Regex(".*\\b(no entiendo|no entendi|no se como|no me resulta|no me resulto|no puedo|no pude|sigue igual|sigue sin|tampoco|no funciono|me perdi|complicado|dificil|no me sale)\\b.*")
     private val NO = Regex("(no|nop|nope)( (no|la tengo|tengo|lo tengo|esta|se|tengo la tienda|la tengo instalada|tengo esa tienda|tengo ninguna tienda|sabria decirle))*|no se|creo que no|parece que no|(cual|que) tienda|que es eso|que es la tienda")
     private val YES = Regex("(si|sip|claro|correcto|obvio|ya)( (si|claro|la tengo|tengo|lo tengo|esta|esta instalada|la tengo instalada|tengo la tienda|por supuesto))*|la tengo|la tengo instalada|tengo la tienda")
+    private val ALREADY = Regex(".*\\b(actualice|actualizada|actualizado)\\b.*\\b(sigue|igual|no|nada|tampoco|misma|mismo)\\b.*")
     private val SEND_STEPS = Regex("escrib\\p{L}*.{0,14}instalar (la )?tienda", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 
     fun isFirst(s: ContactState, now: Long): Boolean = now - maxOf(s.lastAi, s.lastMenu, s.lastBot) > 6 * 3_600_000L
@@ -51,7 +52,9 @@ object Voice {
     fun followUp(cfg: BotConfig, msg: String, open: Boolean, s: ContactState, now: Long): MatchResult? = when {
         askedRecently(s, now, STORE) && msg.matches(NO) -> steps(cfg)
         askedRecently(s, now, STORE) && msg.matches(YES) -> MatchResult(ReplyKind.ANSWER, HAS_STORE, "Tiene la tienda: le explicó cómo actualizar")
-        askedRecently(s, now, WORKED) && msg.matches(NO) -> Matcher.human(cfg, open).copy(label = "Actualizó desde la tienda y sigue fallando")
+        // Ya la actualizó y no resultó: lo ve una persona, sin darle más vueltas.
+        (askedRecently(s, now, WORKED) && (msg.matches(NO) || msg.matches(STRUGGLING))) ||
+            ((askedRecently(s, now, STORE) || askedRecently(s, now, WORKED)) && msg.matches(ALREADY)) -> Matcher.human(cfg, open).copy(label = "Actualizó desde la tienda y sigue fallando")
         else -> null
     }
 
