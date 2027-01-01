@@ -489,10 +489,10 @@ public final class MainActivity extends Activity {
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
         words.setPadding(dp(14f), 0, dp(6f), 0);
-        caption.addView(words);
+        caption.addView(words, new LinearLayout.LayoutParams(WRAP, WRAP));
         TextView label = text("Soporte", small ? 15 : 21, Color.WHITE);
         label.setTypeface(null, Typeface.BOLD);
-        words.addView(label);
+        words.addView(label, new LinearLayout.LayoutParams(WRAP, WRAP));
         boxiLabel = label;
         TextView help = text("Con Boxi", small ? 10 : 14, muted);
         LinearLayout.LayoutParams helpParams = new LinearLayout.LayoutParams(WRAP, WRAP);
@@ -570,7 +570,8 @@ public final class MainActivity extends Activity {
             v.setBackground(focused ? background : null);
             image.setImageDrawable(focused ? selected : normal);
             v.setElevation(dp(focused ? 5f : 0f));
-            if (focused) lastFocus = key;
+            // Al encender, Android deja el foco aquí un instante: eso no cuenta como elegido por el cliente
+            if (focused && loaded) lastFocus = key;
         });
         image.setOnClickListener(v -> {
             v.requestFocus();

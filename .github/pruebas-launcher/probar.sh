@@ -24,8 +24,6 @@ k BACK; foto 02-inicio
 k HOME; foto 02b-aviso-importante; k BACK
 adb shell cmd package set-home-activity $A || true
 k HOME; sleep 3; k DPAD_RIGHT; foto 03-foco
-# El reflejo de espejo dura menos de un segundo: se pilla dentro del equipo
-for t in 0.05 0.2 0.35; do adb shell "input keyevent DPAD_LEFT; sleep 1; input keyevent DPAD_RIGHT; sleep $t; screencap -p /sdcard/r.png"; adb exec-out cat /sdcard/r.png > "$OUT/03-reflejo-$t.png"; done
 k DPAD_CENTER; foto 04-agregar; k DPAD_DOWN DPAD_CENTER; foto 05-agregada
 k HOME; k DPAD_RIGHT MENU; foto 06-menu-app; k HOME; foto 07-tecla-inicio
 adb shell svc data disable; adb shell su 0 svc wifi disable; foto 08-sin-internet 6; adb shell su 0 svc wifi enable; adb shell svc data enable
@@ -83,6 +81,9 @@ pone '{"tipo":"mensaje","archivo":"","accion":"","titulo":"Â¡Oferta de fin de aÃ
 echo "esto no es un video" > malo.mp4; adb push malo.mp4 /data/local/tmp/m.mp4 >/dev/null; adb shell "su 0 cp /data/local/tmp/m.mp4 /data/data/$P/files/espacio-malo.mp4; su 0 chown $U:$U /data/data/$P/files/espacio-malo.mp4; su 0 restorecon /data/data/$P/files/espacio-malo.mp4"
 pone '{"tipo":"video","archivo":"launcher/espacio/malo.mp4"}'; foto 63-video-malo 3
 pone '{"activo":false}'; foto 64-apagado 1; k DPAD_DOWN; espera "Apagado no deja hueco en el control" "$(foco)" 'Boxi'
+# El reflejo de espejo dura menos de un segundo: se pilla dentro del equipo
+for t in 0.05 0.2 0.35; do adb shell "input keyevent DPAD_LEFT; sleep 1; input keyevent DPAD_RIGHT; sleep $t; screencap -p /sdcard/r.png"; adb exec-out cat /sdcard/r.png > "$OUT/03-reflejo-$t.png"; done
+adb shell am force-stop $P; k HOME; sleep 5; espera "Al encender parte en la primera app" "$(foco)" "Chrome\|Tienda"
 # Fondos que elige el cliente
 elegido() { adb shell su 0 cat $V | tr -d '\r' | grep -o 'elegido">[^<]*' | sed 's/.*>//'; }
 k HOME DPAD_UP DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; sleep 1; k DPAD_CENTER; foto 80-fondos 5
