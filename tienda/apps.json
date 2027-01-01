@@ -1,6 +1,6 @@
 {
   "tienda": "Smart Box Connect",
-  "actualizado": "2026-12-31",
+  "actualizado": "2027-01-01",
   "apps": [
     {
       "id": "sbc-tienda",
@@ -23,20 +23,20 @@
     {
       "id": "launcher-smartboxconnect",
       "nombre": "Launcher SBC (solo clientes)",
-      "version": "1.2.0",
-      "versionCode": 220,
+      "version": "1.3.0",
+      "versionCode": 230,
       "descripcion": "SOLO PARA CLIENTES de Smart Box Connect: requiere una configuración especial que hacemos nosotros. Pídenos ayuda antes de instalarlo. Es la pantalla de inicio de tu TV Box, con tus apps ordenadas, avisos y soporte directo con Boxi.",
       "categoria": "Herramientas",
       "plataforma": "tv",
       "paquete": "com.smartboxconnect.launcher",
       "destacada": false,
       "archivo": "SBC-Launcher.apk",
-      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/SBC-Launcher.apk?v=c43d248e58fe",
-      "tamano": "3.2 MB",
-      "sha256": "c43d248e58fe9ee732dba411009d05a1789dc72eee8029a8cd75f05a5f4b7f08",
+      "url": "https://raw.githubusercontent.com/NexumID/NexumID/main/descargas/SBC-Launcher.apk?v=dd856f03aa69",
+      "tamano": "4.3 MB",
+      "sha256": "dd856f03aa69cb9f7326c9138b3bc6b1d1707383a43a797cc784b9cd1a4ceb9a",
       "icono": "https://raw.githubusercontent.com/NexumID/NexumID/main/tienda/iconos/launcher-smartboxconnect.png?v=9fdaa25e",
-      "actualizado": "2026-12-25",
-      "novedades": "Primera versión para clientes. Desde ahora se actualiza con su propio aviso."
+      "actualizado": "2027-01-01",
+      "novedades": "Diseño nuevo: menú arriba, tus apps en círculos de vidrio y Boxi renovado. En Ajustes, Fondo de pantalla, ahora eliges entre paisajes de Chile y más. Tus apps y tu orden quedan igual."
     },
     {
       "id": "xuper-sbc-premium-vpn",
