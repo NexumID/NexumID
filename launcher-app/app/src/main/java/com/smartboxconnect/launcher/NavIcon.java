@@ -20,6 +20,8 @@ public final class NavIcon extends Drawable {
     public static final int BLUETOOTH = 6;
     public static final int BOLT = 7;
     public static final int STORE = 8;
+    public static final int IMAGE = 9;
+    public static final int BACK = 10;
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int kind;
@@ -73,13 +75,23 @@ public final class NavIcon extends Drawable {
             c.drawLine(19f, 19f, 15f, 22f, p);
             c.drawLine(15f, 22f, 12f, 22f, p);
         } else if (kind == SETTINGS) {
-            c.drawCircle(12f, 12f, 6f, p);
-            c.drawCircle(12f, 12f, 2.5f, p);
+            // Engranaje: ocho dientes anchos y el hoyo del centro
+            Path path = new Path();
             for (int i = 0; i < 8; i++) {
                 double a = i * Math.PI / 4;
-                c.drawLine((float) Math.cos(a) * 7f + 12f, (float) Math.sin(a) * 7f + 12f,
-                        (float) Math.cos(a) * 10f + 12f, (float) Math.sin(a) * 10f + 12f, p);
+                for (double[] corner : new double[][]{{-0.27, 7.3}, {-0.17, 10}, {0.17, 10}, {0.27, 7.3}}) {
+                    float x = (float) (Math.cos(a + corner[0]) * corner[1]) + 12f;
+                    float y = (float) (Math.sin(a + corner[0]) * corner[1]) + 12f;
+                    if (i == 0 && corner[0] == -0.27) {
+                        path.moveTo(x, y);
+                    } else {
+                        path.lineTo(x, y);
+                    }
+                }
             }
+            path.close();
+            c.drawPath(path, p);
+            c.drawCircle(12f, 12f, 3.2f, p);
         } else if (kind == WIFI) {
             c.drawArc(2f, 2f, 22f, 22f, 225f, 90f, false, p);
             c.drawArc(5f, 7f, 19f, 21f, 225f, 90f, false, p);
@@ -105,6 +117,23 @@ public final class NavIcon extends Drawable {
             path.close();
             c.drawPath(path, p);
             c.drawArc(8f, 3f, 16f, 13f, 180f, 180f, false, p);
+        } else if (kind == IMAGE) {
+            c.drawRoundRect(3f, 4f, 21f, 20f, 2.5f, 2.5f, p);
+            c.drawCircle(8.5f, 9f, 1.6f, p);
+            Path path = new Path();
+            path.moveTo(3.5f, 17f);
+            path.lineTo(9f, 13f);
+            path.lineTo(12f, 15.5f);
+            path.lineTo(16f, 11f);
+            path.lineTo(20.5f, 15.5f);
+            c.drawPath(path, p);
+        } else if (kind == BACK) {
+            c.drawArc(4f, 4f, 20f, 20f, 200f, 300f, false, p);
+            Path path = new Path();
+            path.moveTo(4f, 4f);
+            path.lineTo(4f, 9.5f);
+            path.lineTo(9.5f, 9.5f);
+            c.drawPath(path, p);
         } else if (kind == BOLT) {
             Path path = new Path();
             path.moveTo(13f, 2f);

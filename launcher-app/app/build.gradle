@@ -11,8 +11,8 @@ android {
         minSdk 21
         targetSdk 34
         // -Pvc solo se usa en la prueba, para simular una versión siguiente
-        versionCode Integer.parseInt((project.findProperty('vc') ?: '220').toString())
-        versionName '1.2.0'
+        versionCode Integer.parseInt((project.findProperty('vc') ?: '230').toString())
+        versionName '1.3.0'
         // La prueba automática usa -PconfigBase para leer avisos de ejemplo, sin tocar los reales
         buildConfigField 'String', 'CONFIG_BASE', '"' + (project.findProperty('configBase') ?: 'https://raw.githubusercontent.com/NexumID/NexumID/main/') + '"'
     }

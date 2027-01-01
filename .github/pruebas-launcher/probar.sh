@@ -24,15 +24,17 @@ k BACK; foto 02-inicio
 k HOME; foto 02b-aviso-importante; k BACK
 adb shell cmd package set-home-activity $A || true
 k HOME; sleep 3; k DPAD_RIGHT; foto 03-foco
+# El reflejo de espejo dura menos de un segundo: se pilla dentro del equipo
+for t in 0.05 0.2 0.35; do adb shell "input keyevent DPAD_LEFT; sleep 1; input keyevent DPAD_RIGHT; sleep $t; screencap -p /sdcard/r.png"; adb exec-out cat /sdcard/r.png > "$OUT/03-reflejo-$t.png"; done
 k DPAD_CENTER; foto 04-agregar; k DPAD_DOWN DPAD_CENTER; foto 05-agregada
 k HOME; k DPAD_RIGHT MENU; foto 06-menu-app; k HOME; foto 07-tecla-inicio
 adb shell svc data disable; adb shell su 0 svc wifi disable; foto 08-sin-internet 6; adb shell su 0 svc wifi enable; adb shell svc data enable
-k DPAD_LEFT; foto 09-barra; k DPAD_CENTER; foto 10-todas
-k HOME DPAD_LEFT DPAD_DOWN DPAD_DOWN DPAD_CENTER; foto 11-ajustes; k DPAD_CENTER; foto 12-rendimiento
+k HOME DPAD_UP; foto 09-menu; k DPAD_RIGHT DPAD_CENTER; foto 10-todas 4; k DPAD_RIGHT DPAD_DOWN; foto 10b-todas-abajo
+k HOME DPAD_UP DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; foto 11-ajustes; k DPAD_DOWN DPAD_CENTER; foto 12-rendimiento
 k HOME DPAD_DOWN; foto 12b-aviso; k DPAD_CENTER; foto 12c-aviso-abierto; k HOME DPAD_DOWN DPAD_RIGHT; foto 13-boxi; k DPAD_CENTER; foto 14-soporte; k DPAD_CENTER; foto 15-soporte-directo 4
-k HOME; foto 16-vuelta; k DPAD_UP; foto 17-cabecera
+k HOME; foto 16-vuelta; k DPAD_UP DPAD_UP; foto 17-cabecera
 for x in com.android.chrome com.android.settings com.google.android.youtube; do adb shell monkey -p $x -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 3; done
-k HOME DPAD_UP DPAD_CENTER; foto 18-rayo 2
+k HOME DPAD_UP DPAD_UP DPAD_CENTER; foto 18-rayo 2
 echo "== cuadros"; adb shell dumpsys gfxinfo $P | grep -E "Total frames|Janky|percentile" | tr -d '\r' | tee "$OUT/cuadros.txt"
 echo "== memoria"; adb shell dumpsys meminfo $P | grep -E "TOTAL|Graphics|Native Heap|Java Heap" | tr -d '\r' | tee "$OUT/memoria.txt"
 echo "== procesador en reposo (Boxi quieto)"; k HOME; sleep 5
@@ -81,6 +83,16 @@ pone '{"tipo":"mensaje","archivo":"","accion":"","titulo":"¡Oferta de fin de a�
 echo "esto no es un video" > malo.mp4; adb push malo.mp4 /data/local/tmp/m.mp4 >/dev/null; adb shell "su 0 cp /data/local/tmp/m.mp4 /data/data/$P/files/espacio-malo.mp4; su 0 chown $U:$U /data/data/$P/files/espacio-malo.mp4; su 0 restorecon /data/data/$P/files/espacio-malo.mp4"
 pone '{"tipo":"video","archivo":"launcher/espacio/malo.mp4"}'; foto 63-video-malo 3
 pone '{"activo":false}'; foto 64-apagado 1; k DPAD_DOWN; espera "Apagado no deja hueco en el control" "$(foco)" 'Boxi'
+# Fondos que elige el cliente
+elegido() { adb shell su 0 cat $V | tr -d '\r' | grep -o 'elegido">[^<]*' | sed 's/.*>//'; }
+k HOME DPAD_UP DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; sleep 1; k DPAD_CENTER; foto 80-fondos 5
+k DPAD_RIGHT DPAD_CENTER; sleep 3; espera "Elige Planeta" "$(elegido)" '^planeta$'; foto 81-planeta
+k DPAD_UP; espera "Arriba están las categorías" "$(foco)" 'content-desc\|^$'; k DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; foto 82-categoria-del-panel 6
+k DPAD_DOWN DPAD_CENTER; sleep 7; espera "Baja y pone uno del panel" "$(elegido)" '^archivo:elegido-prueba-[ab].jpg$'; foto 83-del-panel
+k DPAD_DOWN; foto 84-botones; k HOME; foto 85-inicio-con-su-fondo 3
+adb shell am force-stop $P; k HOME; sleep 4; foto 86-sigue-al-reabrir
+k HOME DPAD_UP DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; sleep 1; k DPAD_CENTER; sleep 3; k DPAD_DOWN DPAD_DOWN DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; sleep 2; espera "Restaurar vuelve al automático" "x$(elegido)" '^x$'; foto 87-restaurado
+espera "y borra el que se había bajado" "$(adb shell su 0 ls /data/data/$P/files | grep -c '^elegido' | tr -d '\r')" '^0$'
 # Fondos: se cambia la fecha del equipo
 k HOME; adb shell settings put global auto_time 0
 for f in 1210:navidad 1231:anio-nuevo 0120:verano 0212:san-valentin 0510:normal 0918:fiestas-patrias 1030:halloween; do

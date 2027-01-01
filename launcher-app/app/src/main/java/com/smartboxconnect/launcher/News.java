@@ -50,7 +50,7 @@ final class News {
         float ratio;
     }
 
-    private static final String BASE = BuildConfig.CONFIG_BASE;
+    static final String BASE = BuildConfig.CONFIG_BASE;
     private static final String SOURCE = BuildConfig.VERSION_CODE + " " + BASE;
     private static final long EVERY = 30 * 60 * 1000L;
     private static final List<String> SEASONS = java.util.Arrays.asList("navidad", "anio-nuevo", "verano",
@@ -59,7 +59,7 @@ final class News {
     private News() {
     }
 
-    private static SharedPreferences prefs(Context c) {
+    static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("avisos", Context.MODE_PRIVATE);
     }
 
@@ -155,7 +155,7 @@ final class News {
                 || url.startsWith("https://github.com/NexumID/NexumID/releases/download/") ? url : null;
     }
 
-    private static String cut(String value, int max) {
+    static String cut(String value, int max) {
         value = value.trim();
         return value.length() > max ? value.substring(0, max) : value;
     }
@@ -181,8 +181,27 @@ final class News {
         prefs(c).edit().putBoolean("fondos", value).apply();
     }
 
-    /** Devuelve "" (el de siempre), una temporada o "propio:archivo.jpg". */
+    /** Fondo que eligió el cliente, o "" si usa el automático. */
+    static String chosen(Context c) {
+        return prefs(c).getString("elegido", "");
+    }
+
+    static void choose(Context c, String key) {
+        prefs(c).edit().putString("elegido", key).apply();
+        File[] files = c.getFilesDir().listFiles();
+        for (File old : files == null ? new File[0] : files) {
+            if (old.getName().startsWith("elegido-") && !("archivo:" + old.getName()).equals(key)) old.delete();
+        }
+    }
+
+    /** Devuelve "" (el original), uno incluido, "archivo:nombre" o "propio:archivo.jpg". Lo que eligió el cliente manda. */
     static String background(Context c) {
+        String chosen = chosen(c);
+        if (chosen.startsWith("archivo:")) {
+            if (new File(c.getFilesDir(), chosen.substring(8)).exists()) return chosen;
+        } else if (Gallery.included(chosen)) {
+            return chosen;
+        }
         if (!seasonal(c)) return "";
         String today = today();
         JSONObject f = config(c).optJSONObject("fondo");
@@ -355,7 +374,7 @@ final class News {
         }
     }
 
-    private static byte[] get(Context c, String url, int max) throws IOException {
+    static byte[] get(Context c, String url, int max) throws IOException {
         HttpURLConnection http = (HttpURLConnection) new URL(url).openConnection();
         Roots.apply(c, http);
         http.setConnectTimeout(10000);

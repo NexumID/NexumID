@@ -88,6 +88,8 @@ public final class MainActivity extends Activity {
         /** Banner de Android TV; null si la app no trae. */
         Drawable banner;
         boolean bannerRead;
+        /** Icono como esfera de vidrio, para el inicio. */
+        Bitmap orb;
         /** Venía con el equipo: no se puede desinstalar. */
         boolean system;
     }
@@ -140,15 +142,17 @@ public final class MainActivity extends Activity {
     private String lastFocus = "";
     private int builtWidth;
     private int builtHeight;
-    private int cardWidth;
-    private int cardHeight;
+    /** Diámetro de los círculos y ancho que ocupa cada uno, en dp. */
+    private int orbSize;
+    private int orbCell;
     private boolean resumed;
     private boolean supportOpen;
     private LinearLayout tabs;
     private LinearLayout tiles;
     private HorizontalScrollView appScroll;
-    /** Espacio entre el borde de la tarjeta y el banner, en dp. */
-    private static final int BANNER_INSET = 5;
+    private static final int PICK_IMAGE = 41;
+    /** Pantalla de fondos abierta, o null. */
+    private Runnable wallpaperScreen;
     private static final String HINT = "ⓞ  Mantén OK para mover o quitar";
     private TextView hint;
     /** App que se está moviendo con las flechas, o null. */
@@ -366,12 +370,12 @@ public final class MainActivity extends Activity {
         builtWidth = screenW;
         builtHeight = screenH;
         boolean small = screenH < 430;
-        int rail = Math.max(54, Math.min(78, (int) (screenW * 0.075f)));
-        int header = (int) (screenH * 0.17f);
-        int titleH = (int) (screenH * 0.1f);
-        cardWidth = Math.max(76, (screenW - rail - 32 - 8) / 4);
-        // Forma 16:9, la de los banners de Android TV
-        cardHeight = Math.max(64, Math.min((int) (screenH * 0.25f), cardWidth * 9 / 16));
+        int side = Math.max(16, (int) (screenW * 0.035f));
+        int header = (int) (screenH * 0.14f);
+        int menuH = Math.max(34, (int) (screenH * 0.088f));
+        orbSize = Math.max(64, (int) (screenH * 0.235f));
+        // Siempre asoma parte del siguiente, para que se note que la fila sigue
+        orbCell = Math.max(orbSize + 14, (int) ((screenW - side * 2) / 5.4f));
 
         FrameLayout root = new FrameLayout(this);
         wallpaper = new ImageView(this);
@@ -385,33 +389,18 @@ public final class MainActivity extends Activity {
         page.setOrientation(LinearLayout.HORIZONTAL);
         root.addView(page, new FrameLayout.LayoutParams(MATCH, MATCH));
 
-        // Barra lateral
-        LinearLayout side = new LinearLayout(this);
-        side.setOrientation(LinearLayout.VERTICAL);
-        side.setBackgroundColor(Color.argb(150, 7, 16, 30));
-        page.addView(side, new LinearLayout.LayoutParams(dp(rail), MATCH));
-        side.addView(new View(this), new LinearLayout.LayoutParams(MATCH, dp(header)));
-        tabs = new LinearLayout(this);
-        tabs.setOrientation(LinearLayout.VERTICAL);
-        side.addView(tabs, new LinearLayout.LayoutParams(MATCH, dp((int) (screenH * 0.66f))));
-        addTab("Inicio", NavIcon.HOME, () -> {
-            if (firstTile != null) firstTile.requestFocus();
-        });
-        addTab("Aplicaciones", NavIcon.APPS, () -> allApps());
-        addTab("Tienda", NavIcon.STORE, () -> openStore());
-        addTab("Ajustes", NavIcon.SETTINGS, () -> settings());
-        addTab("Soporte", NavIcon.SUPPORT, () -> support());
-
         // Contenido
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(16f), dp(8f), dp(16f), dp(8f));
+        content.setPadding(dp(side), dp(8f), dp(side), dp(8f));
+        content.setClipChildren(false);
+        content.setClipToPadding(false);
         page.addView(content, new LinearLayout.LayoutParams(0, MATCH, 1f));
 
         // Cabecera: marca, accesos directos y reloj
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        content.addView(top, new LinearLayout.LayoutParams(MATCH, dp(header - 8)));
+        content.addView(top, new LinearLayout.LayoutParams(MATCH, dp(header)));
         ImageView brand = image("metallic_banner", dp(320f));
         brand.setContentDescription("Smartboxconnect · Conectamos tu mundo");
         brand.setScaleType(ImageView.ScaleType.FIT_START);
@@ -444,17 +433,30 @@ public final class MainActivity extends Activity {
         time.addView(offline, offlineParams);
         top.addView(time);
 
+        // Menú
+        tabs = new LinearLayout(this);
+        tabs.setOrientation(LinearLayout.HORIZONTAL);
+        tabs.setBackground(MenuPill.bar(getResources().getDisplayMetrics().density));
+        LinearLayout.LayoutParams menuParams = new LinearLayout.LayoutParams(
+                dp(Math.min(screenW - side * 2, (int) (screenW * 0.78f))), dp(menuH));
+        menuParams.topMargin = dp(screenH * 0.012f);
+        content.addView(tabs, menuParams);
+        addTab("Inicio", NavIcon.HOME, () -> {
+            if (firstTile != null) firstTile.requestFocus();
+        }, small);
+        addTab("Apps", NavIcon.APPS, () -> allApps(), small);
+        addTab("Tienda", NavIcon.STORE, () -> openStore(), small);
+        addTab("Ajustes", NavIcon.SETTINGS, () -> settings(), small);
+
         // Mi inicio: fila de aplicaciones
-        TextView title = text("Mi inicio", small ? 25 : 32, Color.WHITE);
-        title.setGravity(Gravity.CENTER_VERTICAL);
-        title.setTypeface(null, Typeface.BOLD);
-        content.addView(title, new LinearLayout.LayoutParams(MATCH, dp(titleH)));
         appScroll = new HorizontalScrollView(this);
         appScroll.setHorizontalScrollBarEnabled(false);
         appScroll.setClipToPadding(false);
         appScroll.setClipChildren(false);
-        appScroll.setPadding(0, dp(3f), 0, dp(5f));
-        content.addView(appScroll, new LinearLayout.LayoutParams(MATCH, dp(cardHeight + 8)));
+        int name = small ? 20 : 26;
+        appScroll.setPadding(0, dp(screenH * 0.02f), 0, 0);
+        content.addView(appScroll, new LinearLayout.LayoutParams(MATCH,
+                dp(screenH * 0.02f + orbSize * (1 + 2 * OrbView.MARGIN) + name + 6)));
         tiles = new LinearLayout(this);
         tiles.setOrientation(LinearLayout.HORIZONTAL);
         tiles.setClipChildren(false);
@@ -467,7 +469,7 @@ public final class MainActivity extends Activity {
         // Abajo: avisos a la izquierda y Boxi a la derecha
         FrameLayout bottom = new FrameLayout(this);
         content.addView(bottom, new LinearLayout.LayoutParams(MATCH, 0, 1f));
-        buildNews(bottom, small, Math.min(460, (int) ((screenW - rail - 32) * 0.52f)));
+        buildNews(bottom, small, Math.min(460, (int) ((screenW - side * 2) * 0.5f)));
         LinearLayout button = new LinearLayout(this);
         button.setOrientation(LinearLayout.HORIZONTAL);
         button.setGravity(Gravity.BOTTOM | Gravity.RIGHT);
@@ -478,18 +480,25 @@ public final class MainActivity extends Activity {
         ownFocus(button);
         button.setContentDescription("Boxi · Soporte técnico. Pulsa OK para abrir soporte");
         LinearLayout caption = new LinearLayout(this);
-        caption.setOrientation(LinearLayout.VERTICAL);
-        caption.setPadding(dp(8f), dp(8f), dp(8f), dp(12f));
-        caption.setBackgroundColor(Color.argb(170, 5, 15, 30));
-        TextView label = text("Soporte técnico", small ? 12 : 16, Color.WHITE);
+        caption.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams captionParams = new LinearLayout.LayoutParams(WRAP, WRAP);
+        captionParams.bottomMargin = dp(screenH * 0.035f);
+        View line = new View(this);
+        line.setBackgroundColor(Color.argb(200, 220, 235, 245));
+        caption.addView(line, new LinearLayout.LayoutParams(dp(1.5f), dp(small ? 32f : 46f)));
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.setPadding(dp(14f), 0, dp(6f), 0);
+        caption.addView(words);
+        TextView label = text("Soporte", small ? 15 : 21, Color.WHITE);
         label.setTypeface(null, Typeface.BOLD);
-        caption.addView(label);
+        words.addView(label);
         boxiLabel = label;
-        TextView help = text("Pulsa OK para hablar con Boxi", small ? 8 : 10, muted);
+        TextView help = text("Con Boxi", small ? 10 : 14, muted);
         LinearLayout.LayoutParams helpParams = new LinearLayout.LayoutParams(WRAP, WRAP);
-        helpParams.topMargin = dp(5f);
-        caption.addView(help, helpParams);
-        button.addView(caption, new LinearLayout.LayoutParams(WRAP, WRAP));
+        helpParams.topMargin = dp(4f);
+        words.addView(help, helpParams);
+        button.addView(caption, captionParams);
         int boxiH = (int) (screenH * 0.34f);
         boxi = new BoxiView(this);
         boxi.setDeskPortrait(true);
@@ -514,9 +523,8 @@ public final class MainActivity extends Activity {
         boxiButton = button;
     }
 
-    private void addTab(String label, int icon, Runnable action) {
+    private void addTab(String label, int icon, Runnable action, boolean small) {
         LinearLayout tab = new LinearLayout(this);
-        tab.setOrientation(LinearLayout.VERTICAL);
         tab.setGravity(Gravity.CENTER);
         tab.setId(View.generateViewId());
         tab.setFocusable(true);
@@ -524,31 +532,28 @@ public final class MainActivity extends Activity {
         tab.setClickable(true);
         ownFocus(tab);
         boolean home = icon == NavIcon.HOME;
-        float density = getResources().getDisplayMetrics().density;
-        Drawable normal = new RailSurface(home, false, density);
-        Drawable selected = new RailSurface(home, true, density);
-        Drawable iconNormal = new NavIcon(icon, home ? cyan : muted);
-        Drawable iconSelected = new NavIcon(icon, cyan);
+        Drawable normal = home ? MenuPill.current() : null;
+        Drawable selected = MenuPill.focused(getResources().getDisplayMetrics().density);
         tab.setBackground(normal);
         ImageView image = new ImageView(this);
-        image.setImageDrawable(iconNormal);
-        tab.addView(image, new LinearLayout.LayoutParams(dp(24f), dp(24f)));
-        TextView text = text(label, 9, Color.WHITE);
-        text.setGravity(Gravity.CENTER);
+        image.setImageDrawable(new NavIcon(icon, Color.WHITE));
+        int size = small ? 15 : 21;
+        tab.addView(image, new LinearLayout.LayoutParams(dp(size), dp(size)));
+        TextView text = text(label, small ? 11 : 16, Color.WHITE);
         text.setMaxLines(1);
-        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(MATCH, WRAP);
-        textParams.topMargin = dp(7f);
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(WRAP, WRAP);
+        textParams.leftMargin = dp(small ? 7f : 11f);
         tab.addView(text, textParams);
         tab.setContentDescription(label);
         tab.setOnFocusChangeListener((v, focused) -> {
             v.setBackground(focused ? selected : normal);
-            image.setImageDrawable(focused ? iconSelected : iconNormal);
+            text.setTypeface(null, focused ? Typeface.BOLD : Typeface.NORMAL);
         });
         tab.setOnClickListener(v -> {
             v.requestFocus();
             action.run();
         });
-        tabs.addView(tab, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+        tabs.addView(tab, new LinearLayout.LayoutParams(0, MATCH, 1f));
     }
 
     private void addHeaderShortcut(LinearLayout parent, String label, int icon, String key, Runnable action) {
@@ -596,11 +601,11 @@ public final class MainActivity extends Activity {
         for (String pkg : home) {
             App app = find(pkg);
             if (app == null) continue;
-            View tile = tile(app.label, app.icon, banner(app), () -> open(app), () -> manage(app), app.pkg);
+            View tile = tile(app.label, orb(app), () -> open(app), () -> manage(app), app.pkg);
             if (firstTile == null) firstTile = tile;
             if (app.pkg.equals(lastFocus)) target = tile;
         }
-        View add = tile("Agregar aplicación", null, null, () -> addApps(), null, FOCUS_ADD);
+        View add = tile("Agregar", null, () -> addApps(), null, FOCUS_ADD);
         if (firstTile == null) firstTile = add;
         if (lastFocus.equals(FOCUS_ADD)) target = add;
         if (lastFocus.equals(FOCUS_SUPPORT)) target = boxiButton;
@@ -618,7 +623,7 @@ public final class MainActivity extends Activity {
     /** Flechas del control: arriba van los accesos, abajo Boxi, a la izquierda la barra. */
     private void connectFocus() {
         int first = firstTile.getId();
-        int top = headerShortcuts.get("@turbo").getId();
+        int top = tabs.getChildAt(0).getId();
         boolean card = newsCard.getVisibility() == View.VISIBLE;
         boolean media = spot.showing() && spot.isFocusable();
         int below = media ? spot.getId() : card ? newsCard.getId() : View.NO_ID;
@@ -632,8 +637,13 @@ public final class MainActivity extends Activity {
         newsCard.setNextFocusUpId(media ? spot.getId() : first);
         newsCard.setNextFocusRightId(boxiButton.getId());
         boxiButton.setNextFocusLeftId(card ? newsCard.getId() : below);
-        for (int i = 0; i < tabs.getChildCount(); i++) tabs.getChildAt(i).setNextFocusRightId(first);
-        for (View shortcut : headerShortcuts.values()) shortcut.setNextFocusDownId(first);
+        int turbo = headerShortcuts.get("@turbo").getId();
+        for (int i = 0; i < tabs.getChildCount(); i++) {
+            tabs.getChildAt(i).setNextFocusDownId(first);
+            tabs.getChildAt(i).setNextFocusUpId(turbo);
+        }
+        int last = tabs.getChildAt(tabs.getChildCount() - 1).getId();
+        for (View shortcut : headerShortcuts.values()) shortcut.setNextFocusDownId(last);
         boxiButton.setNextFocusUpId(first);
     }
 
@@ -648,53 +658,39 @@ public final class MainActivity extends Activity {
         setBoxiSelected(boxiButton.hasFocus());
     }
 
-    private LinearLayout tile(String label, Drawable icon, Drawable banner, Runnable open, Runnable hold, String key) {
+    private LinearLayout tile(String label, Bitmap ball, Runnable open, Runnable hold, String key) {
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setGravity(Gravity.CENTER);
-        tile.setPadding(dp(7f), dp(7f), dp(7f), dp(10f));
+        tile.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         tile.setId(View.generateViewId());
         tile.setFocusable(true);
         tile.setFocusableInTouchMode(true);
         tile.setClickable(true);
+        tile.setClipChildren(false);
         ownFocus(tile);
-        float density = getResources().getDisplayMetrics().density;
-        Drawable normal = new LaunchCard(cyan, density, false);
-        Drawable selected = new LaunchCard(cyan, density, true);
-        tile.setBackground(normal);
+        boolean add = ball == null;
+        OrbView orb = new OrbView(this, add ? Orb.make(null, dp(orbSize)) : ball, add);
+        int box = dp(orbSize * (1 + 2 * OrbView.MARGIN));
+        tile.addView(orb, new LinearLayout.LayoutParams(box, box));
+        boolean small = builtHeight < 430;
+        TextView name = text(label, small ? 11 : 15, Color.rgb(222, 231, 240));
+        name.setGravity(Gravity.CENTER);
+        name.setMaxLines(1);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        name.setShadowLayer(dp(3f), 0, dp(1f), Color.argb(200, 0, 0, 0));
+        LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(MATCH, WRAP);
+        nameParams.topMargin = dp(2f);
+        nameParams.leftMargin = nameParams.rightMargin = dp(4f);
+        tile.addView(name, nameParams);
         tile.setOnFocusChangeListener((v, focused) -> {
-            v.setBackground(focused ? selected : normal);
+            orb.setLit(focused);
+            name.setTextColor(focused ? Color.WHITE : Color.rgb(222, 231, 240));
             // Solo transforma: lo mueve la aceleración de video, sin redibujar la pantalla
-            float scale = focused ? 1.04f : 1f;
-            v.animate().scaleX(scale).scaleY(scale).setDuration(110).start();
+            float scale = focused ? 1.07f : 1f;
+            orb.animate().scaleX(scale).scaleY(scale).setDuration(140).start();
             if (focused) lastFocus = key;
             if (!focused && key.equals(moving)) stopMoving();
         });
-        int size = iconSize();
-        if (banner != null) {
-            // El banner ya trae el nombre: ocupa toda la tarjeta y deja libre el borde del foco
-            tile.setPadding(dp(BANNER_INSET), dp(BANNER_INSET), dp(BANNER_INSET), dp(BANNER_INSET));
-            ImageView image = new ImageView(this);
-            image.setImageDrawable(banner);
-            image.setScaleType(ImageView.ScaleType.FIT_XY);
-            tile.addView(image, new LinearLayout.LayoutParams(MATCH, MATCH));
-        } else if (icon != null) {
-            ImageView image = new ImageView(this);
-            image.setImageDrawable(icon);
-            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            tile.addView(image, new LinearLayout.LayoutParams(dp(size), dp(size)));
-        } else {
-            TextView plus = text("+", Math.min(54, size), Color.WHITE);
-            plus.setGravity(Gravity.CENTER);
-            tile.addView(plus, new LinearLayout.LayoutParams(dp(size), dp(size)));
-        }
-        TextView name = text(label, cardHeight < 130 ? 12 : 16, Color.WHITE);
-        name.setGravity(Gravity.CENTER);
-        name.setMaxLines(2);
-        name.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(MATCH, WRAP);
-        nameParams.topMargin = dp(9f);
-        if (banner == null) tile.addView(name, nameParams);
         tile.setContentDescription(label);
         tile.setOnClickListener(v -> {
             v.requestFocus();
@@ -717,8 +713,7 @@ public final class MainActivity extends Activity {
                 return true;
             });
         }
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(cardWidth), dp(cardHeight));
-        params.rightMargin = dp(2f);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(orbCell), MATCH);
         tiles.addView(tile, params);
         return tile;
     }
@@ -728,7 +723,7 @@ public final class MainActivity extends Activity {
     /** Busca las apps que se pueden abrir, primero las de TV y luego las de celular. */
     private void loadApps() {
         int id = ++loadId;
-        int iconPx = dp(Math.max(38, iconSize()));
+        int iconPx = dp(48f);
         worker.execute(() -> {
             ArrayList<App> found = readApps(iconPx);
             handler.post(() -> {
@@ -777,7 +772,7 @@ public final class MainActivity extends Activity {
                 int flags = info.activityInfo.applicationInfo.flags;
                 app.system = (flags & ApplicationInfo.FLAG_SYSTEM) != 0;
                 app.info = info;
-                if (home.contains(app.pkg)) banner(app);
+                if (home.contains(app.pkg)) orb(app);
                 app.icon = Pictures.icon(getResources(), info.loadIcon(pm), iconPx);
                 app.intent = new Intent(Intent.ACTION_MAIN)
                         .setComponent(new ComponentName(app.pkg, info.activityInfo.name))
@@ -792,6 +787,35 @@ public final class MainActivity extends Activity {
     }
 
     /** Se prepara una sola vez, y solo para las apps que están en el inicio. */
+    private synchronized Bitmap orb(App app) {
+        if (app.orb != null) return app.orb;
+        int size = dp(orbSize);
+        try {
+            app.orb = Orb.make(bigIcon(app), size);
+        } catch (RuntimeException e) {
+            // Icono dañado: queda el que ya se pudo leer
+            app.orb = Orb.make(app.icon, size);
+        }
+        return app.orb;
+    }
+
+    /** El icono en su mejor calidad: el círculo es bastante más grande que un icono normal. */
+    private Drawable bigIcon(App app) {
+        PackageManager pm = getPackageManager();
+        try {
+            int id = app.info.getIconResource();
+            if (id != 0) {
+                Drawable big = pm.getResourcesForApplication(app.info.activityInfo.applicationInfo)
+                        .getDrawableForDensity(id, 640);
+                if (big != null) return big;
+            }
+        } catch (PackageManager.NameNotFoundException | RuntimeException ignored) {
+            // Queda el icono normal
+        }
+        return app.info.loadIcon(pm);
+    }
+
+    /** Banner de Android TV, para la pantalla de aplicaciones. Fuera del hilo principal. */
     private synchronized Drawable banner(App app) {
         if (app.bannerRead) return app.banner;
         app.bannerRead = true;
@@ -800,8 +824,8 @@ public final class MainActivity extends Activity {
             Drawable source = app.info.activityInfo.loadBanner(pm);
             if (source == null) source = app.info.activityInfo.applicationInfo.loadBanner(pm);
             if (source != null && source.getIntrinsicWidth() > source.getIntrinsicHeight()) {
-                app.banner = Pictures.banner(getResources(), source, dp(cardWidth - 2 * BANNER_INSET),
-                        dp(cardHeight - 2 * BANNER_INSET), dp(9f));
+                app.banner = Pictures.banner(getResources(), source, dp(bannerWidth()),
+                        dp(bannerWidth() * 9 / 16f), dp(9f));
             }
         } catch (RuntimeException ignored) {
             // Banner dañado: queda con icono y nombre
@@ -835,6 +859,59 @@ public final class MainActivity extends Activity {
                 .putString("home_order", new JSONArray(home).toString()).apply();
     }
 
+    private int bannerWidth() {
+        return (int) ((builtWidth - 88) / (builtWidth >= 700 ? 5f : 4f)) - 18;
+    }
+
+    /** Ventana a pantalla completa con el fondo actual detrás. */
+    private AlertDialog fullScreen(View body, ImageView back) {
+        FrameLayout root = new FrameLayout(this);
+        back.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        back.setImageBitmap(wallpaperBitmap());
+        back.setColorFilter(Color.argb(150, 4, 10, 20));
+        root.addView(back, new FrameLayout.LayoutParams(MATCH, MATCH));
+        root.addView(body, new FrameLayout.LayoutParams(MATCH, MATCH));
+        AlertDialog dialog = new Window(this).create();
+        dialog.show();
+        android.view.Window window = dialog.getWindow();
+        // setContentView después de mostrar: así la ventana no trae los márgenes de un aviso
+        dialog.setContentView(root);
+        window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.rgb(9, 16, 31)));
+        window.getDecorView().setPadding(0, 0, 0, 0);
+        window.setLayout(MATCH, MATCH);
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+                | android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN
+                | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
+        window.getDecorView().setSystemUiVisibility(FULL_SCREEN);
+        return dialog;
+    }
+
+    /** Solo la imagen: si se compartiera el dibujo completo, oscurecer uno oscurecería el otro. */
+    private Bitmap wallpaperBitmap() {
+        Drawable d = wallpaper.getDrawable();
+        return d instanceof android.graphics.drawable.BitmapDrawable
+                ? ((android.graphics.drawable.BitmapDrawable) d).getBitmap() : null;
+    }
+
+    private LinearLayout screen(String title, int icon) {
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(32f), dp(18f), dp(32f), dp(12f));
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView image = new ImageView(this);
+        image.setImageDrawable(new NavIcon(icon, Color.WHITE));
+        boolean small = builtHeight < 430;
+        head.addView(image, new LinearLayout.LayoutParams(dp(small ? 20f : 28f), dp(small ? 20f : 28f)));
+        TextView text = text(title, small ? 18 : 26, Color.WHITE);
+        text.setTypeface(null, Typeface.BOLD);
+        text.setPadding(dp(14f), 0, 0, 0);
+        head.addView(text);
+        body.addView(head, new LinearLayout.LayoutParams(MATCH, dp(small ? 30f : 42f)));
+        return body;
+    }
+
     private void allApps() {
         if (apps.isEmpty()) {
             new Window(this).setTitle("Aplicaciones instaladas")
@@ -843,10 +920,23 @@ public final class MainActivity extends Activity {
             return;
         }
         final ArrayList<App> catalog = new ArrayList<>(apps);
-        GridView grid = appGrid(catalog);
-        FrameLayout box = gridBox(grid);
-        AlertDialog dialog = new Window(this).setTitle("Aplicaciones instaladas")
-                .setView(box).setNegativeButton("Cerrar", null).create();
+        boolean[] closed = new boolean[1];
+        ExecutorService reader = Executors.newSingleThreadExecutor();
+        GridView grid = bannerGrid(catalog, reader, closed);
+        LinearLayout body = screen("Aplicaciones", NavIcon.APPS);
+        TextView note = text("Mantén OK sobre una app para agregarla al inicio o administrarla", builtHeight < 430 ? 9 : 12, muted);
+        body.addView(note, new LinearLayout.LayoutParams(MATCH, WRAP));
+        body.addView(grid, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+        AlertDialog dialog = fullScreen(body, new ImageView(this));
+        dialog.setOnDismissListener(d -> {
+            closed[0] = true;
+            reader.shutdownNow();
+            // Los banners solo se usan aquí: se suelta la memoria
+            for (App app : catalog) {
+                app.banner = null;
+                app.bannerRead = false;
+            }
+        });
         grid.setOnItemClickListener((parent, v, position, id) -> {
             App app = catalog.get(position);
             dialog.dismiss();
@@ -874,11 +964,88 @@ public final class MainActivity extends Activity {
             }
             return true;
         });
-        dialog.setOnShowListener(d -> {
-            grid.requestFocus();
-            grid.setSelection(0);
+        grid.requestFocus();
+        grid.setSelection(0);
+    }
+
+    /** Todas las apps con su banner de Android TV; las que no traen usan icono y nombre. */
+    private GridView bannerGrid(ArrayList<App> catalog, ExecutorService reader, boolean[] closed) {
+        int width = bannerWidth();
+        GridView grid = new GridView(this);
+        grid.setNumColumns(builtWidth >= 700 ? 5 : 4);
+        grid.setVerticalSpacing(dp(4f));
+        grid.setHorizontalSpacing(dp(4f));
+        grid.setPadding(dp(8f), dp(10f), dp(8f), dp(14f));
+        grid.setClipToPadding(false);
+        grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+        grid.setSelector(new LaunchCard(cyan, getResources().getDisplayMetrics().density, true));
+        grid.setAdapter(new BaseAdapter() {
+            @Override
+            public int getCount() {
+                return catalog.size();
+            }
+
+            @Override
+            public Object getItem(int position) {
+                return catalog.get(position);
+            }
+
+            @Override
+            public long getItemId(int position) {
+                return position;
+            }
+
+            @Override
+            public View getView(int position, View recycled, ViewGroup parent) {
+                App app = catalog.get(position);
+                FrameLayout cell = (FrameLayout) recycled;
+                if (cell == null) {
+                    cell = new FrameLayout(MainActivity.this);
+                    cell.setPadding(dp(7f), dp(7f), dp(7f), dp(7f));
+                    cell.setLayoutParams(new AbsListView.LayoutParams(MATCH, dp(width * 9 / 16f + 14)));
+                    LinearLayout plain = new LinearLayout(MainActivity.this);
+                    plain.setOrientation(LinearLayout.VERTICAL);
+                    plain.setGravity(Gravity.CENTER);
+                    plain.setBackground(surface(false));
+                    ImageView icon = new ImageView(MainActivity.this);
+                    icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    float size = Math.min(48f, width * 9 / 16f * 0.5f);
+                    plain.addView(icon, new LinearLayout.LayoutParams(dp(size), dp(size)));
+                    TextView name = text("", builtHeight < 430 ? 9 : 12, Color.WHITE);
+                    name.setGravity(Gravity.CENTER);
+                    name.setMaxLines(1);
+                    name.setEllipsize(TextUtils.TruncateAt.END);
+                    name.setPadding(dp(6f), dp(6f), dp(6f), 0);
+                    plain.addView(name, new LinearLayout.LayoutParams(MATCH, WRAP));
+                    cell.addView(plain, new FrameLayout.LayoutParams(MATCH, MATCH));
+                    ImageView banner = new ImageView(MainActivity.this);
+                    banner.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    cell.addView(banner, new FrameLayout.LayoutParams(MATCH, MATCH));
+                }
+                LinearLayout plain = (LinearLayout) cell.getChildAt(0);
+                ((ImageView) plain.getChildAt(0)).setImageDrawable(app.icon);
+                ((TextView) plain.getChildAt(1)).setText(app.label);
+                ImageView banner = (ImageView) cell.getChildAt(1);
+                cell.setTag(app.pkg);
+                cell.setContentDescription(app.label);
+                banner.setImageDrawable(app.banner);
+                plain.setVisibility(app.banner == null ? View.VISIBLE : View.INVISIBLE);
+                if (!app.bannerRead && !closed[0]) {
+                    FrameLayout target = cell;
+                    reader.execute(() -> {
+                        Drawable ready = banner(app);
+                        if (ready == null) return;
+                        handler.post(() -> {
+                            if (closed[0] || !app.pkg.equals(target.getTag())) return;
+                            banner.setImageDrawable(ready);
+                            plain.setVisibility(View.INVISIBLE);
+                        });
+                    });
+                }
+                return cell;
+            }
         });
-        dialog.show();
+        return grid;
     }
 
     private void addApps() {
@@ -1087,19 +1254,23 @@ public final class MainActivity extends Activity {
 
     private void settings() {
         new Window(this).setTitle("Ajustes")
-                .setItems(new String[]{"Rendimiento", "Ajustes del equipo", "Pantalla", "Elegir pantalla de inicio",
+                .setItems(new String[]{"Fondo de pantalla", "Rendimiento", "Ajustes del equipo", "Pantalla", "Elegir pantalla de inicio",
                         "Fondos por temporada: " + (News.seasonal(this) ? "activados" : "apagados"),
                         "Acerca del launcher"}, (d, which) -> {
                     if (which == 0) {
-                        performance();
+                        wallpapers();
                     } else if (which == 1) {
-                        safeStart(new Intent(Settings.ACTION_SETTINGS));
+                        performance();
                     } else if (which == 2) {
-                        safeStart(new Intent(Settings.ACTION_DISPLAY_SETTINGS));
+                        safeStart(new Intent(Settings.ACTION_SETTINGS));
                     } else if (which == 3) {
-                        safeStart(new Intent(Settings.ACTION_HOME_SETTINGS));
+                        safeStart(new Intent(Settings.ACTION_DISPLAY_SETTINGS));
                     } else if (which == 4) {
+                        safeStart(new Intent(Settings.ACTION_HOME_SETTINGS));
+                    } else if (which == 5) {
                         News.setSeasonal(this, !News.seasonal(this));
+                        // Si el cliente tenía uno elegido, las temporadas no se verían: vuelve al automático
+                        if (News.seasonal(this)) News.choose(this, "");
                         applyWallpaper();
                     } else {
                         new Window(this).setTitle("Smartboxconnect " + BuildConfig.VERSION_NAME)
@@ -1110,6 +1281,291 @@ public final class MainActivity extends Activity {
                     }
                 })
                 .setNegativeButton("Cerrar", null).show();
+    }
+
+    // ---------------------------------------------------------------- fondos
+
+    /** El cliente elige su fondo: los incluidos y los que se suben por categoría desde BoxiHub. */
+    private void wallpapers() {
+        boolean small = builtHeight < 430;
+        float density = getResources().getDisplayMetrics().density;
+        boolean[] closed = new boolean[1];
+        ExecutorService reader = Executors.newFixedThreadPool(2);
+        HashMap<String, Bitmap> thumbs = new HashMap<>();
+        ArrayList<Gallery.Category> categories = new ArrayList<>(Gallery.categories(this));
+        ArrayList<Gallery.Item> shown = new ArrayList<>(categories.get(0).items);
+        int[] current = new int[1];
+
+        LinearLayout body = screen("Fondo de pantalla", NavIcon.IMAGE);
+        HorizontalScrollView chipScroll = new HorizontalScrollView(this);
+        chipScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = new LinearLayout(this);
+        chipScroll.addView(chips);
+        LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(MATCH, dp(small ? 30f : 40f));
+        chipParams.topMargin = dp(8f);
+        body.addView(chipScroll, chipParams);
+
+        int columns = builtWidth >= 700 ? 4 : 3;
+        int width = (builtWidth - 80) / columns - 16;
+        GridView grid = new GridView(this);
+        grid.setId(View.generateViewId());
+        grid.setNumColumns(columns);
+        grid.setVerticalSpacing(dp(2f));
+        grid.setHorizontalSpacing(dp(4f));
+        grid.setPadding(dp(2f), dp(8f), dp(2f), dp(8f));
+        grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+        grid.setSelector(new LaunchCard(cyan, density, true));
+        BaseAdapter adapter = new BaseAdapter() {
+            @Override
+            public int getCount() {
+                return shown.size();
+            }
+
+            @Override
+            public Object getItem(int position) {
+                return shown.get(position);
+            }
+
+            @Override
+            public long getItemId(int position) {
+                return position;
+            }
+
+            @Override
+            public View getView(int position, View recycled, ViewGroup parent) {
+                Gallery.Item item = shown.get(position);
+                LinearLayout cell = (LinearLayout) recycled;
+                if (cell == null) {
+                    cell = new LinearLayout(MainActivity.this);
+                    cell.setOrientation(LinearLayout.VERTICAL);
+                    cell.setPadding(dp(8f), dp(8f), dp(8f), dp(8f));
+                    cell.setLayoutParams(new AbsListView.LayoutParams(MATCH, WRAP));
+                    ImageView image = new ImageView(MainActivity.this);
+                    image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    image.setBackgroundColor(Color.rgb(18, 28, 44));
+                    image.setClipToOutline(true);
+                    image.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                        @Override
+                        public void getOutline(View view, android.graphics.Outline outline) {
+                            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(8f));
+                        }
+                    });
+                    cell.addView(image, new LinearLayout.LayoutParams(MATCH, dp(width * 9 / 16f)));
+                    TextView name = text("", small ? 10 : 13, Color.WHITE);
+                    name.setGravity(Gravity.CENTER);
+                    name.setMaxLines(1);
+                    name.setEllipsize(TextUtils.TruncateAt.END);
+                    LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(MATCH, WRAP);
+                    params.topMargin = dp(6f);
+                    cell.addView(name, params);
+                }
+                boolean inUse = item.saved().equals(News.chosen(MainActivity.this));
+                TextView name = (TextView) cell.getChildAt(1);
+                name.setText((inUse ? "✓  " : "") + (item.name.isEmpty() ? "Fondo " + (position + 1) : item.name));
+                name.setTextColor(inUse ? cyan : Color.WHITE);
+                cell.setContentDescription(name.getText());
+                ImageView image = (ImageView) cell.getChildAt(0);
+                String key = item.saved();
+                image.setTag(key);
+                image.setImageBitmap(thumbs.get(key));
+                if (!thumbs.containsKey(key) && !closed[0]) {
+                    thumbs.put(key, null);
+                    reader.execute(() -> {
+                        Bitmap ready = Gallery.thumb(getApplicationContext(), item, dp(width));
+                        handler.post(() -> {
+                            if (closed[0]) return;
+                            if (ready == null) {
+                                thumbs.remove(key); // sin internet: se reintenta al volver a pasar
+                                return;
+                            }
+                            thumbs.put(key, ready);
+                            notifyDataSetChanged();
+                        });
+                    });
+                }
+                return cell;
+            }
+        };
+        grid.setAdapter(adapter);
+        body.addView(grid, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setGravity(Gravity.CENTER);
+        body.addView(actions, new LinearLayout.LayoutParams(MATCH, dp(small ? 36f : 50f)));
+        TextView note = text("Los avisos se mantienen. «Restaurar original» vuelve al fondo automático.", small ? 9 : 12, muted);
+        note.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(MATCH, WRAP);
+        noteParams.topMargin = dp(6f);
+        body.addView(note, noteParams);
+
+        ImageView back = new ImageView(this);
+        AlertDialog dialog = fullScreen(body, back);
+        Runnable refresh = () -> {
+            if (closed[0]) return;
+            back.setImageBitmap(wallpaperBitmap());
+            adapter.notifyDataSetChanged();
+        };
+        wallpaperScreen = refresh;
+        dialog.setOnDismissListener(d -> {
+            closed[0] = true;
+            wallpaperScreen = null;
+            reader.shutdownNow();
+        });
+
+        Runnable[] drawChips = new Runnable[1];
+        drawChips[0] = () -> {
+            chips.removeAllViews();
+            for (int i = 0; i < categories.size(); i++) {
+                int index = i;
+                TextView chip = pill(categories.get(i).name, 0, small);
+                Drawable normal = i == current[0] ? MenuPill.current() : MenuPill.bar(density);
+                Drawable selected = MenuPill.focused(density);
+                chip.setBackground(normal);
+                chip.setNextFocusDownId(grid.getId());
+                chip.setOnFocusChangeListener((v, focused) -> v.setBackground(focused ? selected
+                        : index == current[0] ? MenuPill.current() : MenuPill.bar(density)));
+                chip.setOnClickListener(v -> {
+                    int before = current[0];
+                    current[0] = index;
+                    shown.clear();
+                    shown.addAll(categories.get(index).items);
+                    adapter.notifyDataSetChanged();
+                    grid.setSelection(0);
+                    View old = chips.getChildAt(before);
+                    if (old != null && old != v) old.setBackground(MenuPill.bar(density));
+                });
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(WRAP, MATCH);
+                params.rightMargin = dp(8f);
+                chips.addView(chip, params);
+            }
+        };
+        drawChips[0].run();
+
+        grid.setOnItemClickListener((parent, v, position, id) -> {
+            if (position >= shown.size()) return;
+            Gallery.Item item = shown.get(position);
+            if (item.key == null) toast("Preparando el fondo…");
+            reader.execute(() -> {
+                boolean good = true;
+                try {
+                    Gallery.fetch(getApplicationContext(), item);
+                } catch (java.io.IOException e) {
+                    good = false;
+                }
+                boolean ready = good;
+                handler.post(() -> {
+                    if (isDestroyed()) return;
+                    if (ready) {
+                        News.choose(this, item.saved());
+                        applyWallpaper();
+                        refresh.run();
+                    } else {
+                        toast("No se pudo bajar ese fondo. Revisa tu internet y prueba de nuevo.");
+                    }
+                });
+            });
+        });
+
+        Intent pick = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+        ResolveInfo picker = getPackageManager().resolveActivity(pick, 0);
+        // Algunos Android TV traen una app falsa que solo dice "no disponible"
+        if (picker != null && picker.activityInfo != null && !picker.activityInfo.packageName.contains("stub")) {
+            action(actions, "Elegir imagen", NavIcon.IMAGE, small, () -> {
+                try {
+                    startActivityForResult(pick, PICK_IMAGE);
+                } catch (ActivityNotFoundException | SecurityException e) {
+                    toast("Este equipo no tiene una app para elegir imágenes.");
+                }
+            });
+        }
+        action(actions, "Restaurar original", NavIcon.BACK, small, () -> {
+            News.choose(this, "");
+            applyWallpaper();
+            refresh.run();
+            toast("Listo: vuelve el fondo automático.");
+        });
+
+        grid.requestFocus();
+        grid.setSelection(0);
+        reader.execute(() -> {
+            if (!Gallery.refresh(getApplicationContext())) return;
+            handler.post(() -> {
+                if (closed[0]) return;
+                String open = categories.get(current[0]).name;
+                boolean onChips = chips.hasFocus();
+                categories.clear();
+                categories.addAll(Gallery.categories(this));
+                current[0] = 0;
+                for (int i = 0; i < categories.size(); i++) {
+                    if (categories.get(i).name.equals(open)) current[0] = i;
+                }
+                shown.clear();
+                shown.addAll(categories.get(current[0]).items);
+                adapter.notifyDataSetChanged();
+                drawChips[0].run();
+                if (onChips) chips.getChildAt(current[0]).requestFocus();
+            });
+        });
+    }
+
+    private TextView pill(String label, int icon, boolean small) {
+        TextView view = text(label, small ? 11 : 15, Color.WHITE);
+        view.setGravity(Gravity.CENTER);
+        view.setPadding(dp(18f), 0, dp(18f), 0);
+        view.setId(View.generateViewId());
+        view.setFocusable(true);
+        view.setFocusableInTouchMode(true);
+        view.setClickable(true);
+        ownFocus(view);
+        if (icon != 0) {
+            Drawable image = new NavIcon(icon, Color.WHITE);
+            int size = dp(small ? 14f : 20f);
+            image.setBounds(0, 0, size, size);
+            view.setCompoundDrawables(image, null, null, null);
+            view.setCompoundDrawablePadding(dp(10f));
+        }
+        return view;
+    }
+
+    private void action(LinearLayout parent, String label, int icon, boolean small, Runnable run) {
+        float density = getResources().getDisplayMetrics().density;
+        TextView view = pill(label, icon, small);
+        Drawable normal = MenuPill.bar(density);
+        Drawable selected = MenuPill.focused(density);
+        view.setBackground(normal);
+        view.setOnFocusChangeListener((v, focused) -> v.setBackground(focused ? selected : normal));
+        view.setOnClickListener(v -> run.run());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(WRAP, MATCH);
+        params.leftMargin = params.rightMargin = dp(8f);
+        parent.addView(view, params);
+    }
+
+    /** Vuelve con la imagen que el cliente eligió de su equipo. */
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_IMAGE || result != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        Context context = getApplicationContext();
+        worker.execute(() -> {
+            String key = null;
+            try {
+                key = Gallery.own(context, uri);
+            } catch (java.io.IOException | RuntimeException e) {
+                android.util.Log.w("SBC", "Imagen propia: " + e);
+            }
+            String ready = key;
+            handler.post(() -> {
+                if (isDestroyed()) return;
+                if (ready == null) {
+                    toast("No se pudo usar esa imagen. Prueba con otra.");
+                    return;
+                }
+                News.choose(this, ready);
+                applyWallpaper();
+                toast("Listo: tu imagen ya es el fondo.");
+            });
+        });
     }
 
     private void openConnectionSettings(String action) {
@@ -1571,7 +2027,9 @@ public final class MainActivity extends Activity {
         worker.execute(() -> {
             Bitmap image = readWallpaper(key, width);
             handler.post(() -> {
-                if (key.equals(wallpaperKey) && !isDestroyed()) wallpaper.setImageBitmap(image);
+                if (!key.equals(wallpaperKey) || isDestroyed()) return;
+                wallpaper.setImageBitmap(image);
+                if (wallpaperScreen != null) wallpaperScreen.run();
             });
         });
     }
@@ -1580,8 +2038,10 @@ public final class MainActivity extends Activity {
         Bitmap image = null;
         if (key.startsWith("propio:")) {
             image = Pictures.decodeFile(News.ownFile(this, key.substring(7)).getPath(), width);
-        } else if (!key.isEmpty()) {
-            image = resourceWallpaper("fondo_" + key.replace('-', '_'), width);
+        } else if (key.startsWith("archivo:")) {
+            image = Pictures.decodeFile(new java.io.File(getFilesDir(), key.substring(8)).getPath(), width);
+        } else {
+            image = resourceWallpaper(Gallery.resource(key), width);
         }
         return image != null ? image : resourceWallpaper("premium_wallpaper", width);
     }
@@ -1629,10 +2089,6 @@ public final class MainActivity extends Activity {
         view.setTextColor(color);
         view.setIncludeFontPadding(false);
         return view;
-    }
-
-    private int iconSize() {
-        return Math.max(24, Math.min(cardWidth - 24, (int) (cardHeight * 0.52f)));
     }
 
     private int dp(float value) {
