@@ -1,5 +1,6 @@
 package cl.smartboxconnect.boxi.engine.model
 
+import cl.smartboxconnect.boxi.engine.Formal
 import cl.smartboxconnect.boxi.engine.Text
 import java.util.Calendar
 
@@ -113,7 +114,7 @@ data class BotConfig(
         if (!open) append("\n\n").append(closedNote())
         append("\n\nResponda con el número de lo que necesita:")
         appendList(options, withAgenda = true)
-        val out = fill(outro).trim()
+        val out = Formal.of(fill(outro).trim())
         if (out.isNotEmpty()) append("\n\n").append(out)
     }
 
@@ -130,16 +131,15 @@ data class BotConfig(
     fun subList(option: BotOption): String = buildString { appendList(option.subs) }
 
     private fun StringBuilder.appendList(list: List<BotOption>, withAgenda: Boolean = false) {
+        val rows = mutableListOf<Pair<String, String>>()
         for (o in list) {
             val c = o.code.trim()
-            if (!Text.isDigits(c)) continue
-            val t = o.title.trim().ifEmpty { "Opción $c" }
-            append("\n*").append(c).append("* · ").append(t)
+            if (Text.isDigits(c)) rows += c to o.title.trim().ifEmpty { "Opción $c" }
         }
         val ac = agendaCode.trim()
-        if (withAgenda && agendaOn && Text.isDigits(ac)) {
-            append("\n*").append(ac).append("* · ").append(agendaTitle.trim().ifEmpty { "Agendar visita" })
-        }
+        if (withAgenda && agendaOn && Text.isDigits(ac)) rows += ac to agendaTitle.trim().ifEmpty { "Agendar visita" }
+        // Siempre de menor a mayor, aunque las respuestas se hayan creado en otro orden.
+        for ((c, t) in rows.sortedBy { it.first.toIntOrNull() ?: Int.MAX_VALUE }) append("\n*").append(c).append("* · ").append(t)
         val hc = humanCode()
         if (hc.isNotEmpty()) append("\n*").append(hc).append("* · Hablar con una persona")
     }

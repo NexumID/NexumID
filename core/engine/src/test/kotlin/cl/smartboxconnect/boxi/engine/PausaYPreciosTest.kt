@@ -135,6 +135,13 @@ class PausaYPreciosTest {
         assertTrue(h, h.contains("asistente virtual") && h.contains("fuera de horario"))
     }
 
+    @Test fun elMenuVaEnOrdenYDeUsted() {
+        val c = cfg.deepCopy().also { it.outro = "Si necesitas más información, escribe *0* y espera: una persona te responderá." }
+        val m = c.menu()
+        assertEquals(listOf("1", "2", "3", "4", "5", "0"), Regex("\n\\*(\\d+)\\* ·").findAll(m).map { it.groupValues[1] }.toList())
+        assertTrue(m, m.endsWith("Si necesita más información, escriba *0* y espere: una persona le responderá."))
+    }
+
     @Test fun ofreceLosPlanesYNoLosPasos() {
         val c = cfg.deepCopy().also { it.aiOn = true }
         for (t in listOf("quiero que me instalen la tienda y me ayuden si algo falla", "me la pueden instalar ustedes por favor?")) {

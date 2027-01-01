@@ -134,7 +134,7 @@ object Matcher {
         if (o.hasSubs) cfg.submenu(o) else answer(cfg, o, "").reply
 
     fun human(cfg: BotConfig, open: Boolean): MatchResult {
-        var text = cfg.fill(cfg.humanReply).trim()
+        var text = Formal.of(cfg.fill(cfg.humanReply).trim())
         if (!open) {
             text += "\n\n🌙 En este momento estamos fuera de horario (${cfg.hoursText()}). Le responderemos apenas podamos."
         }
