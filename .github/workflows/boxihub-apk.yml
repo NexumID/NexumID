@@ -6,7 +6,7 @@ name: Compilar BoxiHub
 on:
   workflow_dispatch:
   push:
-    branches: ['boxihub', 'preparar-equipo', 'boxihub-tailscale', 'boxihub-libre']
+    branches: ['boxihub', 'preparar-equipo', 'boxihub-tailscale', 'boxihub-libre', 'boxihub-fondos']
     paths: ['boxihub/**', '.github/workflows/boxihub-apk.yml']
 
 permissions:
