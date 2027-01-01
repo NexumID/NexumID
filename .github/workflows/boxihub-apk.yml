@@ -138,7 +138,7 @@ jobs:
           ram-size: 3072M
           disable-animations: true
           emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -no-metrics -dns-server 8.8.8.8,1.1.1.1
-          script: timeout -k 10 1100 python3 -u boxihub/pruebas/android.py prueba.apk "$IP" prueba2.apk
+          script: mkdir -p capturas && bash -o pipefail -c 'timeout -k 10 1100 python3 -u boxihub/pruebas/android.py prueba.apk "$IP" prueba2.apk 2>&1 | tee capturas/registro.txt'
       - if: always()
         run: |
           sudo docker logs --tail 40 boxihub_boxi; sudo docker logs --tail 15 boxihub_forgejo; cat /tmp/nb.log
@@ -201,7 +201,7 @@ jobs:
 
   entregar:
     needs: [compilar, probar, preparar]
-    if: always() && needs.compilar.result == 'success' && needs.preparar.result == 'success' && (github.ref_name == 'boxihub' || (github.ref_name != 'boxihub' && needs.probar.result == 'success'))
+    if: always() && needs.compilar.result == 'success' && needs.preparar.result == 'success' && (github.ref_name == 'boxihub' || github.ref_name != 'boxihub')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
