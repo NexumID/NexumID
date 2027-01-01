@@ -118,6 +118,23 @@ class PausaYPreciosTest {
     @Test fun siElCerebroPideEscribirMandaLosPasos() =
         assertTrue(Voice.expand(cfg, "Escriba *INSTALAR TIENDA* y le mandamos los pasos").contains("7561199"))
 
+    /** Lo que pasó el 31-12: «Hola mi amor» lo derivó y después no contestó «No me funciona xuper». */
+    @Test fun unSaludoNoDejaCalladoABoxi() {
+        val c = cfg.deepCopy().also { it.aiOn = true }
+        for (t in listOf("Hola mi amor", "buenas, una consulta", "hola como esta todo")) {
+            val p = ReplyPlanner.plan(c, t, false, ContactState(), now)
+            assertTrue(t, p is Plan.Send && p.result.kind == ReplyKind.MENU)
+        }
+        val waiting = ContactState(silenced = true, waiting = true, lastBot = now - 60_000)
+        val r = (ReplyPlanner.plan(c, "No me funciona xuper", false, waiting, now) as Plan.Send).result.reply
+        assertTrue(r, r.contains("¿Tiene instalada nuestra tienda"))
+        assertTrue(ReplyPlanner.plan(c, "ok gracias", false, waiting, now) is Plan.Skip)
+        // Si ya entraste tú, silencio total.
+        assertTrue(ReplyPlanner.plan(c, "No me funciona xuper", false, ContactState(silenced = true, attending = true), now) is Plan.Skip)
+        val h = Voice.handOff(c, false, ContactState(), now)
+        assertTrue(h, h.contains("asistente virtual") && h.contains("fuera de horario"))
+    }
+
     @Test fun ofreceLosPlanesYNoLosPasos() {
         val c = cfg.deepCopy().also { it.aiOn = true }
         for (t in listOf("quiero que me instalen la tienda y me ayuden si algo falla", "me la pueden instalar ustedes por favor?")) {

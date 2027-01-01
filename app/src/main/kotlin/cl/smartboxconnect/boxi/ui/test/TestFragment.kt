@@ -120,8 +120,9 @@ class TestFragment : Fragment() {
                     bubble(reply, fromClient = false, note = "🧠 Respondió el cerebro en ${(now - start) / 1000} s")
                 }
                 is Brain.Answer.Person -> {
-                    sim = sim.copy(silenced = true, attending = true, openSub = null)
-                    bubble(Matcher.human(cfg, open).reply, fromClient = false, note = "🧠 Te pasa el cliente: ${a.reason}\nTe llega un aviso y Boxi se calla ${cfg.pauseHours} h.")
+                    val reply = Voice.handOff(cfg, open, sim, now)
+                    sim = Voice.after(cfg, sim.copy(silenced = true, waiting = true, openSub = null), reply, now)
+                    bubble(reply, fromClient = false, note = "🧠 Te pasa el cliente: ${a.reason}\nTe llega un aviso. Mientras no abras su chat, Boxi sigue contestando lo que sabe de memoria.")
                 }
                 is Brain.Answer.Failed -> {
                     bubble(null, fromClient = false, note = "🧠 El cerebro no contestó: ${a.reason}. Sigue el menú:")
@@ -154,7 +155,7 @@ class TestFragment : Fragment() {
                 s = s.copy(openSub = r.openSub, subAskedAgain = r.kind == ReplyKind.SUB_AGAIN)
                 val after = when {
                     r.kind == ReplyKind.HUMAN -> {
-                        s = s.copy(silenced = true, attending = true, lastHumanAck = now)
+                        s = s.copy(silenced = true, waiting = true, lastHumanAck = now)
                         "\nTe llega un aviso y Boxi se calla ${cfg.pauseHours} h con este cliente."
                     }
                     r.quiet -> {

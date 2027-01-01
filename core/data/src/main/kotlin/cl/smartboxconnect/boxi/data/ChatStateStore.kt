@@ -23,6 +23,7 @@ class ChatStateStore(context: Context) {
     fun pause(name: String, hours: Int) = pauseUntil(name, now() + hours * HOUR)
 
     fun pauseUntil(name: String, until: Long) = synchronized(this) {
+        setWaiting(name, 0)
         val map = timed(PAUSED)
         val previous = map.entries.filter { BotConfig.sameContact(it.key, name) }.maxOfOrNull { it.value } ?: 0
         map.keys.removeAll { BotConfig.sameContact(it, name) }
@@ -37,11 +38,33 @@ class ChatStateStore(context: Context) {
         val needs = timed(NEEDS)
         needs.keys.removeAll { BotConfig.sameContact(it, name) }
         saveTimed(NEEDS, needs)
+        setWaiting(name, 0)
+    }
+
+    private fun setWaiting(name: String, until: Long) {
+        val map = timed(WAITING)
+        val had = map.keys.removeAll { BotConfig.sameContact(it, name) }
+        if (until > 0) map[name.trim()] = until
+        if (had || until > 0) saveTimed(WAITING, map)
+    }
+
+    /** Espera a una persona, pero tú todavía no entras a su chat. */
+    fun isWaiting(name: String): Boolean = timed(WAITING).keys.any { BotConfig.sameContact(it, name) }
+
+    /** Ya lo estás atendiendo tú (o mandó algo que solo ves tú): Boxi no contesta nada. */
+    fun isAttending(name: String): Boolean = isPaused(name) && !isWaiting(name)
+
+    /** Boxi vuelve a responderle desde ahora. */
+    fun reactivate(name: String) {
+        unpause(name)
+        rest(name, 0)
+        clearSub(name)
     }
 
     /** Pausa porque el cliente te necesita (pidió una persona, mandó un código…): sale en Inicio. */
-    fun needYou(name: String, hours: Int) = synchronized(this) {
+    fun needYou(name: String, hours: Int, keepHelping: Boolean = false) = synchronized(this) {
         pause(name, hours)
+        if (keepHelping) setWaiting(name, now() + hours * HOUR)
         val needs = timed(NEEDS)
         needs.keys.removeAll { BotConfig.sameContact(it, name) }
         needs[name.trim()] = now() + hours * HOUR
@@ -104,7 +127,8 @@ class ChatStateStore(context: Context) {
         val said = prefs.getString(SAID + name, null)?.split('|').orEmpty()
         return ContactState(
             silenced = isSilenced(name),
-            attending = isPaused(name),
+            attending = isAttending(name),
+            waiting = isPaused(name) && isWaiting(name),
             lastHumanAck = prefs.getLong(HUMAN + name, 0).takeIf { it > 0 },
             openSub = s?.first,
             subAskedAgain = s?.second ?: false,
@@ -174,6 +198,7 @@ class ChatStateStore(context: Context) {
         const val HOUR = 3_600_000L
         const val SUB_TTL = 15 * 60_000L
         const val PAUSED = "paused"
+        const val WAITING = "waiting_person"
         const val NEEDS = "needs_you"
         const val RESTING = "resting"
         const val SUB = "sub:"

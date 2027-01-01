@@ -105,8 +105,8 @@ class ChatWatcherService : AccessibilityService() {
         if (!cfg.enabled || !cfg.pauseWhenIOpen || cfg.skips(name)) return
         val now = System.currentTimeMillis()
         // Mientras sigues en el mismo chat, se renueva como máximo una vez por minuto.
-        if (name == lastName && now - lastPause < 60_000) return
-        val wasPaused = Boxi.state.isPaused(name)
+        if (name == lastName && now - lastPause < 60_000 && Boxi.state.isAttending(name)) return
+        val wasPaused = Boxi.state.isAttending(name)
         lastName = name
         lastPause = now
         Boxi.state.pause(name, cfg.openChatHours)

@@ -155,7 +155,7 @@ class WhatsAppListener : NotificationListenerService() {
             val current = Boxi.config.get()
             when {
                 !current.enabled || current.skips(name) -> Unit
-                Boxi.state.isPaused(name) -> Boxi.log.add(name, text, "Abriste el chat antes de que Boxi respondiera · no respondió")
+                Boxi.state.isAttending(name) -> Boxi.log.add(name, text, "Abriste el chat antes de que Boxi respondiera · no respondió")
                 a is Brain.Answer.Reply -> {
                     val reply = Voice.dress(current, Voice.expand(current, a.text), current.isOpen(), Boxi.state.stateOf(name), System.currentTimeMillis(), text)
                     Boxi.echo.rememberSent(reply)
@@ -171,8 +171,8 @@ class WhatsAppListener : NotificationListenerService() {
                     }
                 }
                 a is Brain.Answer.Person -> {
-                    val r = MatchResult(ReplyKind.ANSWER, Matcher.human(current, current.isOpen()).reply, "🧠 ${a.reason}", handoff = true)
-                    deliver(name, r, text, action, n.contentIntent)
+                    val r = MatchResult(ReplyKind.ANSWER, Voice.handOff(current, current.isOpen(), Boxi.state.stateOf(name), System.currentTimeMillis()), "🧠 ${a.reason}", handoff = true)
+                    deliver(name, r, text, action, n.contentIntent, keepHelping = true)
                 }
                 a is Brain.Answer.Failed -> {
                     Boxi.log.add(name, text, "🧠 El cerebro no contestó (${a.reason}) · siguió el menú")
@@ -182,11 +182,11 @@ class WhatsAppListener : NotificationListenerService() {
         }
     }
 
-    private fun deliver(name: String, r: MatchResult, text: String, action: Notification.Action, chat: PendingIntent?) {
+    private fun deliver(name: String, r: MatchResult, text: String, action: Notification.Action, chat: PendingIntent?, keepHelping: Boolean = false) {
         pending.remove(name)
         val cfg = Boxi.config.get()
         val state = Boxi.state
-        if (state.isPaused(name)) {
+        if (state.isAttending(name)) {
             Boxi.log.add(name, text, "Abriste el chat antes de que Boxi respondiera · no respondió")
             return
         }
@@ -207,7 +207,7 @@ class WhatsAppListener : NotificationListenerService() {
         when {
             r.kind == ReplyKind.HUMAN -> {
                 state.setHumanAck(name)
-                state.needYou(name, cfg.pauseHours)
+                state.needYou(name, cfg.pauseHours, keepHelping = true)
                 Boxi.log.add(name, text, r.label + " · te toca a ti")
                 if (cfg.alertMe) OwnerAlerts.show(this, "🙋 $name quiere hablar con una persona", text, name, chat)
             }
@@ -217,7 +217,7 @@ class WhatsAppListener : NotificationListenerService() {
                 if (cfg.alertMe) OwnerAlerts.show(this, "🙋 $name: $shortLabel", text, name, chat)
             }
             r.handoff -> {
-                state.needYou(name, cfg.pauseHours)
+                state.needYou(name, cfg.pauseHours, keepHelping)
                 Boxi.log.add(name, text, r.label + " · te toca a ti")
                 if (cfg.alertMe) OwnerAlerts.show(this, "🙋 $name: $shortLabel", text, name, chat)
             }
@@ -288,7 +288,7 @@ class WhatsAppListener : NotificationListenerService() {
             if (WhatsAppChat.isSpecial(sbn, n)) return
             if (WhatsAppChat.isGroup(sbn, n) && !cfg.groups) return
             val name = WhatsAppChat.contactOf(n.extras) ?: return
-            if (cfg.skips(name) || Boxi.state.isPaused(name)) return
+            if (cfg.skips(name) || Boxi.state.isAttending(name)) return
             // Si Boxi acaba de responder, WhatsApp borra la notificación por eso, no porque la abriste.
             // Si la tocaste tú, no hay duda.
             if (reason != NotificationListenerService.REASON_CLICK) lastBotAction[name]?.let { if (System.currentTimeMillis() - it < 30_000) return }
@@ -296,7 +296,7 @@ class WhatsAppListener : NotificationListenerService() {
             val hours = cfg.openChatHours
             val job = Runnable {
                 pendingPause.remove(name)
-                if (Boxi.state.isPaused(name)) return@Runnable
+                if (Boxi.state.isAttending(name)) return@Runnable
                 Boxi.state.pause(name, hours)
                 Boxi.log.add(name, "", "Abriste el chat · Boxi se calla $hours h")
                 OwnerAlerts.cancel(this, name)

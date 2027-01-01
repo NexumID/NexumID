@@ -12,8 +12,8 @@ android {
         applicationId = "cl.smartboxconnect.boxi"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 560
-        versionName = "5.6.0"
+        versionCode = 570
+        versionName = "5.7.0"
         // x86_64 solo hace falta en el Android virtual de las pruebas
         ndk { abiFilters += if (project.hasProperty("emulador")) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a") }
     }

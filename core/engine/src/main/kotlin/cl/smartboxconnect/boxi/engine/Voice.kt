@@ -20,6 +20,13 @@ object Voice {
     private val ALREADY = Regex(".*\\b(actualice|actualizada|actualizado)\\b.*\\b(sigue|igual|no|nada|tampoco|misma|mismo)\\b.*")
     private val SEND_STEPS = Regex("escrib\\p{L}*.{0,14}instalar (la )?tienda", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 
+    /** El cerebro no supo: avisa que lo verá una persona, sin cerrarle la puerta. */
+    fun handOff(cfg: BotConfig, open: Boolean, s: ContactState, now: Long): String {
+        val body = "Eso se lo confirma una persona. Ya avisamos a nuestro equipo y le contestará lo antes posible.\n\nMientras tanto, puede seguir escribiéndome si tiene otra consulta."
+        val text = dress(cfg, body, open, s, now, "")
+        return if (open || isFirst(s, now)) text else "$text\n\n🌙 Estamos fuera de horario (atendemos ${cfg.hoursText()}), por lo que puede demorar un poco más."
+    }
+
     fun isFirst(s: ContactState, now: Long): Boolean = now - maxOf(s.lastAi, s.lastMenu, s.lastBot) > 6 * 3_600_000L
 
     /** Lo que se envía: presentación la primera vez, y el pie solo si le está costando o cada varios mensajes. */

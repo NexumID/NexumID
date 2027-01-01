@@ -136,7 +136,7 @@ object Matcher {
     fun human(cfg: BotConfig, open: Boolean): MatchResult {
         var text = cfg.fill(cfg.humanReply).trim()
         if (!open) {
-            text += "\n\n🌙 En este momento estamos fuera de horario (${cfg.hoursText()}). Te responderemos apenas podamos."
+            text += "\n\n🌙 En este momento estamos fuera de horario (${cfg.hoursText()}). Le responderemos apenas podamos."
         }
         return MatchResult(ReplyKind.HUMAN, text, "Pidió hablar con una persona")
     }

@@ -18,11 +18,19 @@ object ClientActions {
         val row = ItemWaitingBinding.inflate(inflater, parent, true)
         row.name.text = name
         val forever = until - System.currentTimeMillis() > 30L * DateUtils.DAY_IN_MILLIS
-        row.detail.text = if (forever) "Boxi no le responde hasta que toques «Ya lo atendí»"
+        row.detail.text = if (Boxi.state.isWaiting(name)) "Espera a una persona. Boxi contesta lo que sabe hasta que abras su chat"
+        else if (forever) "Boxi no le responde hasta que toques «Ya lo atendí»"
         else "Boxi vuelve a responderle a las ${hourMinute(until)}"
         row.attended.setOnClickListener { attended(ctx, name); onDone() }
         row.openChat.setOnClickListener {
             if (!ReplySender.openChat(name)) ctx.toast("Busca el chat de $name en WhatsApp")
+        }
+        row.reactivate.setOnClickListener {
+            Boxi.state.reactivate(name)
+            OwnerAlerts.cancel(ctx, name)
+            Boxi.log.add(name, "", "Reactivado · Boxi vuelve a responderle")
+            ctx.toast("Boxi vuelve a responderle a $name")
+            onDone()
         }
         row.never.setOnClickListener { neverReply(ctx, name, onDone) }
     }

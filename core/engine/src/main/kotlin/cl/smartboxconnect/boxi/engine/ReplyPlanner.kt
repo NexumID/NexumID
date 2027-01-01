@@ -8,6 +8,8 @@ data class ContactState(
     val silenced: Boolean = false,
     /** Lo atiendes tú ahora: Boxi no contesta nada, ni siquiera si escribe 0. */
     val attending: Boolean = false,
+    /** Espera a una persona que todavía no entra al chat: Boxi igual contesta lo que sabe de memoria. */
+    val waiting: Boolean = false,
     /** Cuándo se le confirmó por última vez que una persona lo atenderá. */
     val lastHumanAck: Long? = null,
     /** Submenú abierto (id de la opción) o null. */
@@ -54,6 +56,12 @@ object ReplyPlanner {
         if (state.attending) return Plan.Skip(null)
 
         val wantsHuman = Matcher.isHumanRequest(cfg, text)
+        if (state.waiting && !wantsHuman) {
+            val m = Text.norm(text)
+            val known = Voice.followUp(cfg, m, open, state, now) ?: Matcher.match(cfg, text, open, state.openSub)
+            val useful = (known.kind == ReplyKind.ANSWER || known.kind == ReplyKind.SUBMENU) && !known.handoff && !known.quiet && known.reply.isNotBlank()
+            return if (useful) Plan.Send(dressed(cfg, known, open, state, now, text)) else if (known.kind == ReplyKind.CODE) Plan.Code(known) else Plan.Skip(null)
+        }
         if (state.silenced) {
             // Callado: solo se le vuelve a confirmar si pide una persona (máximo cada 30 min).
             if (!wantsHuman) return Plan.Skip(null)
@@ -97,6 +105,8 @@ object ReplyPlanner {
 
     private const val AI_TALK_MS = 20 * 60_000L
     private val SHORT_ANSWERS = setOf("si", "no", "ya", "listo", "dale", "bueno", "ok", "ninguno", "ninguna")
+    /** «Hola mi amor», «buenas, una consulta»: todavía no pide nada, se le muestra el menú. */
+    private val HELLO_THERE = Regex("(hola|holi|holis|buenas|buen dia|buenos dias|hi|hello|alo|saludos)\\b.*")
     private val GREETING = Regex(
         "(hola|holi|holis|buenas|buen dia|buenos dias|buenas tardes|buenas noches|hi|hello|alo|saludos)( (hola|boxi|amigo|amiga|que tal|como estas?|como estan|buenas|buen dia|buenos dias|buenas tardes|buenas noches))*"
     )
@@ -110,7 +120,7 @@ object ReplyPlanner {
         val talking = now - state.lastAi < AI_TALK_MS
         if (msg.isEmpty()) return false
         return when (r.kind) {
-            ReplyKind.MENU, ReplyKind.SUB_AGAIN -> !Text.isDigits(msg) && !msg.matches(GREETING)
+            ReplyKind.MENU, ReplyKind.SUB_AGAIN -> !Text.isDigits(msg) && !msg.matches(GREETING) && !(msg.matches(HELLO_THERE) && msg.split(' ').size <= 5)
             // Una pregunta corta («precio») tiene su respuesta fija; una explicación larga, no.
             ReplyKind.ANSWER, ReplyKind.SUBMENU -> !r.handoff && !r.quiet && msg.split(' ').size > (if (talking) 2 else 5)
             // «sí» o «ya» después de una pregunta del cerebro es una respuesta, no un agradecimiento.
