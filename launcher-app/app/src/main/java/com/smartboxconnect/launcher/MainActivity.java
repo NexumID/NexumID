@@ -150,7 +150,6 @@ public final class MainActivity extends Activity {
     private MenuBar tabs;
     private LinearLayout tiles;
     private HorizontalScrollView appScroll;
-    private static final int PICK_IMAGE = 41;
     /** Pantalla de fondos abierta, o null. */
     private Runnable wallpaperScreen;
     private static final String HINT = "ⓞ  Mantén OK para mover o quitar";
@@ -373,7 +372,7 @@ public final class MainActivity extends Activity {
         int side = Math.max(16, (int) (screenW * 0.035f));
         int header = (int) (screenH * 0.14f);
         int menuH = Math.max(34, (int) (screenH * 0.094f));
-        // Menú centrado; la marca y las apps parten alineadas con él
+        // Menú centrado; las apps parten alineadas con él
         int menuW = Math.min(screenW - side * 2, Math.min((int) (screenW * 0.775f), (int) (screenH * 1.5f)));
         int inset = (screenW - side * 2 - menuW) / 2;
         orbSize = Math.max(64, (int) (screenH * 0.235f));
@@ -408,7 +407,8 @@ public final class MainActivity extends Activity {
         brand.setContentDescription("Smartboxconnect · Conectamos tu mundo");
         brand.setScaleType(ImageView.ScaleType.FIT_START);
         LinearLayout.LayoutParams brandParams = new LinearLayout.LayoutParams(0, MATCH, 1f);
-        brandParams.leftMargin = dp(inset);
+        // La marca va más a la esquina que el resto, sin pegarse al borde del televisor
+        brandParams.leftMargin = -dp(side * 0.5f);
         brandParams.rightMargin = dp(22f);
         top.addView(brand, brandParams);
         addHeaderShortcut(top, "Acelerar equipo", NavIcon.BOLT, "@turbo", () -> speedUp());
@@ -1253,7 +1253,6 @@ public final class MainActivity extends Activity {
     private void settings() {
         new Window(this).setTitle("Ajustes")
                 .setItems(new String[]{"Fondo de pantalla", "Rendimiento", "Ajustes del equipo", "Pantalla", "Elegir pantalla de inicio",
-                        "Fondos por temporada: " + (News.seasonal(this) ? "activados" : "apagados"),
                         "Acerca del launcher"}, (d, which) -> {
                     if (which == 0) {
                         wallpapers();
@@ -1265,11 +1264,6 @@ public final class MainActivity extends Activity {
                         safeStart(new Intent(Settings.ACTION_DISPLAY_SETTINGS));
                     } else if (which == 4) {
                         safeStart(new Intent(Settings.ACTION_HOME_SETTINGS));
-                    } else if (which == 5) {
-                        News.setSeasonal(this, !News.seasonal(this));
-                        // Si el cliente tenía uno elegido, las temporadas no se verían: vuelve al automático
-                        if (News.seasonal(this)) News.choose(this, "");
-                        applyWallpaper();
                     } else {
                         new Window(this).setTitle("Smartboxconnect " + BuildConfig.VERSION_NAME)
                                 .setMessage(Build.MANUFACTURER + " " + Build.MODEL
@@ -1303,7 +1297,7 @@ public final class MainActivity extends Activity {
         chipParams.topMargin = dp(8f);
         body.addView(chipScroll, chipParams);
 
-        int columns = builtWidth >= 700 ? 4 : 3;
+        int columns = builtWidth < 700 ? 3 : builtWidth > builtHeight * 2 ? 5 : 4;
         int width = (builtWidth - 80) / columns - 16;
         GridView grid = new GridView(this);
         grid.setId(View.generateViewId());
@@ -1464,18 +1458,6 @@ public final class MainActivity extends Activity {
             });
         });
 
-        Intent pick = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
-        ResolveInfo picker = getPackageManager().resolveActivity(pick, 0);
-        // Algunos Android TV traen una app falsa que solo dice "no disponible"
-        if (picker != null && picker.activityInfo != null && !picker.activityInfo.packageName.contains("stub")) {
-            action(actions, "Elegir imagen", NavIcon.IMAGE, small, () -> {
-                try {
-                    startActivityForResult(pick, PICK_IMAGE);
-                } catch (ActivityNotFoundException | SecurityException e) {
-                    toast("Este equipo no tiene una app para elegir imágenes.");
-                }
-            });
-        }
         action(actions, "Restaurar original", NavIcon.BACK, small, () -> {
             News.choose(this, "");
             applyWallpaper();
@@ -1536,34 +1518,6 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(WRAP, MATCH);
         params.leftMargin = params.rightMargin = dp(8f);
         parent.addView(view, params);
-    }
-
-    /** Vuelve con la imagen que el cliente eligió de su equipo. */
-    @Override
-    protected void onActivityResult(int request, int result, Intent data) {
-        super.onActivityResult(request, result, data);
-        if (request != PICK_IMAGE || result != RESULT_OK || data == null || data.getData() == null) return;
-        Uri uri = data.getData();
-        Context context = getApplicationContext();
-        worker.execute(() -> {
-            String key = null;
-            try {
-                key = Gallery.own(context, uri);
-            } catch (java.io.IOException | RuntimeException e) {
-                android.util.Log.w("SBC", "Imagen propia: " + e);
-            }
-            String ready = key;
-            handler.post(() -> {
-                if (isDestroyed()) return;
-                if (ready == null) {
-                    toast("No se pudo usar esa imagen. Prueba con otra.");
-                    return;
-                }
-                News.choose(this, ready);
-                applyWallpaper();
-                toast("Listo: tu imagen ya es el fondo.");
-            });
-        });
     }
 
     private void openConnectionSettings(String action) {

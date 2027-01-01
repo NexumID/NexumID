@@ -88,13 +88,13 @@ adb shell am force-stop $P; k HOME; sleep 5; espera "Al encender parte en la pri
 elegido() { adb shell su 0 cat $V | tr -d '\r' | grep -o 'elegido">[^<]*' | sed 's/.*>//'; }
 k HOME DPAD_UP DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; sleep 1; k DPAD_CENTER; foto 80-fondos 5
 k DPAD_RIGHT DPAD_CENTER; sleep 3; espera "Elige Atacama" "$(elegido)" '^atacama$'; foto 81-atacama
-k DPAD_UP; espera "Arriba están las categorías" "$(foco)" 'content-desc\|^$'; k DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; foto 82-categoria-del-panel 6
+k DPAD_UP; espera "Arriba están las categorías" "$(foco)" 'content-desc\|^$'; k DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; foto 82-categoria-del-panel 6
 k DPAD_DOWN DPAD_CENTER; sleep 7; espera "Baja y pone uno del panel" "$(elegido)" '^archivo:elegido-prueba-[ab].jpg$'; foto 83-del-panel
 k DPAD_DOWN; foto 84-botones; k HOME; foto 85-inicio-con-su-fondo 3
 adb shell am force-stop $P; k HOME; sleep 4; foto 86-sigue-al-reabrir
-k HOME DPAD_UP DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; sleep 1; k DPAD_CENTER; sleep 3; k DPAD_DOWN DPAD_DOWN DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; sleep 2; espera "Restaurar vuelve al automático" "x$(elegido)" '^x$'; foto 87-restaurado
+k HOME DPAD_UP DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; sleep 1; k DPAD_CENTER; sleep 3; k DPAD_DOWN DPAD_DOWN DPAD_CENTER; sleep 2; espera "Restaurar vuelve al automático" "x$(elegido)" '^x$'; foto 87-restaurado
 espera "y borra el que se había bajado" "$(adb shell su 0 ls /data/data/$P/files | grep -c '^elegido' | tr -d '\r')" '^0$'
-pone '{"activo":false}' limpio; foto 88-limpio; for i in andes llanquihue torres-del-paine; do adb shell am force-stop $P; adb shell "su 0 sed -i 's#<string name=.elegido.>[^<]*</string>#<string name=\"elegido\">$i</string>#' $V"; k HOME; foto "89-$i" 4; done; adb shell am force-stop $P; adb shell "su 0 sed -i 's#<string name=.elegido.>[^<]*</string>#<string name=\"elegido\"></string>#' $V"; k HOME; k DPAD_DOWN; foto 90-boxi-nuevo; k HOME
+pone '{"activo":false}' limpio; foto 88-limpio; for i in andes llanquihue torres-del-paine; do adb shell am force-stop $P; adb shell "su 0 sed -i 's#<string name=.elegido.>[^<]*</string>#<string name=\"elegido\">$i</string>#' $V"; k HOME; foto "89-$i" 4; done; adb shell am force-stop $P; adb shell "su 0 sed -i 's#<string name=.elegido.>[^<]*</string>#<string name=\"elegido\"></string>#' $V"; k HOME; k DPAD_DOWN; foto 90-boxi-nuevo; k DPAD_UP; adb shell "screenrecord --time-limit 7 --bit-rate 12000000 --size 1280x720 /sdcard/b.mp4 & sleep 2; input keyevent DPAD_DOWN; sleep 5.5"; adb pull /sdcard/b.mp4 "$OUT/boxi.mp4"; k HOME
 # Fondos: se cambia la fecha del equipo
 k HOME; adb shell settings put global auto_time 0
 for f in 1210:navidad 1231:anio-nuevo 0120:verano 0212:san-valentin 0510:normal 0918:fiestas-patrias 1030:halloween; do

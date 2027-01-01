@@ -11,9 +11,11 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.provider.Settings;
 import android.view.View;
+import android.view.animation.LinearInterpolator;
 
 /**
  * Boxi: quieto en reposo (no gasta procesador) y animado solo mientras tiene el foco.
+ * Al elegirlo da un saltito y saluda con la cabeza; después sigue moviéndose suave.
  * El resplandor se calcula una vez por tamaño y todo se dibuja con la aceleración de video.
  */
 public final class BoxiView extends View {
@@ -28,6 +30,12 @@ public final class BoxiView extends View {
     private Bitmap idle;
     private Bitmap hello;
     private Bitmap helloGlow;
+    /** Malla para inclinar la cabeza sin cortes: el cuerpo y el escritorio quedan fijos. */
+    private static final int COLS = 6;
+    private static final int ROWS = 20;
+    private final float[] mesh = new float[(COLS + 1) * (ROWS + 1) * 2];
+    private final ValueAnimator greeting = ValueAnimator.ofFloat(0f, 1f);
+    private float greet = 1f;
     private float visibleFraction = 1f;
     private float phase;
     private float blend;
@@ -38,11 +46,17 @@ public final class BoxiView extends View {
         super(context);
         setFocusable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        glow.setColor(Color.rgb(35, 205, 255));
-        breath.setDuration(4200);
+        breath.setDuration(3000);
+        breath.setInterpolator(new LinearInterpolator());
         breath.setRepeatCount(ValueAnimator.INFINITE);
         breath.addUpdateListener(a -> {
             phase = (Float) a.getAnimatedValue();
+            invalidate();
+        });
+        greeting.setDuration(1300);
+        greeting.setInterpolator(new LinearInterpolator());
+        greeting.addUpdateListener(a -> {
+            greet = (Float) a.getAnimatedValue();
             invalidate();
         });
         transition.setDuration(180);
@@ -98,10 +112,15 @@ public final class BoxiView extends View {
 
     private void updateBreath() {
         if (running && active && animations()) {
-            if (!breath.isStarted()) breath.start();
+            if (!breath.isStarted()) {
+                breath.start();
+                greeting.start();
+            }
         } else {
             breath.cancel();
+            greeting.cancel();
             phase = 0f;
+            greet = 1f;
         }
     }
 
@@ -123,13 +142,19 @@ public final class BoxiView extends View {
         Bitmap source = read("boxi_idle");
         float scale = Math.min(Math.max(1f, getWidth() - 16f) / source.getWidth(),
                 Math.max(1f, getHeight() - 16f) / (source.getHeight() * visibleFraction));
+        scale *= 0.95f; // lugar para el salto y para mover la cabeza
         int w = Math.max(1, Math.round(source.getWidth() * scale));
         int h = Math.max(1, Math.round(source.getHeight() * scale));
         idle = Bitmap.createScaledBitmap(source, w, h, true);
         hello = Bitmap.createScaledBitmap(read("boxi_hello"), w, h, true);
         Paint blur = new Paint();
         blur.setMaskFilter(new BlurMaskFilter(GLOW, BlurMaskFilter.Blur.NORMAL));
-        helloGlow = hello.extractAlpha(blur, glowOffset);
+        Bitmap halo = hello.extractAlpha(blur, glowOffset);
+        helloGlow = Bitmap.createBitmap(halo.getWidth(), halo.getHeight(), Bitmap.Config.ARGB_8888);
+        Paint tint = new Paint();
+        tint.setColor(Color.rgb(35, 205, 255));
+        new Canvas(helloGlow).drawBitmap(halo, 0, 0, tint);
+        halo.recycle();
         float left = (getWidth() - w) / 2f;
         float top = getHeight() - 8f - visibleFraction * h;
         rect.set(left, top, left + w, top + h);
@@ -139,31 +164,62 @@ public final class BoxiView extends View {
     protected void onDraw(Canvas c) {
         super.onDraw(c);
         if (idle == null) return;
+        float grow = 1f + 0.035f * blend;
+        if (greet < 1f) {
+            // Saltito al llegar: sube y baja una vez
+            float t = Math.min(1f, greet / 0.32f);
+            grow += (float) Math.sin(t * Math.PI) * 0.03f;
+        }
+        c.save();
+        c.scale(grow, grow, rect.centerX(), getHeight());
         if (blend > 0f) {
-            glow.setAlpha((int) (blend * 180f));
-            c.drawBitmap(helloGlow, rect.left + glowOffset[0], rect.top + glowOffset[1], glow);
+            float pulse = 0.72f + 0.28f * (float) Math.cos(phase * Math.PI * 2);
+            glow.setAlpha((int) (blend * 220f * pulse));
+            draw(c, helloGlow, rect.left + glowOffset[0], rect.top + glowOffset[1], glow);
         }
         pose(c, idle, (int) ((1f - blend) * 255f));
         pose(c, hello, (int) (blend * 255f));
+        c.restore();
     }
 
-    /** La parte baja queda fija; la de arriba se estira apenas para simular la respiración. */
     private void pose(Canvas c, Bitmap image, int alpha) {
         if (alpha <= 0) return;
         paint.setAlpha(alpha);
-        if (phase == 0f) {
-            c.drawBitmap(image, rect.left, rect.top, paint);
+        draw(c, image, rect.left, rect.top, paint);
+    }
+
+    /** Inclinación de la cabeza en radianes: saludo fuerte al llegar y vaivén suave después. */
+    private float tilt() {
+        float soft = (float) Math.sin(phase * Math.PI * 2) * 0.055f;
+        if (greet >= 1f) return soft;
+        return soft * greet + (float) Math.sin(greet * Math.PI * 4) * 0.13f * (1f - greet);
+    }
+
+    private void draw(Canvas c, Bitmap image, float left, float top, Paint p) {
+        if (!breath.isStarted()) {
+            c.drawBitmap(image, left, top, p);
             return;
         }
-        float cut = rect.top + rect.height() * 0.4f;
-        c.save();
-        c.clipRect(rect.left, cut, rect.right, rect.bottom);
-        c.drawBitmap(image, rect.left, rect.top, paint);
-        c.restore();
-        c.save();
-        c.clipRect(rect.left, rect.top - 2f, rect.right, cut);
-        c.scale(1f, (float) (1 - Math.cos(phase * Math.PI * 2)) * 0.5f * 0.004f + 1f, rect.centerX(), cut);
-        c.drawBitmap(image, rect.left, rect.top, paint);
-        c.restore();
+        float h = rect.height();
+        float pivotX = rect.left + rect.width() * 0.53f;
+        float pivotY = rect.top + h * 0.345f;
+        float angle = tilt();
+        float breathe = (float) (1 - Math.cos(phase * Math.PI * 2)) * 0.5f * h * 0.010f;
+        int k = 0;
+        for (int row = 0; row <= ROWS; row++) {
+            float y = top + image.getHeight() * row / (float) ROWS;
+            // 1 en la cabeza, 0 desde el pecho hacia abajo
+            float weight = Math.max(0f, Math.min(1f, (rect.top + h * 0.415f - y) / (h * 0.11f)));
+            weight = weight * weight * (3 - 2 * weight);
+            float cos = (float) Math.cos(angle * weight);
+            float sin = (float) Math.sin(angle * weight);
+            for (int col = 0; col <= COLS; col++) {
+                float dx = left + image.getWidth() * col / (float) COLS - pivotX;
+                float dy = y - pivotY;
+                mesh[k++] = pivotX + dx * cos - dy * sin;
+                mesh[k++] = pivotY + dx * sin + dy * cos - breathe * weight;
+            }
+        }
+        c.drawBitmapMesh(image, COLS, ROWS, mesh, 0, null, 0, p);
     }
 }

@@ -2,28 +2,18 @@ package com.smartboxconnect.launcher;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.LinearGradient;
-import android.graphics.Paint;
-import android.graphics.RectF;
-import android.graphics.Shader;
-import android.net.Uri;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.ArrayList;
 
 /**
  * Fondos que el cliente puede elegir: los incluidos y los que se suben por categoría desde BoxiHub.
+ * Los de temporada no están aquí: esos se manejan solo desde el panel.
  * La lista está en launcher/galeria.json. Solo se consulta al abrir la pantalla de fondos.
  */
 final class Gallery {
@@ -48,15 +38,11 @@ final class Gallery {
     private static final String[][] CHILE = {{"andes", "Andes"}, {"atacama", "Atacama"}, {"llanquihue", "Llanquihue"},
             {"costa", "Costa"}, {"torres-del-paine", "Torres del Paine"}, {"conguillio", "Conguillío"}};
     private static final String[][] OWN = {{"grafito", "Grafito"}, {"planeta", "Planeta"}};
-    private static final String[][] SEASONS = {{"navidad", "Navidad"}, {"anio-nuevo", "Año Nuevo"}, {"verano", "Verano"},
-            {"san-valentin", "San Valentín"}, {"fiestas-patrias", "Fiestas Patrias"}, {"halloween", "Halloween"},
-            {"partido", "Partido"}};
-
     private Gallery() {
     }
 
     static boolean included(String key) {
-        for (String[][] group : new String[][][]{CHILE, OWN, SEASONS}) {
+        for (String[][] group : new String[][][]{CHILE, OWN}) {
             for (String[] item : group) {
                 if (item[0].equals(key)) return true;
             }
@@ -74,7 +60,6 @@ final class Gallery {
         ArrayList<Category> result = new ArrayList<>();
         addOwn(result, "Chile", CHILE);
         addOwn(result, "Smart Box", OWN);
-        addOwn(result, "Temporadas", SEASONS);
         try {
             JSONArray list = new JSONObject(News.prefs(c).getString("galeria", "{}")).optJSONArray("categorias");
             for (int i = 0; list != null && i < list.length() && i < 30; i++) {
@@ -158,54 +143,5 @@ final class Gallery {
         if (file.exists()) return;
         if (c.getFilesDir().getUsableSpace() < 50L * 1024 * 1024) throw new IOException("Falta espacio");
         News.download(c, News.BASE + "launcher/galeria/" + item.id + ".jpg", file, 4L * 1024 * 1024, News.IMAGE, null);
-    }
-
-    /** Imagen del propio equipo: se recorta a 16:9 y se oscurece apenas para que se lean las letras. */
-    static String own(Context c, Uri uri) throws IOException {
-        File temp = new File(c.getCacheDir(), "imagen-elegida");
-        try {
-            try (InputStream in = c.getContentResolver().openInputStream(uri); OutputStream out = new FileOutputStream(temp)) {
-                if (in == null) throw new IOException("Sin imagen");
-                byte[] buffer = new byte[32768];
-                long total = 0;
-                int n;
-                while ((n = in.read(buffer)) > 0) {
-                    total += n;
-                    if (total > 40L * 1024 * 1024) throw new IOException("Demasiado grande");
-                    out.write(buffer, 0, n);
-                }
-            }
-            BitmapFactory.Options o = new BitmapFactory.Options();
-            o.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(temp.getPath(), o);
-            if (o.outWidth <= 0 || o.outHeight <= 0) throw new IOException("No es una imagen");
-            o.inSampleSize = 1;
-            while (o.outWidth / (o.inSampleSize * 2) >= 1920 && o.outHeight / (o.inSampleSize * 2) >= 1080) o.inSampleSize *= 2;
-            o.inJustDecodeBounds = false;
-            Bitmap source = BitmapFactory.decodeFile(temp.getPath(), o);
-            if (source == null) throw new IOException("No es una imagen");
-            Bitmap result = Bitmap.createBitmap(1920, 1080, Bitmap.Config.RGB_565);
-            Canvas canvas = new Canvas(result);
-            float scale = Math.max(1920f / source.getWidth(), 1080f / source.getHeight());
-            float w = source.getWidth() * scale;
-            float h = source.getHeight() * scale;
-            canvas.drawBitmap(source, null, new RectF((1920 - w) / 2, (1080 - h) / 2, (1920 + w) / 2, (1080 + h) / 2),
-                    new Paint(Paint.FILTER_BITMAP_FLAG));
-            Paint shade = new Paint();
-            shade.setShader(new LinearGradient(0, 0, 0, 1080, Color.argb(140, 3, 9, 20), Color.argb(64, 3, 9, 20), Shader.TileMode.CLAMP));
-            canvas.drawRect(0, 0, 1920, 1080, shade);
-            source.recycle();
-            String name = "elegido-mio-" + System.currentTimeMillis() + ".jpg";
-            File file = new File(c.getFilesDir(), name);
-            try (OutputStream out = new FileOutputStream(file)) {
-                if (!result.compress(Bitmap.CompressFormat.JPEG, 88, out)) throw new IOException("No se pudo guardar");
-            }
-            result.recycle();
-            return "archivo:" + name;
-        } catch (SecurityException | OutOfMemoryError e) {
-            throw new IOException(e);
-        } finally {
-            temp.delete();
-        }
     }
 }

@@ -173,14 +173,6 @@ final class News {
 
     // ---------------------------------------------------------------- fondo
 
-    static boolean seasonal(Context c) {
-        return prefs(c).getBoolean("fondos", true);
-    }
-
-    static void setSeasonal(Context c, boolean value) {
-        prefs(c).edit().putBoolean("fondos", value).apply();
-    }
-
     /** Fondo que eligió el cliente, o "" si usa el automático. */
     static String chosen(Context c) {
         return prefs(c).getString("elegido", "");
@@ -202,7 +194,6 @@ final class News {
         } else if (Gallery.included(chosen)) {
             return chosen;
         }
-        if (!seasonal(c)) return "";
         String today = today();
         JSONObject f = config(c).optJSONObject("fondo");
         if (f != null && current("", f.optString("hasta"), today)) {
