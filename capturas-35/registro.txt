@@ -1,0 +1,114 @@
+  bien: el inicio muestra las 10 tarjetas
+Conectar la nube
+  bien: no manda la contraseña por http hacia internet
+  bien: avisa la contraseña incorrecta
+  bien: sesión real con Forgejo
+  bien: corrige sola la dirección de otro servicio
+  bien: disco y memoria del servidor
+Cerebro de Boxi
+  bien: ajustes del notebook
+  bien: notebook conectado
+  bien: saludo de Boxi
+  bien: respuesta completa de Boxi
+  bien: Mi IA parte con su propia conversación
+  bien: Mi IA responde sin mezclarse con Boxi
+  bien: opciones de Mi IA
+  bien: lista los modelos del notebook
+  bien: Boxi conserva la suya
+Subir un APK
+  bien: lee nombre, versión y paquete
+  bien: versión guardada y visible
+  bien: el APK en la nube es idéntico al original
+  bien: reconoce la app existente
+  bien: no repite la misma versión
+Respaldo de GitHub
+  bien: pantalla de respaldos
+  con la app en segundo plano: True
+  bien: copia automática de dos proyectos de GitHub, de fondo
+  bien: la copia termina sola
+   {"l":[{"n":"Hello-World","url":"https:\/\/github.com\/octocat\/Hello-World","kb":1,"p":false,"re":false,"e":"ok","d":""},{"n":"git-consortium","url":"https:\/\/github.com\/octocat\/git-consortium","kb":2,"p":false,"re":false,"e":"ok","d":""},{"n":"no-existe","url":"https:\/\/github.com\/octocat\/no-existe-7391","kb":3,"p":false,"re":false,"e":"mal","d":"GitHub no lo encontró, o es privado"},{"n":"privado","url":"https:\/\/github.com\/octocat\/privado","kb":4,"p":true,"re":false,"e":"mal","d":"Es privado: falta la clave de GitHub"}],"fin":true,"error":""}
+  bien: cuenta bien lo copiado y lo que falló
+  bien: la pantalla muestra los respaldos y ofrece repetir
+  bien: repite solo los que faltan, y no espera para siempre una copia cortada
+  bien: ofrece repetir otra vez
+  bien: al repetir limpia lo vacío y dice el motivo
+  bien: se puede ocultar
+Paneles
+  bien: panel de NexumID IPTV
+  bien: panel del launcher llega a GitHub y avisa si la clave no sirve
+  bien: el panel del launcher no habla con otros sitios
+  bien: se ven los ocho fondos
+  bien: /tienda-panel/ abre con la clave puesta
+  bien: directo en los códigos de acceso
+  bien: /codigos/ abre con la clave puesta
+  bien: SBC Técnico pide su clave
+  bien: sin acceso a la clave de GitHub
+Actualizar encima
+  bien: versionCode=1 -> versionCode=2
+  bien: sigue la clave de GitHub
+  bien: sigue lo que ocultaste en el inicio
+  bien: la sesión sigue guardada
+  bien: el inicio ya no trae Listas
+  bien: SBC Técnico recuerda su clave
+Desde fuera de casa
+  bien: sin la conexión integrada no llega y lo dice
+  bien: explica la conexión y ofrece activarla
+  bien: pide autorizar el teléfono
+Node boxihub-sdk-gphone64-x86-64 registered
+
+  bien: red privada conectada
+  bien: entra con la dirección de Tailscale
+  bien: Forgejo y cerebro por la red privada
+  bien: Forgejo se abre dentro de BoxiHub, por la red privada
+  bien: deja marcado recordar la sesión
+  bien: inicia sesión en Forgejo
+  bien: navega por sus versiones
+  enlace: <a class="tw-flex-1 flex-text-inline tw-font-bold" target="_blank" rel="nofollow" href="http://nube:3000/gerardo/BoxiHub/releases/download/v1.0.0-1/BoxiHub-1.0.0.apk" download="">
+													<svg vi
+  bien: descarga un APK desde la página de Forgejo ['BoxiHub-1.0.0.apk']
+  bien: sigue conectada
+  bien: nube lista
+  bien: Forgejo recuerda la sesión
+  bien: historial de Boxi
+  bien: Boxi responde desde fuera
+  bien: lee la versión nueva
+  bien: sube el APK por la red privada
+  bien: baja el APK por la red privada
+  bien: subida y descarga idénticas
+  bien: la copia desde fuera termina, con la app en segundo plano
+   {"l":[{"n":"octocat.github.io","url":"https:\/\/github.com\/octocat\/octocat.github.io","kb":3,"p":false,"re":false,"e":"ok","d":""}],"fin":true,"error":""}
+  bien: se apaga sola cuando no se usa
+  bien: al reabrir se conecta sola, sin autorizar otra vez
+  bien: se puede desactivar
+  bien: y sin ella ya no llega
+TODO BIEN
+I/chromium( 4795): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+I/chromium( 4795): [INFO:viewport_data.cc(133)] E2E_Used ViewportFitCover
+I/chromium( 4914): [0101/140310.746199:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+E/chromium( 4914): [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/cl.nexumid.boxihub/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+E/chromium( 4914): [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/cl.nexumid.boxihub/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+I/chromium( 4939): [INFO:viewport_data.cc(133)] E2E_Used ViewportFitCover
+I/chromium( 4939): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+I/chromium( 4939): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+I/chromium( 4939): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+I/chromium( 4939): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+I/chromium( 4939): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+I/chromium( 5099): [0101/140350.519351:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+I/chromium( 5144): [INFO:viewport_data.cc(133)] E2E_Used ViewportFitCover
+I/chromium( 5144): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+I/chromium( 5144): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+I/chromium( 5144): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+I/chromium( 5144): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+I/chromium( 5144): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+I/chromium( 5144): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+E/NotificationService(  571): Package enqueue rate is 6.828003. Shedding 0|cl.nexumid.boxihub|41|null|10209. package=cl.nexumid.boxihub
+E/NotificationService(  571): Package enqueue rate is 5.3837237. Shedding 0|cl.nexumid.boxihub|41|null|10209. package=cl.nexumid.boxihub
+I/chromium( 5144): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+E/NotificationService(  571): Package enqueue rate is 5.026301. Shedding 0|cl.nexumid.boxihub|41|null|10209. package=cl.nexumid.boxihub
+I/chromium( 5305): [INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+E/chromium( 5305): [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/cl.nexumid.boxihub/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+I/chromium( 5349): [INFO:viewport_data.cc(133)] E2E_Used ViewportFitCover
+I/chromium( 5349): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+I/chromium( 5349): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+I/chromium( 5349): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+I/chromium( 5349): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
