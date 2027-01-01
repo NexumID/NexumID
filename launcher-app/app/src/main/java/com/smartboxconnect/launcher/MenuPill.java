@@ -20,13 +20,13 @@ final class MenuPill {
         return shape(Color.argb(205, 30, 41, 57), Color.argb(225, 12, 19, 31), Color.argb(150, 120, 146, 168), Math.max(1, Math.round(density)));
     }
 
-    /** Donde está el selector. */
+    /** Donde está el selector: celeste encendido con borde claro. */
     static GradientDrawable focused(float density) {
-        return shape(Color.rgb(0, 205, 238), Color.rgb(0, 104, 140), Color.rgb(150, 244, 255), Math.max(1, Math.round(density * 1.5f)));
+        return shape(Color.rgb(0, 222, 255), Color.rgb(0, 112, 148), Color.rgb(226, 252, 255), Math.max(2, Math.round(density * 2f)));
     }
 
     /** La sección en la que uno está, con el selector en otra parte. */
-    static GradientDrawable current() {
-        return shape(Color.argb(150, 0, 146, 178), Color.argb(130, 0, 78, 108), 0, 0);
+    static GradientDrawable current(float density) {
+        return shape(Color.rgb(0, 188, 222), Color.rgb(0, 88, 118), Color.argb(150, 70, 214, 240), Math.max(1, Math.round(density)));
     }
 }

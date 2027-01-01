@@ -147,7 +147,7 @@ public final class MainActivity extends Activity {
     private int orbCell;
     private boolean resumed;
     private boolean supportOpen;
-    private LinearLayout tabs;
+    private MenuBar tabs;
     private LinearLayout tiles;
     private HorizontalScrollView appScroll;
     private static final int PICK_IMAGE = 41;
@@ -372,7 +372,10 @@ public final class MainActivity extends Activity {
         boolean small = screenH < 430;
         int side = Math.max(16, (int) (screenW * 0.035f));
         int header = (int) (screenH * 0.14f);
-        int menuH = Math.max(34, (int) (screenH * 0.088f));
+        int menuH = Math.max(34, (int) (screenH * 0.094f));
+        // Menú centrado; la marca y las apps parten alineadas con él
+        int menuW = Math.min(screenW - side * 2, Math.min((int) (screenW * 0.775f), (int) (screenH * 1.5f)));
+        int inset = (screenW - side * 2 - menuW) / 2;
         orbSize = Math.max(64, (int) (screenH * 0.235f));
         // Siempre asoma parte del siguiente, para que se note que la fila sigue
         orbCell = Math.max(orbSize + 14, (int) ((screenW - side * 2) / 5.4f));
@@ -405,6 +408,7 @@ public final class MainActivity extends Activity {
         brand.setContentDescription("Smartboxconnect · Conectamos tu mundo");
         brand.setScaleType(ImageView.ScaleType.FIT_START);
         LinearLayout.LayoutParams brandParams = new LinearLayout.LayoutParams(0, MATCH, 1f);
+        brandParams.leftMargin = dp(inset);
         brandParams.rightMargin = dp(22f);
         top.addView(brand, brandParams);
         addHeaderShortcut(top, "Acelerar equipo", NavIcon.BOLT, "@turbo", () -> speedUp());
@@ -434,12 +438,10 @@ public final class MainActivity extends Activity {
         top.addView(time);
 
         // Menú
-        tabs = new LinearLayout(this);
-        tabs.setOrientation(LinearLayout.HORIZONTAL);
-        tabs.setBackground(MenuPill.bar(getResources().getDisplayMetrics().density));
-        LinearLayout.LayoutParams menuParams = new LinearLayout.LayoutParams(
-                dp(Math.min(screenW - side * 2, (int) (screenW * 0.78f))), dp(menuH));
+        tabs = new MenuBar(this);
+        LinearLayout.LayoutParams menuParams = new LinearLayout.LayoutParams(dp(menuW), dp(menuH));
         menuParams.topMargin = dp(screenH * 0.012f);
+        menuParams.leftMargin = dp(inset);
         content.addView(tabs, menuParams);
         addTab("Inicio", NavIcon.HOME, () -> {
             if (firstTile != null) firstTile.requestFocus();
@@ -447,6 +449,7 @@ public final class MainActivity extends Activity {
         addTab("Apps", NavIcon.APPS, () -> allApps(), small);
         addTab("Tienda", NavIcon.STORE, () -> openStore(), small);
         addTab("Ajustes", NavIcon.SETTINGS, () -> settings(), small);
+        tabs.refresh();
 
         // Mi inicio: fila de aplicaciones
         appScroll = new HorizontalScrollView(this);
@@ -454,7 +457,7 @@ public final class MainActivity extends Activity {
         appScroll.setClipToPadding(false);
         appScroll.setClipChildren(false);
         int name = small ? 20 : 26;
-        appScroll.setPadding(0, dp(screenH * 0.02f), 0, 0);
+        appScroll.setPadding(dp(inset - 8), dp(screenH * 0.02f), 0, 0);
         content.addView(appScroll, new LinearLayout.LayoutParams(MATCH,
                 dp(screenH * 0.02f + orbSize * (1 + 2 * OrbView.MARGIN) + name + 6)));
         tiles = new LinearLayout(this);
@@ -463,7 +466,7 @@ public final class MainActivity extends Activity {
         appScroll.addView(tiles);
         hint = text(HINT, small ? 9 : 12, muted);
         hint.setGravity(Gravity.CENTER_VERTICAL);
-        hint.setPadding(dp(3f), 0, 0, 0);
+        hint.setPadding(dp(inset + 8), 0, 0, 0);
         content.addView(hint, new LinearLayout.LayoutParams(MATCH, dp(Math.max(20, (int) (screenH * 0.05f)))));
 
         // Abajo: avisos a la izquierda y Boxi a la derecha
@@ -531,24 +534,18 @@ public final class MainActivity extends Activity {
         tab.setFocusableInTouchMode(true);
         tab.setClickable(true);
         ownFocus(tab);
-        boolean home = icon == NavIcon.HOME;
-        Drawable normal = home ? MenuPill.current() : null;
-        Drawable selected = MenuPill.focused(getResources().getDisplayMetrics().density);
-        tab.setBackground(normal);
         ImageView image = new ImageView(this);
         image.setImageDrawable(new NavIcon(icon, Color.WHITE));
-        int size = small ? 15 : 21;
+        int size = small ? 17 : 25;
         tab.addView(image, new LinearLayout.LayoutParams(dp(size), dp(size)));
-        TextView text = text(label, small ? 11 : 16, Color.WHITE);
+        TextView text = text(label, small ? 12 : 18, Color.WHITE);
         text.setMaxLines(1);
+        text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(WRAP, WRAP);
         textParams.leftMargin = dp(small ? 7f : 11f);
         tab.addView(text, textParams);
         tab.setContentDescription(label);
-        tab.setOnFocusChangeListener((v, focused) -> {
-            v.setBackground(focused ? selected : normal);
-            text.setTypeface(null, focused ? Typeface.BOLD : Typeface.NORMAL);
-        });
+        tab.setOnFocusChangeListener((v, focused) -> tabs.refresh());
         tab.setOnClickListener(v -> {
             v.requestFocus();
             action.run();
@@ -1419,12 +1416,12 @@ public final class MainActivity extends Activity {
             for (int i = 0; i < categories.size(); i++) {
                 int index = i;
                 TextView chip = pill(categories.get(i).name, 0, small);
-                Drawable normal = i == current[0] ? MenuPill.current() : MenuPill.bar(density);
+                Drawable normal = i == current[0] ? MenuPill.current(density) : MenuPill.bar(density);
                 Drawable selected = MenuPill.focused(density);
                 chip.setBackground(normal);
                 chip.setNextFocusDownId(grid.getId());
                 chip.setOnFocusChangeListener((v, focused) -> v.setBackground(focused ? selected
-                        : index == current[0] ? MenuPill.current() : MenuPill.bar(density)));
+                        : index == current[0] ? MenuPill.current(density) : MenuPill.bar(density)));
                 chip.setOnClickListener(v -> {
                     int before = current[0];
                     current[0] = index;

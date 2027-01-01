@@ -45,7 +45,9 @@ final class Gallery {
         final ArrayList<Item> items = new ArrayList<>();
     }
 
-    private static final String[][] OWN = {{"grafito", "Grafito"}, {"planeta", "Planeta"}, {"cordillera", "Cordillera"}};
+    private static final String[][] CHILE = {{"andes", "Andes"}, {"atacama", "Atacama"}, {"llanquihue", "Llanquihue"},
+            {"costa", "Costa"}, {"torres-del-paine", "Torres del Paine"}, {"conguillio", "Conguillío"}};
+    private static final String[][] OWN = {{"grafito", "Grafito"}, {"planeta", "Planeta"}};
     private static final String[][] SEASONS = {{"navidad", "Navidad"}, {"anio-nuevo", "Año Nuevo"}, {"verano", "Verano"},
             {"san-valentin", "San Valentín"}, {"fiestas-patrias", "Fiestas Patrias"}, {"halloween", "Halloween"},
             {"partido", "Partido"}};
@@ -54,7 +56,7 @@ final class Gallery {
     }
 
     static boolean included(String key) {
-        for (String[][] group : new String[][][]{OWN, SEASONS}) {
+        for (String[][] group : new String[][][]{CHILE, OWN, SEASONS}) {
             for (String[] item : group) {
                 if (item[0].equals(key)) return true;
             }
@@ -70,6 +72,7 @@ final class Gallery {
 
     static ArrayList<Category> categories(Context c) {
         ArrayList<Category> result = new ArrayList<>();
+        addOwn(result, "Chile", CHILE);
         addOwn(result, "Smart Box", OWN);
         addOwn(result, "Temporadas", SEASONS);
         try {
