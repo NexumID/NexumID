@@ -4,7 +4,24 @@
   {
    "id": "cmydoau3k",
    "nombre": "Anime",
-   "fondos": []
+   "fondos": [
+    {
+     "id": "fmydob3940",
+     "nombre": ""
+    },
+    {
+     "id": "fmydobaee1",
+     "nombre": ""
+    },
+    {
+     "id": "fmydobeek2",
+     "nombre": ""
+    },
+    {
+     "id": "fmydoboef3",
+     "nombre": ""
+    }
+   ]
   }
  ]
 }
