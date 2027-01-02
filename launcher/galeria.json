@@ -58,7 +58,16 @@
   {
    "id": "cmydpq543",
    "nombre": "Infantil",
-   "fondos": []
+   "fondos": [
+    {
+     "id": "fmydpqhi00",
+     "nombre": ""
+    },
+    {
+     "id": "fmydpqo3j1",
+     "nombre": ""
+    }
+   ]
   }
  ]
 }
