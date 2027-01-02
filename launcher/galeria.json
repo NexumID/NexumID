@@ -4,7 +4,36 @@
   {
    "id": "cmydnvum5",
    "nombre": "Anime",
-   "fondos": []
+   "fondos": [
+    {
+     "id": "fmydnw8o00",
+     "nombre": ""
+    },
+    {
+     "id": "fmydnwik81",
+     "nombre": ""
+    },
+    {
+     "id": "fmydnwsif2",
+     "nombre": ""
+    },
+    {
+     "id": "fmydnx2783",
+     "nombre": ""
+    },
+    {
+     "id": "fmydnxbw34",
+     "nombre": ""
+    },
+    {
+     "id": "fmydnxhtn5",
+     "nombre": ""
+    },
+    {
+     "id": "fmydnxrqp6",
+     "nombre": ""
+    }
+   ]
   }
  ]
 }
