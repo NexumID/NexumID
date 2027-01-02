@@ -1,4 +1,10 @@
 {
  "version": 1,
- "categorias": []
+ "categorias": [
+  {
+   "id": "cmydoau3k",
+   "nombre": "Anime",
+   "fondos": []
+  }
+ ]
 }
