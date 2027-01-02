@@ -4,7 +4,12 @@
   {
    "id": "cmydoau3k",
    "nombre": "Anime",
-   "fondos": []
+   "fondos": [
+    {
+     "id": "fmydp1dvj0",
+     "nombre": ""
+    }
+   ]
   }
  ]
 }
